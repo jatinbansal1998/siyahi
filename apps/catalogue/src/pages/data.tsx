@@ -1176,6 +1176,11 @@ export const data: Page = {
             "Readings a minute apart in IST with a gap. Zoom in, then add readings: the view stays where you left it.",
         },
         { name: "time-series-chart-states", caption: "Stale data, and a placeholder while the data loads." },
+        {
+          name: "time-series-chart-waves",
+          caption:
+            "An analysis drawn over candles: labelled points on a line, a dashed running leg, levels in a tone, a trend line carried to the edge, opened from a time with room after the last bar.",
+        },
       ],
     },
     {

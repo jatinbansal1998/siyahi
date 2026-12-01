@@ -22,7 +22,7 @@ afterAll(async () => {
   await catalogue?.close();
 });
 
-/** The page's chart cards, in the order of its examples: panes, price, candles, live, then stale and loading. */
+/** The page's chart cards, in the order of its examples: panes, price, candles, live, stale and loading, then waves. */
 const card = (index: number) =>
   page
     .locator("main [data-slot=card]")
@@ -482,6 +482,34 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     await box(1);
     await expect.poll(paneHeight).toBe(360);
     await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  it("gives a candlestick's close alone in its legend on a phone, where all four prices would wrap", async () => {
+    await box(6);
+    expect((await legendValues(6))[0]?.[0]).toEqual(["Price", "O ₹167 H ₹169 L ₹166 C ₹168"]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await box(6);
+    await expect.poll(async () => (await legendValues(6))[0]?.[0]).toEqual(["Price", "C ₹168"]);
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  it("writes a line's labels above its highs and below its lows, keeps its levels in view and leaves room after the last bar", async () => {
+    await box(6);
+    const labels = ["(2)", "1", "2", "3", "4", "5"];
+    const { texts, lines, width } = await paneDrawing(6, labels);
+    const label = (name: string) => texts.find(({ text }) => text === name);
+    for (const name of labels) expect(label(name), name).toBeDefined();
+    // Each wave's end is a turn: a low's label sits lower on screen than the highs either side of it.
+    expect(label("2")!.top).toBeGreaterThan(label("1")!.bottom);
+    expect(label("2")!.top).toBeGreaterThan(label("3")!.bottom);
+    expect(label("4")!.top).toBeGreaterThan(label("3")!.bottom);
+    expect(label("4")!.top).toBeGreaterThan(label("5")!.bottom);
+    // Eight empty bars after the last: the running wave ends short of the plot's right edge.
+    const right = Math.max(...lines.flat().map(([x]) => x));
+    expect(right).toBeLessThan(width - 40);
+    // A target above every price is still drawn, with its tag on the price axis.
+    const tags = (await axisLabels(6)).filter(({ axis }) => axis === "price").map(({ text }) => text);
+    expect(tags).toContain("₹189");
   });
 
   it("credits TradingView under a card's chart, not with a logo over its lines", async () => {
