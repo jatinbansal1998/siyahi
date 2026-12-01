@@ -3,13 +3,16 @@ import {
   AreaSeries,
   BaselineSeries,
   CandlestickSeries,
+  createSeriesMarkers,
   HistogramSeries,
   LineSeries,
   LineStyle,
   PriceScaleMode,
+  type AutoscaleInfo,
   type BarPrice,
   type IPriceLine,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
   type MouseEventParams,
   type SeriesDefinition,
   type SeriesType,
@@ -17,6 +20,7 @@ import {
 } from "lightweight-charts";
 import { useLocale } from "@siyahi/ui/components/siyahi/siyahi-provider";
 import { ChartNotes, type ChartNote } from "@siyahi/ui/lib/chart-notes";
+import { ChartTrendLines } from "@siyahi/ui/lib/chart-trend-lines";
 import { fittedChartHeight, type ChartColor } from "@siyahi/ui/lib/chart-series";
 import {
   createThemedChart,
@@ -36,6 +40,33 @@ export type TimeSeriesChartTime = string | number;
 export interface TimeSeriesChartPoint {
   time: TimeSeriesChartTime;
   value: number | null;
+  /**
+   * Written at the point of a line, with a dot in the line's colour: above it where it is higher than the points
+   * either side, below it where lower. Such as a wave count's "1", "2", "3" at its turning points.
+   */
+  label?: string | undefined;
+}
+
+/** How a line is drawn: solid, or dashed or dotted for one that is provisional or only context. */
+export type TimeSeriesChartStroke = "solid" | "dashed" | "dotted";
+
+/** A dashed line across a pane at one value, with its label at the price axis. */
+export interface TimeSeriesChartLevel {
+  value: number;
+  label?: string | undefined;
+  /** The muted colour by default; a tone for a level that means something, such as "negative" for a stop. */
+  tone?: "positive" | "negative" | "warning" | undefined;
+  /** Dashed by default. */
+  stroke?: TimeSeriesChartStroke | undefined;
+}
+
+/** A straight line through two points of a pane, such as a triangle's side; drawn hairline and dotted, muted. */
+export interface TimeSeriesChartTrendLine {
+  /** Each at a time the pane's first series has a point at. */
+  from: { time: TimeSeriesChartTime; value: number };
+  to: { time: TimeSeriesChartTime; value: number };
+  /** Carries the line on past `to` to the plot's right edge, where the two sides of a triangle meet. */
+  extend?: boolean | undefined;
 }
 
 /** One bar of a price: where it opened, its highest and lowest, and where it closed. */
@@ -53,6 +84,10 @@ export type TimeSeriesChartSeries = { label: string } & (
       type?: "line" | "area" | "histogram" | undefined;
       color: ChartColor;
       data: TimeSeriesChartPoint[];
+      /** A line's or area's stroke; solid by default. */
+      stroke?: TimeSeriesChartStroke | undefined;
+      /** A line's or area's width: 2px by default, "thin" 1px for context, "bold" 3px for the line the chart is about. */
+      weight?: "thin" | "bold" | undefined;
     }
   | {
       /** A line in the gain colour above `base` and the loss colour below it, for a measure whose sign is a gain or a loss. */
@@ -79,7 +114,9 @@ export interface TimeSeriesChartPane {
   /** At least one. The first pane's first series sets the dates the range buttons count from. */
   series: TimeSeriesChartSeries[];
   /** Dashed lines across the pane, such as zero or 50%. */
-  levels?: { value: number; label?: string | undefined }[] | undefined;
+  levels?: TimeSeriesChartLevel[] | undefined;
+  /** Straight lines through two points each, over the pane's series. */
+  trendLines?: TimeSeriesChartTrendLine[] | undefined;
   /** Writes the pane's legend values and value tags, and its axis ticks unless `tickFormat` is given. Defaults to two decimals. */
   format?: ((value: number) => string) | undefined;
   /** Writes the pane's axis ticks, where round values need less than a reading does: ₹2,600 on the axis, ₹2,418.65 in the legend. */
@@ -88,6 +125,9 @@ export interface TimeSeriesChartPane {
 
 /** How much of the series shows, counted back from its last point. */
 export type TimeSeriesChartRange = "1M" | "6M" | "1Y" | "All";
+
+/** A range by name, or from a time on, such as a little before where a pattern drawn on the chart starts. */
+export type TimeSeriesChartView = TimeSeriesChartRange | { from: TimeSeriesChartTime };
 
 export interface TimeSeriesChartProps {
   /**
@@ -108,7 +148,9 @@ export interface TimeSeriesChartProps {
       }[]
     | undefined;
   /** Shows this much, up to the last point; everything by default. Left undefined later, the view stays where it is. */
-  range?: TimeSeriesChartRange | undefined;
+  range?: TimeSeriesChartView | undefined;
+  /** Empty bars after the last point, so a label or a line's end there clears the value tags; none by default. */
+  spaceAfter?: number | undefined;
   /** The reader panned or zoomed by hand, so `range` no longer describes the view. */
   onZoom?: (() => void) | undefined;
   /** The first pane's value axis. Log needs every value in it above zero. */
@@ -131,6 +173,8 @@ const TIME_AXIS = 28;
 const DIVIDER = 1;
 const LATER_PANE = 120;
 const GESTURE_MS = 500;
+/** Below this plot width a candlestick's legend gives its close alone: open, high, low and close take a laptop's. */
+const NARROW = 480;
 
 const SERIES = {
   line: LineSeries,
@@ -140,6 +184,8 @@ const SERIES = {
   candlestick: CandlestickSeries,
 };
 const RANGE_MONTHS = { "1M": 1, "6M": 6, "1Y": 12, All: undefined };
+const STROKES = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: LineStyle.SparseDotted };
+const WEIGHTS = { thin: 1, bold: 3 } as const;
 
 type Kind = keyof typeof SERIES;
 type Events = TimeSeriesChartProps["events"];
@@ -211,6 +257,31 @@ function seriesColors(series: TimeSeriesChartSeries, color: ThemeColor) {
   }
 }
 
+/**
+ * A line's labelled points as the library's markers: a dot and the label above a point higher than its neighbours,
+ * below one lower. A point is compared with the nearest points either side that have a value.
+ */
+function marks(series: TimeSeriesChartSeries, color: string) {
+  if (series.type === "candlestick" || series.type === "baseline") return [];
+  const valued = series.data.filter((point) => point.value !== null);
+  return valued.flatMap(({ time, value, label }, i) => {
+    if (!label || value === null) return [];
+    const near = [valued[i - 1]?.value, valued[i + 1]?.value].filter((other) => other !== null && other !== undefined);
+    const high = near.every((other) => value >= other);
+    return [
+      {
+        time: chartTime(time),
+        price: value,
+        position: high ? ("atPriceTop" as const) : ("atPriceBottom" as const),
+        shape: "circle" as const,
+        size: 0.5,
+        color,
+        text: label,
+      },
+    ];
+  });
+}
+
 /** A pane's events as notes on its first series, each moved back to the last point at or before its time. */
 function notes(panes: TimeSeriesChartPane[], events: Events, pane: number): ChartNote[] {
   const data: (TimeSeriesChartPoint | TimeSeriesChartCandle)[] = panes[pane]?.series[0]?.data ?? [];
@@ -235,13 +306,19 @@ class Drawing {
   /** The library's series, by pane then by place in the pane. */
   private readonly lines: ISeriesApi<SeriesType>[][];
   private readonly rules: IPriceLine[][];
+  /** Each line's labelled points, by pane then by place in the pane. */
+  private readonly marks: ISeriesMarkersPluginApi<Time>[][];
+  private readonly trendLines: ChartTrendLines[];
   private readonly notes: ChartNotes[];
   /** Each pane's notes that found no room on the plot. */
   private readonly crowded: ChartNote[][];
   private readonly stopListening: () => void;
   private panes: TimeSeriesChartPane[] = [];
   private events: Events;
-  private range: TimeSeriesChartRange = "All";
+  private range: TimeSeriesChartView = "All";
+  private spaceAfter = 0;
+  /** The plot is too narrow for a candlestick's four prices in its legend. */
+  private narrow = false;
   /** When the reader last dragged, pinched or turned the wheel over the plot, to tell their zoom from the chart's own. */
   private touched = Number.NEGATIVE_INFINITY;
   /** The reader moved the view by hand: new data leaves it where they put it. */
@@ -262,20 +339,29 @@ class Drawing {
     this.themed = createThemedChart(element, credit, (color) => this.paint(color));
     const { chart } = this.themed;
     chart.applyOptions({ timeScale: { minimumHeight: TIME_AXIS } });
-    this.lines = structure
-      .split("|")
-      .map((kinds, p) =>
-        kinds
-          .split(",")
-          .map((kind) =>
-            chart.addSeries(
-              SERIES[kind as Kind] as SeriesDefinition<SeriesType>,
-              { priceLineVisible: false, lineWidth: 2 },
-              p,
-            ),
-          ),
-      );
+    this.lines = structure.split("|").map((kinds, p) =>
+      kinds.split(",").map((kind, s) =>
+        chart.addSeries(
+          SERIES[kind as Kind] as SeriesDefinition<SeriesType>,
+          {
+            priceLineVisible: false,
+            lineWidth: 2,
+            // The pane's levels stay in view: a stop or a target above the prices is the point of drawing it.
+            ...(s === 0 && {
+              autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => this.withLevels(p, original()),
+            }),
+          },
+          p,
+        ),
+      ),
+    );
     this.rules = this.lines.map(() => []);
+    this.marks = this.lines.map((lines) => lines.map((line) => createSeriesMarkers(line, [])));
+    this.trendLines = this.lines.map((lines) => {
+      const pane = new ChartTrendLines();
+      lines[0]?.attachPrimitive(pane);
+      return pane;
+    });
     this.crowded = this.lines.map(() => []);
     this.notes = this.lines.map((lines, p) => {
       const pane = new ChartNotes(lines, (crowded) => {
@@ -301,6 +387,16 @@ class Drawing {
     });
   }
 
+  private withLevels(p: number, info: AutoscaleInfo | null): AutoscaleInfo | null {
+    const values = (this.panes[p]?.levels ?? []).map(({ value }) => value);
+    if (!info?.priceRange || !values.length) return info;
+    const { minValue, maxValue } = info.priceRange;
+    return {
+      ...info,
+      priceRange: { minValue: Math.min(minValue, ...values), maxValue: Math.max(maxValue, ...values) },
+    };
+  }
+
   remove() {
     this.removed = true;
     this.stopListening();
@@ -308,17 +404,18 @@ class Drawing {
   }
 
   /** A range the page or the reader picks takes the view back from the reader's own panning. */
-  show(range: TimeSeriesChartRange) {
+  show(range: TimeSeriesChartView) {
     if (this.removed) return;
     this.range = range;
     this.held = false;
     this.frame();
   }
 
-  fill(panes: TimeSeriesChartPane[], events: Events, locale: SiyahiLocale) {
+  fill(panes: TimeSeriesChartPane[], events: Events, locale: SiyahiLocale, spaceAfter: number) {
     if (this.removed) return;
     this.panes = panes;
     this.events = events;
+    this.spaceAfter = spaceAfter;
     const timeScale = this.themed.chart.timeScale();
     // A held view is put back after new data: at the first point, where panning stops, the library would move it on
     // by the new points.
@@ -333,6 +430,10 @@ class Drawing {
             tickmarksFormatter: (prices: BarPrice[]) => this.ticks(p, prices, tickFormat),
           },
           ...(item.type === "baseline" && { baseValue: { type: "price", price: item.base ?? 0 } }),
+          ...((item.type === undefined || item.type === "line" || item.type === "area") && {
+            lineStyle: STROKES[item.stroke ?? "solid"],
+            lineWidth: item.weight ? WEIGHTS[item.weight] : 2,
+          }),
         });
         line?.setData(points(item));
       });
@@ -341,7 +442,13 @@ class Drawing {
     const labels = timeLabels(locale, typeof start === "number");
     this.themed.chart.applyOptions({
       localization: { locale: locale.numberLocale, timeFormatter: labels.crosshair },
-      timeScale: { timeVisible: typeof start === "number", tickMarkFormatter: labels.tick },
+      timeScale: {
+        timeVisible: typeof start === "number",
+        tickMarkFormatter: labels.tick,
+        // The edge is held at the last point unless the page asks for room after it.
+        rightOffset: spaceAfter,
+        fixRightEdge: spaceAfter === 0,
+      },
     });
     this.themed.paint();
     const startsAt = start === undefined ? undefined : timeSeconds(chartTime(start));
@@ -354,6 +461,10 @@ class Drawing {
 
   layout(panes: TimeSeriesChartPane[], width: number, scale: AxisScale) {
     if (this.removed) return;
+    if (this.narrow !== width < NARROW) {
+      this.narrow = width < NARROW;
+      this.onValues(this.read());
+    }
     const heights = paneHeights(panes, width);
     this.themed.chart.panes().forEach((pane, p) => {
       const height = heights[p];
@@ -372,16 +483,33 @@ class Drawing {
 
   private paint(color: ThemeColor) {
     const muted = color("--muted-foreground");
-    this.panes.forEach(({ series, levels = [] }, p) => {
-      series.forEach((item, s) => this.lines[p]?.[s]?.applyOptions(seriesColors(item, color)));
+    this.panes.forEach(({ series, levels = [], trendLines = [] }, p) => {
+      series.forEach((item, s) => {
+        this.lines[p]?.[s]?.applyOptions(seriesColors(item, color));
+        this.marks[p]?.[s]?.setMarkers(marks(item, "color" in item ? color(item.color) : muted));
+      });
       this.notes[p]?.set(notes(this.panes, this.events, p), muted, legendHeight(series));
+      this.trendLines[p]?.set(
+        trendLines.map(({ from, to, extend = false }) => ({
+          from: { time: chartTime(from.time), value: from.value },
+          to: { time: chartTime(to.time), value: to.value },
+          extend,
+        })),
+        muted,
+      );
       const first = this.lines[p]?.[0];
       if (!first) return;
       // Drawn afresh each time: the library measures a level's label once, for the life of its line, so a line
       // made before the page's font loaded would keep the fallback's width.
       this.rules[p]?.forEach((rule) => first.removePriceLine(rule));
-      this.rules[p] = levels.map(({ value, label: title = "" }) =>
-        first.createPriceLine({ price: value, title, color: muted, lineStyle: LineStyle.Dashed, lineWidth: 1 }),
+      this.rules[p] = levels.map(({ value, label: title = "", tone, stroke = "dashed" }) =>
+        first.createPriceLine({
+          price: value,
+          title,
+          color: tone ? color(`--${tone}`) : muted,
+          lineStyle: STROKES[stroke],
+          lineWidth: 1,
+        }),
       );
     });
   }
@@ -409,22 +537,27 @@ class Drawing {
     });
   }
 
-  /** Shows the range up to the last point, or everything when the data is shorter than the range. */
+  /**
+   * Shows the range, or from the view's time, up to the last point and the space after it; everything when the
+   * data is shorter than the range.
+   */
   private frame() {
     const data = this.panes[0]?.series[0]?.data ?? [];
-    const first = data[0]?.time;
     const last = data.at(-1)?.time;
-    if (first === undefined || last === undefined) return;
+    if (last === undefined) return;
     const timeScale = this.themed.chart.timeScale();
-    const months = RANGE_MONTHS[this.range];
-    const from = new Date(timeSeconds(chartTime(last)) * 1000);
-    if (months !== undefined) from.setUTCMonth(from.getUTCMonth() - months);
-    if (months === undefined || from.getTime() / 1000 <= timeSeconds(chartTime(first))) {
-      timeScale.fitContent();
-      return;
+    let from: number | undefined;
+    if (typeof this.range === "object") from = timeSeconds(chartTime(this.range.from));
+    else {
+      const months = RANGE_MONTHS[this.range];
+      if (months !== undefined) {
+        const start = new Date(timeSeconds(chartTime(last)) * 1000);
+        start.setUTCMonth(start.getUTCMonth() - months);
+        from = start.getTime() / 1000;
+      }
     }
-    const start = typeof last === "number" ? from.getTime() / 1000 : from.toISOString().slice(0, 10);
-    timeScale.setVisibleRange({ from: chartTime(start), to: chartTime(last) });
+    const first = from === undefined ? 0 : data.findIndex(({ time }) => timeSeconds(chartTime(time)) >= from);
+    timeScale.setVisibleLogicalRange({ from: Math.max(first, 0), to: data.length - 1 + this.spaceAfter });
   }
 
   /** Each legend's values: every series at the crosshair's time, or its latest off the plot, where it has none. */
@@ -439,6 +572,7 @@ class Drawing {
         const point = time === undefined ? latest() : seriesData?.get(line);
         if (!point) return "—";
         if ("close" in point) {
+          if (this.narrow) return `C ${write(point.close)}`;
           return `O ${write(point.open)} H ${write(point.high)} L ${write(point.low)} C ${write(point.close)}`;
         }
         return "value" in point && typeof point.value === "number" ? write(point.value) : "—";
@@ -463,6 +597,7 @@ export function TimeSeriesChart({
   panes,
   events,
   range,
+  spaceAfter = 0,
   onZoom,
   scale = "linear",
   placeholder,
@@ -490,11 +625,15 @@ export function TimeSeriesChart({
     return () => made.remove();
   }, [plot, credit, structure]);
 
+  // A view from a time is a new object on every render; it frames the chart again only when its time changes.
+  const named = typeof range === "object" ? undefined : range;
+  const from = typeof range === "object" ? range.from : undefined;
   useEffect(() => {
-    if (range) drawing?.show(range);
-  }, [drawing, range]);
+    const view = named ?? (from === undefined ? undefined : { from });
+    if (view) drawing?.show(view);
+  }, [drawing, named, from]);
 
-  useEffect(() => drawing?.fill(panes, events, locale), [drawing, panes, events, locale]);
+  useEffect(() => drawing?.fill(panes, events, locale, spaceAfter), [drawing, panes, events, locale, spaceAfter]);
 
   useEffect(() => drawing?.layout(panes, width, scale), [drawing, panes, width, scale]);
 

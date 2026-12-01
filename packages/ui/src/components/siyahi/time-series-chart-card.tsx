@@ -5,6 +5,7 @@ import {
   TimeSeriesChart,
   type TimeSeriesChartProps,
   type TimeSeriesChartRange,
+  type TimeSeriesChartView,
 } from "@siyahi/ui/components/siyahi/time-series-chart";
 import {
   Card,
@@ -23,11 +24,11 @@ const RANGES: readonly TimeSeriesChartRange[] = ["1M", "6M", "1Y", "All"];
 
 export interface TimeSeriesChartCardProps
   extends
-    Pick<TimeSeriesChartProps, "panes" | "events" | "credit">,
+    Pick<TimeSeriesChartProps, "panes" | "events" | "credit" | "spaceAfter">,
     Pick<SeriesChartProps<object, never>, "title" | "description" | "action" | "placeholder" | "footer" | "stale">,
     ValueScaleProps {
-  /** The range shown first; everything by default. */
-  range?: TimeSeriesChartRange | undefined;
+  /** The range shown first, or from a time with no range button pressed; everything by default. */
+  range?: TimeSeriesChartView | undefined;
   /** 1M, 6M, 1Y and All buttons in the header. A reader who pans or zooms by hand leaves none of them selected. */
   rangeToggle?: boolean | undefined;
 }
@@ -50,7 +51,7 @@ export function TimeSeriesChartCard({
   credit = true,
   ...chart
 }: TimeSeriesChartCardProps) {
-  const [range, setRange] = useState<TimeSeriesChartRange | undefined>(firstRange);
+  const [range, setRange] = useState<TimeSeriesChartView | undefined>(firstRange);
   const prices = (chart.panes[0]?.series ?? []).flatMap((series) =>
     series.type === "candlestick"
       ? series.data.map(({ low }) => low)
@@ -64,7 +65,7 @@ export function TimeSeriesChartCard({
   });
   const ranges = rangeToggle && (
     <ToggleGroup
-      value={range ? [range] : []}
+      value={typeof range === "string" ? [range] : []}
       // Pressing the selected range again would leave none selected; keep it.
       onValueChange={([next]) => setRange(RANGES.find((candidate) => candidate === next) ?? range)}
       variant="outline"
