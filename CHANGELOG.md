@@ -2,6 +2,24 @@
 
 ## 0.1.9
 
+- `TimeSeriesChart` can draw an analysis over a price, such as an Elliott wave
+  count over candles. All options are optional; a chart that sets none draws
+  as before, except that a pane's `levels` now stay inside its value range
+  (a stop or target above every price used to fall off the axis).
+  - A line's points take a `label`, written with a dot above a point higher
+    than its neighbours and below one lower.
+  - A line or area takes `stroke` (`solid`, `dashed`, `dotted`) and `weight`
+    (`thin` 1px, `bold` 3px; 2px stays the default).
+  - A level (`TimeSeriesChartLevel`) takes a `tone` (`positive`, `negative`,
+    `warning`) and a `stroke`.
+  - A pane's `trendLines` draw a dotted hairline through two points,
+    carried to the plot's right edge with `extend`.
+  - `range` also takes `{ from: time }` (`TimeSeriesChartView`), on the chart
+    and the card, which then opens with no range button pressed.
+  - `spaceAfter` leaves empty bars after the last point, on the chart and the
+    card; the right edge stays fixed when it is 0.
+- On a phone (a plot under 480px), a candlestick's legend gives its close
+  alone: its four prices wrapped over the next series' row.
 - A data table's row count (`DataTableRowCount`) follows the toolbar's
   controls instead of pushing itself to the far end of the toolbar, so on a
   wide screen "14 positions" sits by the filters it counts rather than
