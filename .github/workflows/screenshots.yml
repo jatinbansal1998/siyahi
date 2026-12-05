@@ -11,6 +11,8 @@ on:
       - "packages/tools/**"
       - "apps/catalogue/**"
       - "DESIGN.md"
+      # A change to how the shots are taken is checked by taking them.
+      - ".github/workflows/screenshots.yml"
 
 permissions:
   contents: read
@@ -20,10 +22,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  shots:
-    name: Screenshots
+  shots-shard:
+    name: Screenshots ${{ matrix.shard }}/4
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 20
+    # One runner took about 8 minutes, 7 of them shooting pages one after another;
+    # four parts each shoot every fourth page. Each part finds the pages itself, as
+    # a separate job to find them would add its own setup before any part starts.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # Same Playwright image as the CI test jobs; its tag must match the lockfile.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
     steps:
@@ -47,28 +56,51 @@ jobs:
           (cd packages/tools && node --input-type=module -e '
             import { chromium } from "playwright";
             const base = "http://localhost:4173/";
-            const categories = ["overview", "foundations", "components", "inputs", "layout", "data", "blocks"];
+            const categories = ["overview", "foundations", "components", "inputs", "layout", "data", "blocks", "pages"];
             const browser = await chromium.launch();
-            const page = await browser.newPage();
             const routes = categories.map((category) => `#/${category}`);
             for (const category of categories) {
+              // A new tab per category: in one tab only the hash changes, and the old category is still drawn
+              // until React re-renders. Once the examples have loaded, a category drawn as one page
+              // (Foundations, Layout) has no links; waiting for a link there cost 10s each.
+              const page = await browser.newPage();
               await page.goto(`${base}#/${category}`);
-              // Only the hash changes, so the page does not reload: wait for the links of this category to render.
-              // A category drawn as one page (Foundations) has none, and waits out the timeout.
+              await page.getByRole("heading", { level: 1 }).first().waitFor();
+              await page.getByRole("status").filter({ hasText: "Loading examples" }).waitFor({ state: "detached" });
               const anchors = page.locator(`main a[href^="#/${category}/"]`);
-              await anchors.first().waitFor({ timeout: 10000 }).catch(() => {});
               const links = await anchors.evaluateAll((all) => all.map((anchor) => anchor.getAttribute("href")));
               for (const link of links) if (link && !routes.includes(link)) routes.push(link);
+              await page.close();
             }
             await browser.close();
             console.log(routes.map((route) => base + route).join("\n"));
           ') > routes.txt
-          echo "Shooting $(wc -l < routes.txt) pages"
-          pnpm shots --out shots $(cat routes.txt)
-      - name: Attach the images
+          awk -v part=${{ matrix.shard }} 'NR % 4 == part - 1' routes.txt > part.txt
+          echo "Shooting $(wc -l < part.txt) of $(wc -l < routes.txt) pages"
+          pnpm shots --out shots $(cat part.txt)
+      - name: Attach this part's images
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: shots
+          name: shots-${{ matrix.shard }}
           path: shots/
+          retention-days: 1
+
+  # Joins the parts into the one "shots" artifact a person downloads, and fails
+  # when any part failed, as the single job did.
+  shots:
+    name: Screenshots
+    needs: shots-shard
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Join the parts' images
+        uses: actions/upload-artifact/merge@v7
+        with:
+          name: shots
+          pattern: shots-*
+          delete-merged: true
           retention-days: 14
+      - name: Every part passed
+        run: test "${{ needs.shots-shard.result }}" = success
