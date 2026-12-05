@@ -56,18 +56,21 @@ jobs:
           (cd packages/tools && node --input-type=module -e '
             import { chromium } from "playwright";
             const base = "http://localhost:4173/";
-            const categories = ["overview", "foundations", "components", "inputs", "layout", "data", "blocks"];
+            const categories = ["overview", "foundations", "components", "inputs", "layout", "data", "blocks", "pages"];
             const browser = await chromium.launch();
-            const page = await browser.newPage();
             const routes = categories.map((category) => `#/${category}`);
             for (const category of categories) {
+              // A new tab per category: in one tab only the hash changes, and the old category is still drawn
+              // until React re-renders. Once the examples have loaded, a category drawn as one page
+              // (Foundations, Layout) has no links; waiting for a link there cost 10s each.
+              const page = await browser.newPage();
               await page.goto(`${base}#/${category}`);
-              // Only the hash changes, so the page does not reload: wait for the links of this category to render.
-              // A category drawn as one page (Foundations) has none, and waits out the timeout.
+              await page.getByRole("heading", { level: 1 }).first().waitFor();
+              await page.getByRole("status").filter({ hasText: "Loading examples" }).waitFor({ state: "detached" });
               const anchors = page.locator(`main a[href^="#/${category}/"]`);
-              await anchors.first().waitFor({ timeout: 10000 }).catch(() => {});
               const links = await anchors.evaluateAll((all) => all.map((anchor) => anchor.getAttribute("href")));
               for (const link of links) if (link && !routes.includes(link)) routes.push(link);
+              await page.close();
             }
             await browser.close();
             console.log(routes.map((route) => base + route).join("\n"));
