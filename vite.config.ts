@@ -49,15 +49,7 @@ export default defineConfig({
   },
   fmt: {
     printWidth: 120,
-    ignorePatterns: [
-      ...SHADCN_CORE,
-      REGISTRY,
-      ...GENERATED,
-      "**/dist/**",
-      "pnpm-lock.yaml",
-      "shots/**",
-      "cls/**",
-    ],
+    ignorePatterns: [...SHADCN_CORE, REGISTRY, ...GENERATED, "**/dist/**", "pnpm-lock.yaml", "shots/**", "cls/**"],
     sortPackageJson: {},
   },
   lint: {
