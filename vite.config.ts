@@ -49,12 +49,10 @@ export default defineConfig({
   },
   fmt: {
     printWidth: 120,
-    // The design and plan are the owner's documents; this repo does not reflow them.
     ignorePatterns: [
       ...SHADCN_CORE,
       REGISTRY,
       ...GENERATED,
-      "docs/**",
       "**/dist/**",
       "pnpm-lock.yaml",
       "shots/**",
