@@ -1,14 +1,4 @@
-import {
-  Fragment,
-  lazy,
-  startTransition,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from "react";
+import { Fragment, lazy, startTransition, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import {
   Button,
   Card,
@@ -91,11 +81,6 @@ function Example({ name, caption }: ExampleSpec) {
       </Collapsible>
     </div>
   );
-}
-
-/** Prose under a heading. */
-function Lead({ children }: { children: ReactNode }) {
-  return <p className="max-w-prose text-muted-foreground">{children}</p>;
 }
 
 // Prettier's width: past it, one name to a line.
@@ -220,7 +205,7 @@ export function Section({ family }: { family: Family }) {
   return (
     <section id={family.id} className="flex scroll-mt-28 flex-col gap-4">
       <h2 className="text-xl font-semibold tracking-tight">{family.title}</h2>
-      <Lead>{family.lead}</Lead>
+      <p className="max-w-prose text-muted-foreground">{family.lead}</p>
       <FamilyBody family={family} level={3} />
     </section>
   );
