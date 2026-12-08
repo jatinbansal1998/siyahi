@@ -120,5 +120,6 @@ describe("catalogue families", { timeout: 60_000 }, () => {
     await input.fill("DataTableRowCount");
     await page.keyboard.press("Enter");
     await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/data/data-table");
+    await expect.poll(() => input.count()).toBe(0);
   });
 });

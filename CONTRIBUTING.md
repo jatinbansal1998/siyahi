@@ -158,7 +158,7 @@ it keeps the same roles. Set every value in both blocks, as `oklch()`.
   a new palette; a change to one of those shares also needs its pair in
   `packages/tools/contrast.mjs` updated.
 
-Then run `pnpm check`: a failing pair names both colours and its ratio, and
+Then run `pnpm check:static`: a failing pair names both colours and its ratio, and
 the fix is the value, never the bar. Update the hue names in `DESIGN.md`, the
 catalogue's Foundations page and `skills/siyahi/SKILL.md`, release, and rebuild
 the apps. A page already built into one file with `siyahi-page` keeps the
@@ -202,12 +202,9 @@ To check a control, hover or tooltip, give `pnpm shots` a `--script` (see
 since the masthead's `h1` shows before the examples and a shot taken then is
 one screen tall; CI's Screenshots workflow runs the same script.
 
-`pnpm check:static` formats, lints (including the colour pass over the
-add-ons), looks for unused code, fails on stale generated files, builds (with
-the contrast check) and typechecks; `pnpm check` adds the tests. Run the static
-checks and the tests you are changing locally, and let the pull request's CI
-run the full suite: on a busy machine the catalogue's browser suites time out,
-which proves nothing about the change.
+Run the static checks and the tests you are changing locally, and let the pull
+request's CI run the full suite: on a busy machine the catalogue's browser
+suites time out, which proves nothing about the change.
 
 Tests under `packages/` start no catalogue server, so one of them runs in
 seconds. A component test that needs no real browser belongs there, in

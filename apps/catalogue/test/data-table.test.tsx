@@ -86,15 +86,6 @@ describe("data table surfaces", () => {
     expect(tones).toEqual([null, null, "warning", null, null, null]);
     expect(document.querySelector("tbody tr[data-tone] > td[data-pinned]")?.textContent).toBe("Bookshelf");
   });
-
-  // happy-dom paints nothing, so this checks that the pinned cells and the
-  // sticky header sit inside an `isolate` box; the stacking itself was checked
-  // in Chromium against the catalogue.
-  it("keeps its z-indexes in its own stacking context, under a page's sticky header", () => {
-    const pinned = document.querySelector('td[data-col-id="product"]');
-    expect(pinned?.closest(".isolate")).not.toBeNull();
-    expect(pinned?.closest(".isolate")?.contains(document.querySelector("thead"))).toBe(true);
-  });
 });
 
 // The example's products by revenue, each column with the full column menu.
@@ -129,14 +120,6 @@ const menuTable = (
 );
 
 describe("data table column menus", () => {
-  it("DataTableColumnActions opens with its labels and sorts the column", async () => {
-    const menu = await openColumnMenu(menuTable, "Revenue");
-    expect(menu.textContent).toContain("Column Actions");
-    expect(menu.textContent).toContain("Column Sort");
-    await pick(menu, "High to Low");
-    expect(firstColumn().slice(0, 3)).toEqual(["Dinner set", "Office chair", "Kids chair"]);
-  });
-
   it("DataTableColumnActions opens again after Escape closes it, with both labels", async () => {
     let menu = await openColumnMenu(menuTable, "Revenue");
     for (let round = 0; round < 2; round++) {

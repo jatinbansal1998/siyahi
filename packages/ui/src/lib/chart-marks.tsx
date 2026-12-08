@@ -1,5 +1,5 @@
 import { useLayoutEffect } from "react";
-import { usePlotArea, useXAxisScale, useYAxisScale } from "recharts";
+import { usePlotArea, useXAxisScale, useYAxisScale, type PlotArea } from "recharts";
 import { textWidth } from "@siyahi/ui/lib/fit-text";
 import type { ChartReferenceLine, ChartSeries } from "@siyahi/ui/lib/chart-series";
 
@@ -90,19 +90,11 @@ export interface PlacedEnd extends LineEnd {
   leader: boolean;
 }
 
-/** The part of the chart the series are drawn in, as Recharts' usePlotArea gives it. */
-export interface PlotBox {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 /**
  * Where each name goes: every line's name at its end's level, spread to 14px apart, top to bottom, pushed back up
  * from the plot's foot and never above its top. A point that maps to no number (a scale being replaced) is left out.
  */
-export function placeEnds(lines: readonly LineEnd[], plot: PlotBox): PlacedEnd[] {
+export function placeEnds(lines: readonly LineEnd[], plot: PlotArea): PlacedEnd[] {
   const gutter = plot.x + plot.width;
   const ends: PlacedEnd[] = [];
   for (const end of lines) {
@@ -221,7 +213,7 @@ export function placeNotes(
   /** Every event rule's x, those with a fixed label too. */
   rules: readonly number[],
   taken: readonly Box[],
-  plot: PlotBox,
+  plot: PlotArea,
   ceiling: (left: number, right: number) => number,
 ): { placed: PlacedNote[]; crowded: EventNote[] } {
   const placed: PlacedNote[] = [];
@@ -261,7 +253,7 @@ function levelLabel(
   text: string,
   position: NonNullable<ChartReferenceLine["labelPosition"]>,
   level: number,
-  plot: PlotBox,
+  plot: PlotArea,
 ): Box {
   const width = textWidth(text);
   const left = position.endsWith("Right") ? plot.x + plot.width - LABEL_OFFSET - width : plot.x + LABEL_OFFSET;

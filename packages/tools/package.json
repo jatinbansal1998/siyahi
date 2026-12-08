@@ -45,7 +45,6 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "prepublishOnly": "echo 'Publishing what the check job built; no build here.'",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

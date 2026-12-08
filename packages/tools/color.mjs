@@ -88,16 +88,6 @@ export function contrastSrgb(a, b) {
 }
 
 /**
- * WCAG contrast ratio between two opaque OKLCH colours.
- * @param {Oklch} a
- * @param {Oklch} b
- * @returns {number}
- */
-export function contrast(a, b) {
-  return contrastSrgb(oklchToSrgb(a), oklchToSrgb(b));
-}
-
-/**
  * The colour a translucent colour paints over an opaque one. Browsers blend
  * gamma-encoded sRGB channels, so `bg-muted/50` over the card is half of each.
  * @param {Oklch} top
@@ -126,15 +116,6 @@ export function mixOklab(a, b, share) {
   const along = (/** @type {number} */ from, /** @type {number} */ to) => share * from + (1 - share) * to;
   const [x, y] = [along(xa, xb), along(ya, yb)];
   return { l: along(la, lb), c: Math.hypot(x, y), h: (Math.atan2(y, x) * 180) / Math.PI, alpha: 1 };
-}
-
-/**
- * Hex form of an OKLCH colour, for messages and tests.
- * @param {Oklch} color
- * @returns {string}
- */
-export function toHex(color) {
-  return srgbHex(oklchToSrgb(color));
 }
 
 /**

@@ -76,8 +76,7 @@ jobs:
           fi
           gh release upload next release/next/siyahi-ui-next.tgz release/next/siyahi-tools-next.tgz --clobber
           echo "Tarballs: $REPO_URL/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
-      # --ignore-scripts publishes what the check step built (each package's
-      # prepublishOnly is a no-op too).
+      # --ignore-scripts publishes what the check step built.
       - name: Publish to npm
         run: >-
           pnpm -r --filter @siyahi/ui --filter @siyahi/tools

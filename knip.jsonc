@@ -2,10 +2,10 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["vite.config.ts", ".github/scripts/*.mjs"],
+      "entry": [".github/scripts/*.mjs"],
     },
     "packages/ui": {
-      "entry": ["src/index.ts", "scripts/generate.ts", "test/**/*.test.{ts,tsx}"],
+      "entry": ["src/index.ts", "test/**/*.test.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
       // The shadcn CLI adds components; generate.ts copies its tailwind.css, and the mono's font files, by path.
       "ignoreDependencies": ["shadcn", "@fontsource-variable/jetbrains-mono", "@fontsource-variable/geist-mono"],
@@ -17,7 +17,7 @@
       },
     },
     "packages/tools": {
-      "entry": ["*.mjs", "lint/index.mjs", "test/**/*.test.mjs"],
+      "entry": ["*.mjs", "test/**/*.test.mjs"],
       // oxlint is the plugin's host and siyahi-contrast this package's own bin;
       // the tests run both by path. siyahi-page's test builds a page that
       // imports @siyahi/ui, React and Tailwind from this package as its project.
@@ -25,7 +25,7 @@
     },
     "apps/catalogue": {
       // Examples are loaded with import.meta.glob.
-      "entry": ["src/main.tsx", "src/examples/*.tsx", "test/**/*.test.tsx"],
+      "entry": ["src/examples/*.tsx", "test/**/*.test.tsx"],
       // The chart hover test hands it to Vite by path, as the theme to serve.
       "ignore": ["test/from-source.css"],
     },

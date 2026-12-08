@@ -13,7 +13,7 @@
 // The page may live anywhere, a scratch folder included: its packages
 // (@siyahi/ui, React, charts) resolve from the project siyahi-page runs in,
 // which has them installed. The project's own vite.config is not used.
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Buffer } from "node:buffer";
 import process from "node:process";
@@ -63,7 +63,6 @@ export async function buildPage({ page, title, project }) {
   if (!existsSync(path.join(modules, "@siyahi", "ui")))
     throw new Error(`@siyahi/ui is not installed in ${project}; run siyahi-page in a project that has it`);
   // Inside node_modules so bare imports from the entry resolve to the project's packages.
-  mkdirSync(modules, { recursive: true });
   const root = mkdtempSync(path.join(modules, ".siyahi-page-"));
   const entry = path.join(root, "main.js");
   // Vite and the React plugin read NODE_ENV from the environment when it is
