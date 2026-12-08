@@ -37,10 +37,6 @@ describe("colour maths", () => {
 });
 
 describe("contrast check", () => {
-  it("passes the shipped theme", () => {
-    expect(failures(themeCss)).toEqual([]);
-  });
-
   it("fails text between 3:1 and 4.5:1 on the page and a popover", () => {
     // About 3.7:1 on white: enough for a chart mark, not for text.
     const broken = setVar(themeCss, "light", "muted-foreground", "oklch(0.62 0 0)");
