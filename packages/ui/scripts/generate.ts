@@ -7,9 +7,11 @@
 //                         read from the header every copied file carries
 //   src/index.ts          the barrel behind `import { … } from "@siyahi/ui"`
 //   README.md, DESIGN.md, LICENSE, THIRD_PARTY_NOTICES.md
-//                         copies of the root files, here and in
-//                         packages/tools, so every tarball carries them
-//                         (MIT needs the notices to travel with the code)
+//                         copies of the root files, so every tarball carries
+//                         them (MIT needs the notices to travel with the
+//                         code); packages/tools gets LICENSE and the notices
+//
+// `outputs` below lists the rest: the fonts, the agent manifest and examples.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

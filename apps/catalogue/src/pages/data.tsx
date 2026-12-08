@@ -1,7 +1,6 @@
 import { ChartAreaIcon } from "lucide-react";
 import type { Page, PropRow } from "../page";
 
-// The props every chart card shares; each family adds its own after them.
 // What LineChartCard and AreaChartCard take beyond SERIES_PROPS: a forecast stretch and today.
 const LINE_MARKS_PROPS: PropRow[] = [
   {
@@ -26,6 +25,7 @@ const LINE_RULES = [
   "A forecast's lines dash over a card-coloured halo, so the hatching never runs beside them; a stack keeps solid edges and no hatching.",
 ];
 
+// The props every chart card shares; each family adds its own after them.
 const SERIES_PROPS: PropRow[] = [
   { name: "data", type: "T[]", purpose: "One row per point on the axis, in axis order." },
   {
