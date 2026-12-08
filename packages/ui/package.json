@@ -44,7 +44,6 @@
   },
   "scripts": {
     "build": "node ../tools/contrast.mjs styles/siyahi.css && vp pack",
-    "prepublishOnly": "echo 'Publishing what the check job built; no build here.'",
     "typecheck": "tsc --noEmit && tsc -p test/types"
   },
   "dependencies": {
