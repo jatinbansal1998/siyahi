@@ -1,14 +1,8 @@
 import { hierarchy, treemap, treemapSquarify } from "d3-hierarchy";
+import type { Box } from "@siyahi/ui/lib/scatter";
 
 /** Height of a group's label row, above its tiles. */
 const GROUP_LABEL = 18;
-
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 export interface Layout<T> {
   groups: (Box & { group: string })[];
