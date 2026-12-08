@@ -1,25 +1,12 @@
 // @vitest-environment happy-dom
 import { DistributionBar, type DistributionSegment } from "../src/components/registry/dashboardcn/distribution-bar";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean;
-}
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-let root: Root | undefined;
-
-afterEach(async () => {
-  await act(async () => root?.unmount());
-  document.body.replaceChildren();
-});
+import { mount } from "./render";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 async function render(element: React.ReactElement): Promise<void> {
-  root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root?.render(element));
+  await mount(element);
 }
 
 const segments = () => [...document.querySelectorAll<HTMLElement>('[data-slot="distribution-segment"]')];

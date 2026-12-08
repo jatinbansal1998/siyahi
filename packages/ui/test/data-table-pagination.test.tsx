@@ -1,16 +1,11 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { DataTablePagination } from "../src/components/registry/niko-table/components/data-table-pagination";
 import { useDataTable } from "../src/components/registry/niko-table/core/data-table-context";
 import { DataTableRoot } from "../src/components/registry/niko-table/core/data-table-root";
+import { mount } from "./render";
 import type { DataTableColumnDef } from "../src/components/registry/niko-table/types";
-
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean;
-}
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 interface Invoice {
   invoice: string;
@@ -34,21 +29,12 @@ function Rows() {
   );
 }
 
-let root: Root | undefined;
-afterEach(async () => {
-  await act(async () => root?.unmount());
-  document.body.replaceChildren();
-});
-
 async function render() {
-  root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () =>
-    root?.render(
-      <DataTableRoot data={data} columns={columns} config={{ enableFilters: true }}>
-        <Rows />
-        <DataTablePagination pageSizeOptions={[10]} />
-      </DataTableRoot>,
-    ),
+  await mount(
+    <DataTableRoot data={data} columns={columns} config={{ enableFilters: true }}>
+      <Rows />
+      <DataTablePagination pageSizeOptions={[10]} />
+    </DataTableRoot>,
   );
 }
 const status = () => document.querySelector('[role="status"]')?.textContent;

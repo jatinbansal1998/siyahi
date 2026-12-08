@@ -1,13 +1,8 @@
 // @vitest-environment happy-dom
 import { Treemap, TreemapLegend, type TreemapItem, type TreemapProps } from "../src/components/siyahi/treemap";
 import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { mount, unmount } from "./render";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean;
-}
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 // happy-dom never measures, so every observed box reports 600px wide.
 class FixedWidth {
@@ -19,20 +14,15 @@ class FixedWidth {
   disconnect(): void {}
 }
 
-let root: Root | undefined;
-
 beforeEach(() => vi.stubGlobal("ResizeObserver", FixedWidth));
 
-afterEach(async () => {
-  await act(async () => root?.unmount());
-  document.body.replaceChildren();
+afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 async function render<T extends TreemapItem>(props: TreemapProps<T>): Promise<void> {
-  root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root?.render(<Treemap {...props} />));
+  await mount(<Treemap {...props} />);
 }
 
 const tiles = () => [...document.querySelectorAll<SVGSVGElement>('[data-slot="treemap-tile"]')];
@@ -188,7 +178,7 @@ describe("Treemap", () => {
     for (const range of [0, -0.05, Number.NaN, Number.POSITIVE_INFINITY]) {
       await render({ height: 300, items: [{ name: "INFY", weight: 100, change: 0.03 }], range });
       expect(fill("INFY")).toContain("var(--positive) var(--heat-3)");
-      await act(async () => root?.unmount());
+      await unmount();
     }
   });
 
@@ -254,8 +244,7 @@ describe("Treemap", () => {
       };
       return <Treemap height={300} items={items} selected={selected} onSelect={select} />;
     }
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => root?.render(<Page />));
+    await mount(<Page />);
     await tap(tile("INFY")?.querySelector("rect"));
     expect(ringed()).toEqual(["INFY"]);
     await tap(tile("TCS")?.querySelector("text"));
@@ -295,14 +284,11 @@ describe("TreemapLegend", () => {
       { name: "EDGE", weight: 100, change: 0.26 },
       { name: "FLAT", weight: 100, change: 0 },
     ];
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () =>
-      root?.render(
-        <>
-          <Treemap items={items} height={300} range={0.6} />
-          <TreemapLegend range={0.6} />
-        </>,
-      ),
+    await mount(
+      <>
+        <Treemap items={items} height={300} range={0.6} />
+        <TreemapLegend range={0.6} />
+      </>,
     );
     expect(swatch("down over 48%")).toBe(fill("DEEP"));
     expect(swatch("up 24%–36%")).toBe(fill("MID"));
@@ -316,14 +302,11 @@ describe("TreemapLegend", () => {
       { name: "RENT", weight: 100, change: 0.3 },
       { name: "WAGES", weight: 100, change: -0.7 },
     ];
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () =>
-      root?.render(
-        <>
-          <Treemap items={items} height={300} range={0.6} rise="bad" />
-          <TreemapLegend range={0.6} rise="bad" />
-        </>,
-      ),
+    await mount(
+      <>
+        <Treemap items={items} height={300} range={0.6} rise="bad" />
+        <TreemapLegend range={0.6} rise="bad" />
+      </>,
     );
     expect(fill("RENT")).toContain("var(--negative) var(--heat-3)");
     expect(fill("WAGES")).toContain("var(--positive) var(--heat-5)");

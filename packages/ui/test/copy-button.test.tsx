@@ -1,19 +1,10 @@
 // @vitest-environment happy-dom
 import { CopyButton } from "../src/components/registry/minidev/copy-button";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { mount } from "./render";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean;
-}
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-let root: Root | undefined;
-
-afterEach(async () => {
-  await act(async () => root?.unmount());
-  document.body.replaceChildren();
+afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -23,8 +14,7 @@ describe("CopyButton", () => {
     vi.useFakeTimers();
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
     vi.stubGlobal("navigator", { clipboard: { writeText } });
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => root?.render(<CopyButton value="pnpm install" label="Copy all" />));
+    await mount(<CopyButton value="pnpm install" label="Copy all" />);
     const button = document.querySelector("button");
     expect(button?.textContent).toBe("Copy all");
     await act(async () => button?.click());

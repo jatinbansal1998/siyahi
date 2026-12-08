@@ -1,16 +1,11 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { DataTableRoot } from "../src/components/registry/niko-table/core/data-table-root";
 import type { DataTableColumnDef, ExtendedColumnFilter } from "../src/components/registry/niko-table/types";
 import { DataTableActiveFilters } from "../src/components/siyahi/data-table-active-filters";
+import { mount } from "./render";
 import { DataTableRowCount } from "../src/components/siyahi/data-table-row-count";
-
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean;
-}
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 interface Order {
   order: string;
@@ -34,27 +29,18 @@ const inTransit: ExtendedColumnFilter<Order> = {
   joinOperator: "and",
 };
 
-let root: Root | undefined;
-afterEach(async () => {
-  await act(async () => root?.unmount());
-  document.body.replaceChildren();
-});
-
 async function render() {
-  root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () =>
-    root?.render(
-      <DataTableRoot
-        data={data}
-        columns={columns}
-        // No filter control is on the page to switch filtering on by itself.
-        config={{ enableFilters: true }}
-        initialState={{ columnFilters: [{ id: "status", value: inTransit }], globalFilter: "ORD" }}
-      >
-        <DataTableRowCount unit="orders" />
-        <DataTableActiveFilters />
-      </DataTableRoot>,
-    ),
+  await mount(
+    <DataTableRoot
+      data={data}
+      columns={columns}
+      // No filter control is on the page to switch filtering on by itself.
+      config={{ enableFilters: true }}
+      initialState={{ columnFilters: [{ id: "status", value: inTransit }], globalFilter: "ORD" }}
+    >
+      <DataTableRowCount unit="orders" />
+      <DataTableActiveFilters />
+    </DataTableRoot>,
   );
 }
 const chips = () => [...document.querySelectorAll("button")].map((button) => button.textContent);

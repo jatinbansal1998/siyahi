@@ -1,30 +1,14 @@
 // @vitest-environment happy-dom
 import { BarList } from "../src/components/registry/dashboardcn/bar-list";
 import { Delta } from "../src/components/siyahi/delta";
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vite-plus/test";
-
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean;
-}
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-let root: Root | undefined;
-
-afterEach(async () => {
-  await act(async () => root?.unmount());
-  document.body.replaceChildren();
-});
+import { mount } from "./render";
+import { describe, expect, it } from "vite-plus/test";
 
 describe("BarList", () => {
   it("renders an item's detail after its label, outside the link", async () => {
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () =>
-      root?.render(
-        <BarList data={[{ name: "TATAMOTORS", href: "#/tm", value: 65907, detail: <Delta value={0.598} /> }]} />,
-      ),
+    await mount(
+      <BarList data={[{ name: "TATAMOTORS", href: "#/tm", value: 65907, detail: <Delta value={0.598} /> }]} />,
     );
     const link = document.querySelector('a[href="#/tm"]');
     const detail = link?.nextElementSibling;
@@ -35,17 +19,14 @@ describe("BarList", () => {
   });
 
   it("draws its bars against max when given one, so two lists can share a scale", async () => {
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () =>
-      root?.render(
-        <BarList
-          data={[
-            { name: "ITC", value: 50 },
-            { name: "TCS", value: 25 },
-          ]}
-          max={200}
-        />,
-      ),
+    await mount(
+      <BarList
+        data={[
+          { name: "ITC", value: 50 },
+          { name: "TCS", value: 25 },
+        ]}
+        max={200}
+      />,
     );
     const widths = [...document.querySelectorAll<HTMLElement>('[data-slot="bar-list-bar"]')].map(
       (bar) => bar.style.width,
@@ -71,8 +52,7 @@ describe("BarList", () => {
   });
 
   it("lays each label on a full-width track, so a short bar's end does not cut it", async () => {
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => root?.render(<BarList data={[{ name: "WIPRO", value: 1 }]} max={100} />));
+    await mount(<BarList data={[{ name: "WIPRO", value: 1 }]} max={100} />);
     const track = document.querySelector('[data-slot="bar-list-track"]');
     expect(track?.classList.contains("inset-0")).toBe(true);
     expect(track?.nextElementSibling?.getAttribute("data-slot")).toBe("bar-list-bar");

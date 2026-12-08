@@ -1,24 +1,11 @@
 // @vitest-environment happy-dom
 import { MetricStrip } from "../src/components/registry/dashboardcn/kpi-row-card";
 import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean;
-}
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-let root: Root | undefined;
-
-afterEach(async () => {
-  await act(async () => root?.unmount());
-  document.body.replaceChildren();
-});
+import { mount } from "./render";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 async function render(node: React.ReactNode): Promise<void> {
-  root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root?.render(node));
+  await mount(node);
 }
 
 const figures = () => [...document.querySelectorAll('[data-slot="metric-strip-item"]')];
