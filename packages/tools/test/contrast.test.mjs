@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
-import { contrast, parseOklch, toHex } from "../color.mjs";
+import { contrastSrgb, oklchToSrgb, parseOklch, srgbHex } from "../color.mjs";
 import { checkContrast, checkGamut } from "../contrast.mjs";
 import { readTheme } from "../theme.mjs";
 
@@ -25,14 +25,14 @@ function setVar(css, scheme, name, value) {
 
 describe("colour maths", () => {
   it("matches Tailwind's published hex for the neutral canvas values", () => {
-    expect(toHex(/** @type {any} */ (parseOklch("oklch(0.145 0 0)")))).toBe("#0a0a0a");
-    expect(toHex(/** @type {any} */ (parseOklch("oklch(0.577 0.245 27.325)")))).toBe("#e7000b");
+    expect(srgbHex(oklchToSrgb(/** @type {any} */ (parseOklch("oklch(0.145 0 0)"))))).toBe("#0a0a0a");
+    expect(srgbHex(oklchToSrgb(/** @type {any} */ (parseOklch("oklch(0.577 0.245 27.325)"))))).toBe("#e7000b");
   });
 
   it("gives 21:1 for black on white", () => {
     const black = /** @type {any} */ (parseOklch("oklch(0 0 0)"));
     const white = /** @type {any} */ (parseOklch("oklch(1 0 0)"));
-    expect(contrast(black, white)).toBeCloseTo(21, 5);
+    expect(contrastSrgb(oklchToSrgb(black), oklchToSrgb(white))).toBeCloseTo(21, 5);
   });
 });
 
