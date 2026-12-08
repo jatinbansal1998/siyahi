@@ -2,7 +2,7 @@
 // and keyboard.
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { openCatalogue, type Catalogue } from "./catalogue";
+import { openCatalogue, themeColor, type Catalogue } from "./catalogue";
 
 let catalogue: Catalogue;
 let page: Page;
@@ -16,7 +16,7 @@ afterAll(async () => {
   await catalogue?.close();
 });
 
-/** A block's painted opacity, outline colour and width, and the colour a token resolves to on the page. */
+/** A block's painted opacity, outline colour and width. */
 const paint = (selector: string) =>
   page.locator(selector).evaluate((el) => {
     const style = getComputedStyle(el);
@@ -27,21 +27,12 @@ const paint = (selector: string) =>
       dash: style.strokeDasharray,
     };
   });
-const token = (name: string) =>
-  page.evaluate((variable) => {
-    const probe = document.createElement("div");
-    probe.style.color = `var(${variable})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-  }, name);
 
 describe("StatusHeatmap states", { timeout: 60_000 }, () => {
   it("outlines a hovered day in the text colour without fading it", async () => {
     const degraded = '[data-slot="status-heatmap-block"][data-value="2"] >> nth=0';
     await page.locator(degraded).hover();
-    await expect.poll(async () => (await paint(degraded)).stroke).toBe(await token("--foreground"));
+    await expect.poll(async () => (await paint(degraded)).stroke).toBe(await themeColor(page, "--foreground"));
     expect((await paint(degraded)).opacity).toBe("1");
   });
 
@@ -51,7 +42,7 @@ describe("StatusHeatmap states", { timeout: 60_000 }, () => {
     await page.keyboard.press("ArrowRight");
     const focused = '[data-slot="status-heatmap-block"]:focus-visible';
     await expect.poll(async () => (await paint(focused)).dash).toBe("3px, 2px");
-    expect((await paint(focused)).stroke).toBe(await token("--ring"));
+    expect((await paint(focused)).stroke).toBe(await themeColor(page, "--ring"));
   });
 
   it("dashes a picked day in the focus colour, apart from its solid picked stroke, when the keyboard comes back to it", async () => {
@@ -62,6 +53,6 @@ describe("StatusHeatmap states", { timeout: 60_000 }, () => {
     await page.keyboard.press("ArrowLeft");
     const focused = '[data-slot="status-heatmap-block"][aria-pressed="true"]:focus-visible';
     await expect.poll(async () => (await paint(focused)).dash).toBe("3px, 2px");
-    expect((await paint(focused)).stroke).toBe(await token("--ring"));
+    expect((await paint(focused)).stroke).toBe(await themeColor(page, "--ring"));
   });
 });
