@@ -284,7 +284,7 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     expect(run.output).toContain('text "entries allowed" overlaps "out"');
   });
 
-  it("fails words a canvas draws over each other, and forgets those a full clear wiped", async () => {
+  it("fails words a canvas draws over each other, and forgets those a later fill covered", async () => {
     const draw = (/** @type {string} */ frames) => `<main style="padding:16px"><h1>Canvas</h1>
       <canvas width="300" height="100"></canvas></main>
       <script>
@@ -300,7 +300,8 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     expect(overlapping.output).toContain('text "range" overlaps "in"');
     const redrawn = await shoot(
       draw(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);
-        c.clearRect(0, 0, 300, 100); c.fillText("range", 10, 40); c.fillText("in", 10, 90);`),
+        c.fillStyle = "white"; c.fillRect(0, 0, 300, 50);
+        c.fillText("range", 10, 40); c.fillText("range", 10, 40); c.fillText("in", 10, 90);`),
       PAGE_FONT,
       ["--widths", "390"],
     );

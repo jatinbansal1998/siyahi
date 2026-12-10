@@ -116,29 +116,47 @@ function slugOf(url) {
 }
 
 // Runs before the page's own scripts. A canvas keeps no record of what it drew, so each word a canvas writes is
-// kept with its box in the canvas's pixels; clearing the whole canvas forgets them, as the next frame repaints.
+// kept with its box in the canvas's pixels. A clear or a fill over a word forgets it, since charts such as
+// Lightweight Charts wipe a frame by filling it rather than clearing it; a word written again where it already
+// stands is one word.
 const CANVAS_TEXT = `(() => {
   const written = new WeakMap();
   const canvases = new Set();
   const proto = CanvasRenderingContext2D.prototype;
-  const { fillText, clearRect } = proto;
+  const { fillText, clearRect, fillRect } = proto;
+  const boxOf = (ctx, x0, x1, y0, y1) => {
+    const { a, d, e, f } = ctx.getTransform();
+    const xs = [a * x0 + e, a * x1 + e].sort((p, q) => p - q);
+    const ys = [d * y0 + f, d * y1 + f].sort((p, q) => p - q);
+    return [xs[0], xs[1], ys[0], ys[1]];
+  };
   proto.fillText = function (text, x, y, ...rest) {
     const m = this.measureText(text);
-    const { a, d, e, f } = this.getTransform();
-    const box = [a * (x - m.actualBoundingBoxLeft) + e, a * (x + m.actualBoundingBoxRight) + e, d * (y - m.actualBoundingBoxAscent) + f, d * (y + m.actualBoundingBoxDescent) + f];
+    const box = boxOf(this, x - m.actualBoundingBoxLeft, x + m.actualBoundingBoxRight, y - m.actualBoundingBoxAscent, y + m.actualBoundingBoxDescent);
     if (String(text).trim() && box[1] > box[0] && box[3] > box[2]) {
       if (!written.has(this.canvas)) {
         written.set(this.canvas, []);
         canvases.add(new WeakRef(this.canvas));
       }
-      written.get(this.canvas).push({ text: String(text), box });
+      const words = written.get(this.canvas);
+      const same = words.some((w) => w.text === String(text) && w.box.every((v, i) => Math.abs(v - box[i]) < 1));
+      if (!same) words.push({ text: String(text), box });
     }
     return fillText.call(this, text, x, y, ...rest);
   };
+  const forget = (ctx, x, y, w, h) => {
+    const words = written.get(ctx.canvas);
+    if (!words) return;
+    const r = boxOf(ctx, x, x + w, y, y + h);
+    written.set(ctx.canvas, words.filter(({ box }) => !(box[0] >= r[0] - 1 && box[1] <= r[1] + 1 && box[2] >= r[2] - 1 && box[3] <= r[3] + 1)));
+  };
   proto.clearRect = function (x, y, w, h) {
-    const { a, d } = this.getTransform();
-    if (written.has(this.canvas) && Math.abs(a * w) >= this.canvas.width - 1 && Math.abs(d * h) >= this.canvas.height - 1) written.set(this.canvas, []);
+    forget(this, x, y, w, h);
     return clearRect.call(this, x, y, w, h);
+  };
+  proto.fillRect = function (x, y, w, h) {
+    forget(this, x, y, w, h);
+    return fillRect.call(this, x, y, w, h);
   };
   window.__siyahiCanvasText = () =>
     [...canvases].flatMap((ref) => {
