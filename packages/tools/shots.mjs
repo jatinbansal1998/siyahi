@@ -117,8 +117,8 @@ function slugOf(url) {
 
 // Runs before the page's own scripts. A canvas keeps no record of what it drew, so each word a canvas writes is
 // kept with its box in the canvas's pixels. A clear or a fill over a word forgets it, since charts such as
-// Lightweight Charts wipe a frame by filling it rather than clearing it; a word written again where it already
-// stands is one word.
+// Lightweight Charts wipe a frame by filling it rather than clearing it, and cover an axis tick with the last
+// price's label box; a word written again where it already stands is one word.
 const CANVAS_TEXT = `(() => {
   const written = new WeakMap();
   const canvases = new Set();
@@ -157,6 +157,45 @@ const CANVAS_TEXT = `(() => {
   proto.fillRect = function (x, y, w, h) {
     forget(this, x, y, w, h);
     return fillRect.call(this, x, y, w, h);
+  };
+  // A label's box is often a filled path, such as a rounded rectangle: the path's bounds stand for what it covers.
+  const paths = new WeakMap();
+  const reach = (ctx, ...points) => {
+    const { a, d, e, f } = ctx.getTransform();
+    let b = paths.get(ctx) ?? [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < points.length; i += 2) {
+      const x = a * points[i] + e;
+      const y = d * points[i + 1] + f;
+      b = [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], y), Math.max(b[3], y)];
+    }
+    paths.set(ctx, b);
+  };
+  const tracked = {
+    beginPath: (ctx) => paths.delete(ctx),
+    moveTo: (ctx, x, y) => reach(ctx, x, y),
+    lineTo: (ctx, x, y) => reach(ctx, x, y),
+    rect: (ctx, x, y, w, h) => reach(ctx, x, y, x + w, y + h),
+    roundRect: (ctx, x, y, w, h) => reach(ctx, x, y, x + w, y + h),
+    arc: (ctx, x, y, r) => reach(ctx, x - r, y - r, x + r, y + r),
+    arcTo: (ctx, x1, y1, x2, y2) => reach(ctx, x1, y1, x2, y2),
+    quadraticCurveTo: (ctx, ...points) => reach(ctx, ...points),
+    bezierCurveTo: (ctx, ...points) => reach(ctx, ...points),
+  };
+  for (const [name, track] of Object.entries(tracked)) {
+    const original = proto[name];
+    proto[name] = function (...args) {
+      track(this, ...args);
+      return original.apply(this, args);
+    };
+  }
+  const { fill } = proto;
+  proto.fill = function (...args) {
+    const b = paths.get(this);
+    if (b && !(args[0] instanceof Path2D)) {
+      const { a, d, e, f } = this.getTransform();
+      forget(this, (b[0] - e) / a, (b[2] - f) / d, (b[1] - b[0]) / a, (b[3] - b[2]) / d);
+    }
+    return fill.apply(this, args);
   };
   window.__siyahiCanvasText = () =>
     [...canvases].flatMap((ref) => {
@@ -295,6 +334,9 @@ const PROBE = `((chrome) => {
       const down = Math.min(p.box.bottom, q.box.bottom) - Math.max(p.box.top, q.box.top);
       const shorter = Math.min(p.box.bottom - p.box.top, q.box.bottom - q.box.top);
       if (across < 2 || down < shorter / 3) continue;
+      // The same words where they already stand read as one: a chart may draw a label on two stacked canvases.
+      const edges = ["left", "right", "top", "bottom"];
+      if (p.text === q.text && edges.every((edge) => Math.abs(p.box[edge] - q.box[edge]) <= 2)) continue;
       overlaps.push(JSON.stringify(p.text.slice(0, 30)) + " overlaps " + JSON.stringify(q.text.slice(0, 30)) + " at " + Math.round(Math.max(p.box.left, q.box.left)) + "," + Math.round(Math.max(p.box.top, q.box.top) + scrollY));
     }
   }

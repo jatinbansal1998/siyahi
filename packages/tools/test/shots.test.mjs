@@ -303,7 +303,8 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     const redrawn = await shoot(
       canvasPage(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);
         c.fillStyle = "white"; c.fillRect(0, 0, 300, 50);
-        c.fillText("range", 10, 40); c.fillText("range", 10, 40); c.fillText("in", 10, 90);`),
+        c.fillText("range", 10, 40); c.fillText("range", 10, 40);
+        c.fillText("200", 200, 80); c.beginPath(); c.roundRect(190, 62, 60, 26, 4); c.fill(); c.fillText("189", 202, 82);`),
       PAGE_FONT,
       ["--widths", "390"],
     );
