@@ -1748,6 +1748,13 @@
       ]
     },
     {
+      "file": "agents/examples/time-series-chart-trade.tsx",
+      "components": [
+        "TimeSeriesChartCard",
+        "useFormat"
+      ]
+    },
+    {
       "file": "agents/examples/time-series-chart-waves.tsx",
       "components": [
         "TimeSeriesChartCard",

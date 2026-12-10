@@ -7,6 +7,7 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
+  LineType,
   PriceScaleMode,
   type AutoscaleInfo,
   type BarPrice,
@@ -76,8 +77,14 @@ export interface TimeSeriesChartPeriod {
   from: TimeSeriesChartTime;
   /** Taken to the pane's last point at or before it; the last point by default. */
   to?: TimeSeriesChartTime | undefined;
-  /** A few lowercase words above the shade's right end, such as "last 4 weeks". */
+  /** A few lowercase words at the shade's right end, at the plot's foot (above a box), such as "last 4 weeks". */
   label?: string | undefined;
+  /**
+   * With `high`, the shade covers only this price range, as a box with a hairline edge and its name above it: an
+   * opening range from its first minute to its last, between its low and high. Both stay in view.
+   */
+  low?: number | undefined;
+  high?: number | undefined;
 }
 
 /** One bar of a price: where it opened, its highest and lowest, and where it closed. */
@@ -87,7 +94,20 @@ export interface TimeSeriesChartCandle {
   high: number;
   low: number;
   close: number;
+  /** An arrow and a word at the bar, such as "in" below the bar a long was bought at and "out" above the one it was sold at. */
+  marker?: TimeSeriesChartMarker | undefined;
 }
+
+/** An arrow at a bar: above it pointing down, or below it pointing up, with a word by the arrow. */
+export interface TimeSeriesChartMarker {
+  label: string;
+  position: "above" | "below";
+  /** The text colour by default; a tone for a marker that means a gain or a loss. */
+  tone?: "positive" | "negative" | undefined;
+}
+
+/** How a line runs between its points: straight, or in steps for a total that changes only now and then. */
+export type TimeSeriesChartCurve = "linear" | "step";
 
 export type TimeSeriesChartSeries = { label: string } & (
   | {
@@ -99,6 +119,8 @@ export type TimeSeriesChartSeries = { label: string } & (
       stroke?: TimeSeriesChartStroke | undefined;
       /** A line's or area's width: 2px by default, "thin" 1px for context, "bold" 3px for the line the chart is about. */
       weight?: "thin" | "bold" | undefined;
+      /** A line's or area's path between points; straight by default. */
+      curve?: TimeSeriesChartCurve | undefined;
     }
   | {
       /** A line in the gain colour above `base` and the loss colour below it, for a measure whose sign is a gain or a loss. */
@@ -106,6 +128,8 @@ export type TimeSeriesChartSeries = { label: string } & (
       /** Zero by default. */
       base?: number | undefined;
       data: TimeSeriesChartPoint[];
+      /** Straight by default; "step" for a running total that changes only on some days, such as a trade-by-trade gain. */
+      curve?: TimeSeriesChartCurve | undefined;
     }
   | {
       /** Open, high, low and close bars, a rise in the gain colour and a fall in the loss colour. */
@@ -128,7 +152,7 @@ export interface TimeSeriesChartPane {
   levels?: TimeSeriesChartLevel[] | undefined;
   /** Straight lines through two points each, over the pane's series. */
   trendLines?: TimeSeriesChartTrendLine[] | undefined;
-  /** Stretches of time shaded behind the pane's series, each named above its right end. */
+  /** Stretches of time shaded behind the pane's series, each named at its right end. */
   periods?: TimeSeriesChartPeriod[] | undefined;
   /** Writes the pane's legend values and value tags, and its axis ticks unless `tickFormat` is given. Defaults to two decimals. */
   format?: ((value: number) => string) | undefined;
@@ -234,7 +258,9 @@ const GAP = {
  * the points either side, so the last point before a gap hides the stretch across it.
  */
 function points(series: TimeSeriesChartSeries) {
-  if (series.type === "candlestick") return series.data.map((candle) => ({ ...candle, time: chartTime(candle.time) }));
+  if (series.type === "candlestick") {
+    return series.data.map(({ time, open, high, low, close }) => ({ time: chartTime(time), open, high, low, close }));
+  }
   return series.data.map(({ time: at, value }, i, data) => {
     const time = chartTime(at);
     if (value === null) return { time };
@@ -271,11 +297,28 @@ function seriesColors(series: TimeSeriesChartSeries, color: ThemeColor) {
 }
 
 /**
- * A line's labelled points as the library's markers: a dot and the label above a point higher than its neighbours,
- * below one lower. A point is compared with the nearest points either side that have a value.
+ * A series' marks as the library's markers. A candle's marker is an arrow above or below its bar. A line's labelled
+ * point is a dot with the label above a point higher than its neighbours, below one lower; a point is compared with
+ * the nearest points either side that have a value.
  */
-function marks(series: TimeSeriesChartSeries, color: string) {
-  if (series.type === "candlestick" || series.type === "baseline") return [];
+function marks(series: TimeSeriesChartSeries, theme: ThemeColor) {
+  if (series.type === "candlestick") {
+    return series.data.flatMap(({ time, marker }) => {
+      if (!marker) return [];
+      const above = marker.position === "above";
+      return [
+        {
+          time: chartTime(time),
+          position: above ? ("aboveBar" as const) : ("belowBar" as const),
+          shape: above ? ("arrowDown" as const) : ("arrowUp" as const),
+          color: theme(marker.tone ? `--${marker.tone}` : "--foreground"),
+          text: marker.label,
+        },
+      ];
+    });
+  }
+  if (series.type === "baseline") return [];
+  const color = theme(series.color);
   const valued = series.data.filter((point) => point.value !== null);
   return valued.flatMap(({ time, value, label }, i) => {
     if (!label || value === null) return [];
@@ -314,13 +357,14 @@ function notes(panes: TimeSeriesChartPane[], events: Events, pane: number): Char
 function periods({ series, periods: stretches = [] }: TimeSeriesChartPane): ChartPeriod[] {
   const times = (series[0]?.data ?? []).map(({ time }) => chartTime(time));
   const last = times.at(-1);
-  return stretches.flatMap(({ from, to, label = "" }) => {
+  return stretches.flatMap(({ from, to, label = "", low, high }) => {
     const start = timeSeconds(chartTime(from));
     const end = to === undefined ? undefined : timeSeconds(chartTime(to));
     const first = times.find((time) => timeSeconds(time) >= start);
     const final = end === undefined ? last : times.findLast((time) => timeSeconds(time) <= end);
     if (first === undefined || final === undefined || timeSeconds(first) > timeSeconds(final)) return [];
-    return [{ from: first, to: final, label }];
+    const range = low === undefined || high === undefined ? undefined : { low, high };
+    return [{ from: first, to: final, label, range }];
   });
 }
 
@@ -421,7 +465,11 @@ class Drawing {
   }
 
   private withLevels(p: number, info: AutoscaleInfo | null): AutoscaleInfo | null {
-    const values = (this.panes[p]?.levels ?? []).map(({ value }) => value);
+    const pane = this.panes[p];
+    const values = [
+      ...(pane?.levels ?? []).map(({ value }) => value),
+      ...(pane?.periods ?? []).flatMap(({ low, high }) => (low === undefined || high === undefined ? [] : [low, high])),
+    ];
     if (!info?.priceRange || !values.length) return info;
     const { minValue, maxValue } = info.priceRange;
     return {
@@ -463,6 +511,10 @@ class Drawing {
             tickmarksFormatter: (prices: BarPrice[]) => this.ticks(p, prices, tickFormat),
           },
           ...(item.type === "baseline" && { baseValue: { type: "price", price: item.base ?? 0 } }),
+          ...(item.type !== "candlestick" &&
+            item.type !== "histogram" && {
+              lineType: item.curve === "step" ? LineType.WithSteps : LineType.Simple,
+            }),
           ...((item.type === undefined || item.type === "line" || item.type === "area") && {
             lineStyle: STROKES[item.stroke ?? "solid"],
             lineWidth: item.weight ? WEIGHTS[item.weight] : 2,
@@ -520,7 +572,7 @@ class Drawing {
       const { series, levels = [], trendLines = [] } = pane;
       series.forEach((item, s) => {
         this.lines[p]?.[s]?.applyOptions(seriesColors(item, color));
-        this.marks[p]?.[s]?.setMarkers(marks(item, "color" in item ? color(item.color) : muted));
+        this.marks[p]?.[s]?.setMarkers(marks(item, color));
       });
       this.notes[p]?.set(notes(this.panes, this.events, p), muted, legendHeight(series));
       this.trendLines[p]?.set(
@@ -531,7 +583,11 @@ class Drawing {
         })),
         muted,
       );
-      this.periods[p]?.set(periods(pane), color("--muted"), muted, legendHeight(series), LEGEND_GAP + LEGEND_ROW / 2);
+      this.periods[p]?.set(
+        periods(pane),
+        { fill: color("--muted"), edge: color("--border"), text: muted, halo: color("--card") },
+        legendHeight(series),
+      );
       const first = this.lines[p]?.[0];
       if (!first) return;
       // Drawn afresh each time: the library measures a level's label once, for the life of its line, so a line

@@ -1077,6 +1077,8 @@ export const data: Page = {
         "type TimeSeriesChartTime",
         "type TimeSeriesChartRange",
         "type TimeSeriesChartPeriod",
+        "type TimeSeriesChartMarker",
+        "type TimeSeriesChartCurve",
       ],
       props: [
         {
@@ -1101,10 +1103,10 @@ export const data: Page = {
         },
         {
           name: "panes[].periods",
-          type: "{ from; to?; label? }[]",
+          type: "{ from; to?; label?; low?; high? }[]",
           default: "—",
           purpose:
-            'Stretches of time shaded behind the pane\'s series, such as the last four weeks a takeaway is about, from the first point at or after from to the last at or before to (the last point by default), each named above its right end: "last 4 weeks".',
+            "Stretches of time shaded behind the pane's series, such as the last four weeks a takeaway is about, from the first point at or after from to the last at or before to (the last point by default), each named at its right end at the plot's foot: \"last 4 weeks\". With low and high, only that price range, as a box with a hairline edge named above it, such as an opening range.",
         },
         {
           name: "series[].type",
@@ -1114,10 +1116,17 @@ export const data: Page = {
             "A line, a line over a fading fill, a bar per point from zero (volume), a line in the gain colour above its base and the loss colour below, or open, high, low and close bars.",
         },
         {
+          name: "series[].curve",
+          type: '"linear" | "step"',
+          default: '"linear"',
+          purpose:
+            "How a line, area or baseline runs between points: straight, or in steps for a running total that changes only on some days.",
+        },
+        {
           name: "series[].data",
           type: "TimeSeriesChartPoint[] | TimeSeriesChartCandle[]",
           purpose:
-            'Each { time, value }, or { time, open, high, low, close } for candlesticks. A time is a day, "2026-11-02", or a moment in seconds since 1970, shown in the provider\'s time zone. A null value is a gap in the line.',
+            'Each { time, value }, or { time, open, high, low, close, marker? } for candlesticks, where marker is { label, position: "above" | "below", tone? }: an arrow and a word at the bar, such as "in" and "out" at a trade. A time is a day, "2026-11-02", or a moment in seconds since 1970, shown in the provider\'s time zone. A null value is a gap in the line.',
         },
         {
           name: "events",
@@ -1192,7 +1201,12 @@ export const data: Page = {
         {
           name: "time-series-chart-edge",
           caption:
-            "A running total of what a new rule gained over the old one, as a gain and loss baseline from zero, with its last four weeks shaded.",
+            "A running total of what a new rule gained over the old one, as a stepped gain and loss baseline from zero, with its last four weeks shaded.",
+        },
+        {
+          name: "time-series-chart-trade",
+          caption:
+            "A morning's one-minute bars in IST with a breakout trade: the opening range as a box, the entry window shaded, in and out arrows at the bars, and the stop.",
         },
       ],
     },
