@@ -2,6 +2,25 @@
 
 ## 0.1.9
 
+- The page is set in the Apple system face, San Francisco, on an Apple
+  device, and in Geist elsewhere, instead of JetBrains Mono. Labels over
+  data, block numbers, the eyebrow, chart notes, `TimeSeriesChart`'s axes
+  and code keep the mono; other chart ticks take the sans, the face Recharts
+  measures them in to drop ones that would collide. A page that wrote its
+  own font classes keeps them.
+- Roomier: tables at 14px with 32px heads and 6px by 8px cells, sidebar rows
+  at shadcn's 32px, `PanelGrid` blocks 24px across and 32px down,
+  `MetricStrip` figures 24px apart, a card's title 16px from its content,
+  `MetricStrip` rows 8px apart, and a `PageSection` 24px from its rule to
+  its content. `DESIGN.md` now stacks a page's blocks 24px apart, as its
+  sections are.
+- Fuller chart fills: a bar takes 70% of its colour (was 50%), a stack's
+  bands 50% (was 25%), a price chart's area 45% (was 30%), a sized scatter
+  dot 45% (was 30%), a drawdown 40% (was 25%), and the lighter heat steps
+  start at 18% (was 12%).
+- `siyahi-shots` checks for Geist by default, skips the Apple system face
+  at the head of the stack, and passes a device that draws that face.
+
 - `TimeSeriesChart` draws a hairline at each new day on intraday data (times
   as seconds), by the date in the provider's time zone, in every pane: bars
   sit side by side, so a night or a weekend read as one more bar. Daily data

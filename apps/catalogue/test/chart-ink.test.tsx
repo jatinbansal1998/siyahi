@@ -190,11 +190,11 @@ describe("chart ink", { timeout: 60_000 }, () => {
       "var(--chart-1)",
       "1",
     ]);
-    // The browser resolves the theme's share: half the colour, which a thin stacked segment needs (#94).
+    // The browser resolves the theme's share: most of the colour, so a chart reads filled and a thin stacked segment shows (#94).
     const [painted, half] = await bar.evaluate((path) => {
       const probe = document.createElement("div");
       path.closest('[data-slot="card"]')!.append(probe);
-      probe.style.backgroundColor = "color-mix(in oklab, var(--chart-1) 50%, var(--card))";
+      probe.style.backgroundColor = "color-mix(in oklab, var(--chart-1) 70%, var(--card))";
       const expected = getComputedStyle(probe).backgroundColor;
       probe.remove();
       return [getComputedStyle(path).fill, expected];

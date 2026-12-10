@@ -599,7 +599,7 @@ export default function MarketDay() {
         lead="Five banks pulled the large-cap indices down after 14:00; mid and small caps closed higher, and two stocks rose for every one that fell."
         detail="NSE closing figures for Friday 27 Nov 2026, 15:30 IST."
       />
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-6">
         <Indices />
         <Session />
       </div>

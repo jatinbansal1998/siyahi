@@ -51,7 +51,7 @@ describe("MetricStrip sparklines", { timeout: 60_000 }, () => {
 });
 
 describe("MetricStrip tones", { timeout: 60_000 }, () => {
-  it("washes only the figure the page marks, in the page's colour, and outlines it 8px out so its text stays in line", async () => {
+  it("washes only the figure the page marks, in the page's colour, and outlines it 12px out so its text stays in line", async () => {
     const figures = october().locator('[data-slot="metric-strip-item"]');
     const fills = await figures.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
     // The wash as the theme mixes it, probed inside the strip's own card: an open card has no fill, so the tone mixes
@@ -78,12 +78,12 @@ describe("MetricStrip tones", { timeout: 60_000 }, () => {
       const neighbour = el.nextElementSibling?.querySelector('[data-slot="metric-strip-label"]') as Element;
       return {
         outline: [style.outlineWidth, style.outlineOffset],
-        shadow: style.boxShadow.endsWith("0px 0px 0px 8px"),
+        shadow: style.boxShadow.endsWith("0px 0px 0px 12px"),
         // The label's top against its neighbour's: the wash reaches out, the text does not move in.
         offset: label.getBoundingClientRect().top - neighbour.getBoundingClientRect().top,
       };
     });
-    expect(marked).toEqual({ outline: ["1px", "8px"], shadow: true, offset: 0 });
+    expect(marked).toEqual({ outline: ["1px", "12px"], shadow: true, offset: 0 });
   });
 });
 
@@ -299,8 +299,8 @@ const starts = (strip: Locator) =>
 
 describe("a MetricStrip on a very wide block", { timeout: 60_000 }, () => {
   it("keeps two figures together rather than a half block apart", async () => {
-    // 40rem a figure and the strip's 1rem gap; spread, the second sat 70.5rem along.
-    expect(await starts(await example("metric-strip-pair"))).toEqual([0, 41]);
+    // 40rem a figure and the strip's 1.5rem gap; spread, the second sat 70.5rem along.
+    expect(await starts(await example("metric-strip-pair"))).toEqual([0, 42]);
   });
 
   it("keeps a lead's supporting figures beside it when its note runs long", async () => {

@@ -29,9 +29,12 @@ a meaning:
   inside a 1px border of the same colour all round. Large marks follow the same
   rule: every bar is a tint inside a 1px full-colour edge, not a solid slab.
   A bar is read by its edge, which reaches 3:1 against the card; the tint is a
-  fill carried by that edge: half its colour (`--bar-tint`, 50%), strong
-  enough that a thin stacked segment, mostly edge, still shows its colour
-  against the next, and a pale slot's bar does not read as the card.
+  fill carried by that edge: most of its colour (`--bar-tint`, 70%), so a
+  chart reads as filled rather than washed out, a thin stacked segment, mostly
+  edge, still shows its colour against the next, and a pale slot's bar does
+  not read as the card. Other filled marks are lighter, as they cover more of
+  the plot: half for a stack's bands, 45% for a price chart's area and a
+  sized scatter dot, 40% under a drawdown.
 - **Never a stripe down one side.** Do not mark a notice, card, row or quote
   with a left (or any single-side) coloured border; tint the box or add an
   icon. 1px neutral dividers between columns are separators, not accents, and
@@ -61,7 +64,7 @@ a meaning:
   item, `data-tone="negative"` or `"warning"` on a `TableRow`,
   and `getRowTone` on a `DataTableBody`, returning the tone for the row. It
   takes a faint wash of the colour over the card (7% in light, 12% in dark),
-  and a figure an outline of it, reaching 8px past the figure so its text
+  and a figure an outline of it, reaching 12px past the figure so its text
   stays in line with its neighbours'. The page decides, never the sign: a falling cost is good news.
   Mark one or two; a page where every row is washed marks nothing.
 
@@ -69,8 +72,9 @@ a meaning:
 
 A data block sits open on the page: a `Card` has no fill, no ring and no
 padding, so its content sits level with the page's text. Space, not a box or a
-rule, parts the blocks: 16px across and 12px down in a `PanelGrid`, 16px
-between `MetricStrip` figures. A lighter box on the canvas cuts off abruptly
+rule, parts the blocks: 24px across and 32px down in a `PanelGrid`, 24px
+between `MetricStrip` figures, and 16px between a card's title and its
+content. A lighter box on the canvas cuts off abruptly
 and spends room on its own padding, so data sits on the page. `--card` is the
 page colour, so what a block's marks mix into is what lies under them. The
 page colour is fixed: never tint the canvas.
@@ -98,10 +102,12 @@ the page, not bigger type.
   to 360px (`minHeight: 360` on its first pane), so on a phone it is the
   page's main block rather than a strip; from 800px wide it follows its
   width as any chart. One chart per page, never the blocks under it.
-- **Gaps are set, not invented.** Stack a page's blocks 16px apart
-  (`gap-4`) and its `PageSection`s 24px apart (`gap-6`), the room each
-  section keeps under its rule; add no padding or gap of your own around a
-  block.
+- **Gaps are set, not invented.** Stack a page's blocks and its
+  `PageSection`s 24px apart (`gap-6`), the room each section keeps under its
+  rule, so a rule sits evenly between what it parts; add no padding or gap of
+  your own around a block. The room goes inside the blocks (a table's rows,
+  a grid's gaps, a card's title), where the eye reads; more space around the
+  rules only floats a block between two lines.
 
 Every `PanelGrid` numbers its blocks 01, 02 before their card title, in the
 mono face and the link colour, so the text can point to one.
@@ -110,7 +116,7 @@ mono face and the link colour, so the text can point to one.
 
 - **The look is shadcn's, set by tokens.** Siyahi sets colours, fonts,
   `--radius` and shadows; stock components keep the shape and states shadcn
-  gives them. Beyond the terminal's type (Type, below), the theme restyles a
+  gives them. Beyond the house type (Type, below), the theme restyles a
   stock component only to fix a measured problem (contrast, clipping, touch
   targets, density), never for taste.
 - **Square corners**: `--radius` is 0, so every corner a component takes from
@@ -123,18 +129,18 @@ mono face and the link colour, so the text can point to one.
 
 ## Type
 
-Siyahi reads as a terminal. The page is set in JetBrains Mono, drawn at 92.3%
-of the font size so a character is 0.55 of a font size wide (6.65px at 12px),
-and a table fits its columns and a row its words on one line:
-figures, labels, controls, titles and tables share one grid. Tables set it at
-13px. Text that reads as sentences, a
-paragraph, a quote or a description, is set in Geist, where mono
-tires the eye over a line; the theme switches it by element, so a page writes
-no font classes. A value in a details list (`DataList`) is a figure or a
-label, as a table cell is, and stays mono; one that reads as a sentence is
-written as a paragraph (`<p>`) inside it. Labels over data (a `MetricStrip` figure's label, a table's
-column heads, a sidebar group's label, a group's label in a menu) are small
-capitals, muted. Never set a figure or a title in them.
+The page is set in the Apple system face, San Francisco, on an Apple device,
+and in Geist everywhere else: titles, figures, controls, tables and
+sentences alike. San Francisco is already on the device, so it costs no
+download, and Geist is drawn to sit close to it. Figures take tabular digits,
+so they line up in columns. Tables set it at 14px, the page's own size.
+Labels over data (a `MetricStrip` figure's label, a table's column heads, a
+sidebar group's label, a group's label in a menu) are small capitals, muted,
+in JetBrains Mono, as are a `PanelGrid`'s block numbers, the masthead's
+eyebrow, a chart's notes, a price chart's axes and code: the mono marks what
+labels the data, not the data itself. Other chart axes take the page face,
+which is the face their ticks are measured in. The theme sets every face, so a page writes no
+font classes. Never set a figure or a title in small capitals.
 
 ## Page header
 
@@ -349,7 +355,8 @@ from the catalogue.
 
 ## Tables
 
-Tables are dense: compact rows, and column heads in small muted capitals.
+Tables are roomy enough to read across: 14px text, 32px column heads and
+cells 6px by 8px, and column heads in small muted capitals.
 A number column is marked
 `data-numeric`, which right-aligns it, so figures line up by their units (the
 data table marks its number columns; a plain `TableCell` or `TableHead` takes
@@ -377,5 +384,5 @@ the attribute). Row hairlines stay; never stripes, never column rules.
 ## Sidebar
 
 The sidebar is parted from the page by a hairline on its page-side edge, its
-group labels are small capitals and its rows are compact. Everything else
-stays as shadcn draws it.
+group labels are small capitals and its rows keep shadcn's 32px height.
+Everything else stays as shadcn draws it.

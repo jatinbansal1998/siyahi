@@ -185,7 +185,7 @@ counted (`moved=` against `in-view=`) and listed, but do not fail it. Run `npx p
 ## siyahi-shots
 
 ```sh
-npx siyahi-shots http://localhost:5173/#/page [more URLs or page.tsx files] [--out shots] [--gutter 16] [--font "JetBrains Mono"] [--chrome '[data-slot="sidebar"]'] [--wait-for h1] [--widths 1920,390] [--script probe.mjs]
+npx siyahi-shots http://localhost:5173/#/page [more URLs or page.tsx files] [--out shots] [--gutter 16] [--font "Geist"] [--chrome '[data-slot="sidebar"]'] [--wait-for h1] [--widths 1920,390] [--script probe.mjs]
 ```
 
 A `.tsx` or `.jsx` argument is a page file: it is built with `siyahi-page`
@@ -218,8 +218,9 @@ lines of one paragraph that only touch, do not count. A page that names its font
 and loads none fails. Content that
 scrolls sideways inside its own box is exempt from the gutter, and so is
 anything inside `--chrome` (by default the shadcn sidebar, which sits flush to
-the edge by design). The font default, JetBrains Mono, is Siyahi's page face; pass another family
-for other pages. Run `npx playwright install chromium` once.
+the edge by design). The font default, Geist, is Siyahi's page face where the device has no Apple system
+face; on an Apple device the system face that leads the stack passes the check. Pass another family for other
+pages. Run `npx playwright install chromium` once.
 
 Pass `--widths 320,390,768,1366,1920` to include small phones, tablets and laptops;
 each width runs in light and dark. The check also rejects a scrolling table whose

@@ -19,7 +19,7 @@ export interface PageSectionProps {
  */
 export function PageSection({ id, eyebrow, title, lead, action, children }: PageSectionProps) {
   return (
-    <section id={id} data-slot="page-section" className="flex scroll-mt-6 flex-col gap-4 border-t pt-6">
+    <section id={id} data-slot="page-section" className="flex scroll-mt-6 flex-col gap-6 border-t pt-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           {eyebrow && <p className="text-sm text-muted-foreground">{eyebrow}</p>}

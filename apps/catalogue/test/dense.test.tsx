@@ -29,11 +29,11 @@ const open = async (route: string, title: string): Promise<Locator> => {
 };
 
 describe("dense tables, fields, focus and sidebar", { timeout: 60_000 }, () => {
-  it("draws a table dense: 13px text, 24px heads, cells 2px by 6px", async () => {
+  it("draws a table roomy: 14px text, 32px heads, cells 6px by 8px", async () => {
     const table = await open("components/table", "Table");
-    expect(await style(table.locator('[data-slot="table-head"]').first(), "height")).toEqual(["24px"]);
+    expect(await style(table.locator('[data-slot="table-head"]').first(), "height")).toEqual(["32px"]);
     const cell = table.locator('[data-slot="table-cell"]').first();
-    expect(await style(cell, "padding-top", "padding-left", "font-size")).toEqual(["2px", "6px", "13px"]);
+    expect(await style(cell, "padding-top", "padding-left", "font-size")).toEqual(["6px", "8px", "14px"]);
   });
 
   it("washes an invalid field red", async () => {
@@ -122,7 +122,7 @@ describe("dense tables, fields, focus and sidebar", { timeout: 60_000 }, () => {
     expect(await style(rect, "stroke")).toEqual([await themeColor(page, "--ring")]);
   });
 
-  it("parts a non-collapsible sidebar from the page with a hairline, and keeps its rows compact", async () => {
+  it("parts a non-collapsible sidebar from the page with a hairline, and keeps shadcn's 32px rows", async () => {
     await open("components/table", "Table");
     // A collapsible sidebar is edged by shadcn; a non-collapsible one, in the page's flow, by the theme.
     const edge = await page.evaluate(() => {
@@ -135,6 +135,6 @@ describe("dense tables, fields, focus and sidebar", { timeout: 60_000 }, () => {
     expect(edge).toBe("1px");
     // A row that opens a group: it renders as the group's collapsible trigger.
     const row = page.locator('[data-sidebar="menu-button"]:not([data-size="lg"])', { hasText: "Foundations" });
-    expect(await style(row, "height")).toEqual(["28px"]);
+    expect(await style(row, "height")).toEqual(["32px"]);
   });
 });

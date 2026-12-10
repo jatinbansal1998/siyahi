@@ -110,11 +110,12 @@ const RADIUS = 5;
 const EDGE = 1.5;
 // A sized dot is a tint inside its full-colour edge, so overlapping dots show through each other, and a card-coloured
 // ring outside the edge keeps each dot's outline whole where it crosses another.
-const SIZED_FILL = 0.3;
+const SIZED_FILL = 0.45;
 const RING = 3;
 // The band above and below the data where the corner names sit: two lines of text-xs and the gaps around them.
 const NAME_BAND = 6 + 32 + 4;
-const TICK = { className: "fill-muted-foreground font-mono" };
+// The page face, in which Recharts measures a tick to drop the ones that would collide.
+const TICK = { className: "fill-muted-foreground" };
 const AXIS_TITLE = "fill-muted-foreground text-xs";
 const keyOf = (point: ScatterPoint) => point.key ?? point.name;
 

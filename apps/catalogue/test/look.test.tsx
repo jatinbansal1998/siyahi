@@ -74,18 +74,22 @@ describe("the look", { timeout: 60_000 }, () => {
     ]);
   });
 
-  it("sets the page in mono as a terminal, its sentences in sans and its column heads in small muted capitals", async () => {
+  it("sets the page in the Apple system face, then Geist, and its column heads in small muted mono capitals", async () => {
     const font = async (locator: Locator) => ((await style(locator, "font-family"))[0] ?? "").replace(/"/g, "");
+    const sans = /^-apple-system, BlinkMacSystemFont, Geist Variable, Geist Fallback,/;
     const header = example().locator('[data-slot="page-header"]');
-    expect(await font(header.locator("h1"))).toMatch(/^JetBrains Mono/);
-    expect(await font(example().getByRole("button", { name: "Export" }))).toMatch(/^JetBrains Mono/);
-    // A sidebar row sits in a list item, which holds labels, not a sentence.
-    expect(await font(page.locator('[data-sidebar="menu-button"]').first())).toMatch(/^JetBrains Mono/);
-    expect(await font(header.locator('[data-slot="page-header-description"]'))).toMatch(/^Geist Variable/);
-    expect(await font(example().locator('[data-slot="callout-description"]'))).toMatch(/^Geist Variable/);
+    expect(await font(header.locator("h1"))).toMatch(sans);
+    expect(await font(example().getByRole("button", { name: "Export" }))).toMatch(sans);
+    expect(await font(page.locator('[data-sidebar="menu-button"]').first())).toMatch(sans);
+    expect(await font(header.locator('[data-slot="page-header-description"]'))).toMatch(sans);
     const head = example().locator('[data-slot="table-head"]').first();
-    const [transform, size, color] = await style(head, "text-transform", "font-size", "color");
-    expect([transform, size, color]).toEqual(["uppercase", "11px", await token("--muted-foreground")]);
+    const [family, transform, size, color] = await style(head, "font-family", "text-transform", "font-size", "color");
+    expect([family?.replace(/"/g, "").startsWith("JetBrains Mono"), transform, size, color]).toEqual([
+      true,
+      "uppercase",
+      "11px",
+      await token("--muted-foreground"),
+    ]);
   });
 
   it("sets a MetricStrip figure's label in small monospaced capitals", async () => {
