@@ -80,6 +80,15 @@ function script(steps) {
 }
 
 // Each case is its own siyahi-shots process, mostly waiting on the page to settle, so they run side by side.
+// A page whose one canvas runs `frames`, drawing on `c`.
+const canvasPage = (/** @type {string} */ frames) => `<main style="padding:16px"><h1>Canvas</h1>
+  <canvas width="300" height="100"></canvas></main>
+  <script>
+    const c = document.querySelector("canvas").getContext("2d");
+    c.font = "16px monospace";
+    ${frames}
+  </script>`;
+
 describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
   it("waits for the requested readiness state after the heading appears", async () => {
     const server = createServer((_request, response) => {
@@ -285,21 +294,14 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
   });
 
   it("fails words a canvas draws over each other, and forgets those a later fill covered", async () => {
-    const draw = (/** @type {string} */ frames) => `<main style="padding:16px"><h1>Canvas</h1>
-      <canvas width="300" height="100"></canvas></main>
-      <script>
-        const c = document.querySelector("canvas").getContext("2d");
-        c.font = "16px monospace";
-        ${frames}
-      </script>`;
-    const overlapping = await shoot(draw(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);`), PAGE_FONT, [
+    const overlapping = await shoot(canvasPage(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);`), PAGE_FONT, [
       "--widths",
       "390",
     ]);
     expect(overlapping.status).toBe(1);
     expect(overlapping.output).toContain('text "range" overlaps "in"');
     const redrawn = await shoot(
-      draw(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);
+      canvasPage(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);
         c.fillStyle = "white"; c.fillRect(0, 0, 300, 50);
         c.fillText("range", 10, 40); c.fillText("range", 10, 40); c.fillText("in", 10, 90);`),
       PAGE_FONT,
