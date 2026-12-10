@@ -27,7 +27,9 @@
 // cards, no sideways document scroll (also with a classic scrollbar taking its
 // width), no text or control cut off at the side by a box that hides its
 // overflow (a card does; the document scroll check cannot see what it cuts),
-// and --font as the loaded body font. Exempt from the gutter: content
+// no two pieces of visible text over each other (the page's, an SVG chart's,
+// and the words a canvas chart draws), and --font as the loaded body font.
+// Exempt from the gutter: content
 // inside a box that scrolls sideways, and anything inside --chrome, which by
 // default is only the shadcn sidebar, flush to the edge by design. The font
 // default is Siyahi's; other pages pass their own family.
@@ -45,7 +47,7 @@ import { parseArgs } from "node:util";
 import { chromium, errors } from "playwright";
 
 /** @typedef {{ name: string, width: number, height: number, dark: boolean }} Mode */
-/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], frozen: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
+/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
 // How long --wait-for may take to appear before the mode fails.
 const WAIT_FOR_TIMEOUT = 15_000;
 // Tallest PNG written. Headless Chromium renders taller pages, but many image
@@ -112,6 +114,36 @@ function slugOf(url) {
   const slug = `${u.pathname}${u.hash}`.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "");
   return slug || "index";
 }
+
+// Runs before the page's own scripts. A canvas keeps no record of what it drew, so each word a canvas writes is
+// kept with its box in the canvas's pixels; clearing the whole canvas forgets them, as the next frame repaints.
+const CANVAS_TEXT = `(() => {
+  const written = new WeakMap();
+  const canvases = new Set();
+  const proto = CanvasRenderingContext2D.prototype;
+  const { fillText, clearRect } = proto;
+  proto.fillText = function (text, x, y, ...rest) {
+    const m = this.measureText(text);
+    const { a, d, e, f } = this.getTransform();
+    const box = [a * (x - m.actualBoundingBoxLeft) + e, a * (x + m.actualBoundingBoxRight) + e, d * (y - m.actualBoundingBoxAscent) + f, d * (y + m.actualBoundingBoxDescent) + f];
+    if (String(text).trim() && box[1] > box[0] && box[3] > box[2]) {
+      if (!written.has(this.canvas)) written.set(this.canvas, []);
+      written.get(this.canvas).push({ text: String(text), box });
+      canvases.add(new WeakRef(this.canvas));
+    }
+    return fillText.call(this, text, x, y, ...rest);
+  };
+  proto.clearRect = function (x, y, w, h) {
+    const { a, d } = this.getTransform();
+    if (Math.abs(a * w) >= this.canvas.width - 1 && Math.abs(d * h) >= this.canvas.height - 1) written.set(this.canvas, []);
+    return clearRect.call(this, x, y, w, h);
+  };
+  window.__siyahiCanvasText = () =>
+    [...canvases].flatMap((ref) => {
+      const canvas = ref.deref();
+      return canvas && canvas.isConnected ? (written.get(canvas) ?? []).map((item) => ({ canvas, ...item })) : [];
+    });
+})()`;
 
 // Runs in the page. Kept as a string so the bundled code is exactly what runs.
 const PROBE = `((chrome) => {
@@ -187,6 +219,65 @@ const PROBE = `((chrome) => {
       frozen.push("frozen columns occupy " + Math.round(occupied) + " of " + container.clientWidth + "px; unpin them in narrow space");
     }
   }
+  // Every piece of visible text as boxes on the page: each line of a text node, an SVG text whole, each word a
+  // canvas drew. A box is cut to the boxes that clip it, so text scrolled out of a table is not counted.
+  const clip = (el, r) => {
+    let box = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    for (let a = el; a && a !== de; a = a.parentElement) {
+      const style = getComputedStyle(a);
+      if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+      const c = a.getBoundingClientRect();
+      box = { left: Math.max(box.left, c.left), right: Math.min(box.right, c.right), top: Math.max(box.top, c.top), bottom: Math.min(box.bottom, c.bottom) };
+    }
+    return box.right - box.left >= 1 && box.bottom - box.top >= 1 ? box : null;
+  };
+  const seen = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !screenReaderOnly(el);
+  const texts = [];
+  const svgTexts = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    if (!el || !node.data.trim() || el.closest("script,style,noscript,template,title") || !seen(el)) continue;
+    const svgText = el.closest("text");
+    if (svgText) {
+      // An SVG text's tspans are one label, measured whole.
+      if (svgTexts.has(svgText)) continue;
+      svgTexts.add(svgText);
+      const box = clip(svgText, svgText.getBoundingClientRect());
+      if (box) texts.push({ el: svgText, text: svgText.textContent.trim(), box });
+      continue;
+    }
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const r of range.getClientRects()) {
+      const box = clip(el, r);
+      if (box) texts.push({ el, text: node.data.trim(), box });
+    }
+  }
+  for (const { canvas, text, box: [l, r, t, b] } of window.__siyahiCanvasText?.() ?? []) {
+    if (!seen(canvas)) continue;
+    const c = canvas.getBoundingClientRect();
+    const sx = c.width / canvas.width;
+    const sy = c.height / canvas.height;
+    const box = clip(canvas, { left: c.left + l * sx, right: c.left + r * sx, top: c.top + t * sy, bottom: c.top + b * sy });
+    if (box) texts.push({ el: canvas, text, box });
+  }
+  // Two lines of one paragraph may touch; text over text needs a third of the shorter one's height and 2px across.
+  const overlaps = [];
+  texts.sort((p, q) => p.box.top - q.box.top);
+  for (let i = 0; i < texts.length; i++) {
+    const p = texts[i];
+    for (let j = i + 1; j < texts.length && texts[j].box.top < p.box.bottom; j++) {
+      const q = texts[j];
+      if (p.el === q.el && p.el.tagName !== "CANVAS") continue;
+      if (p.el !== q.el && (p.el.contains(q.el) || q.el.contains(p.el))) continue;
+      const across = Math.min(p.box.right, q.box.right) - Math.max(p.box.left, q.box.left);
+      const down = Math.min(p.box.bottom, q.box.bottom) - Math.max(p.box.top, q.box.top);
+      const shorter = Math.min(p.box.bottom - p.box.top, q.box.bottom - q.box.top);
+      if (across < 2 || down < shorter / 3) continue;
+      overlaps.push(JSON.stringify(p.text.slice(0, 30)) + " overlaps " + JSON.stringify(q.text.slice(0, 30)) + " at " + Math.round(Math.max(p.box.left, q.box.left)) + "," + Math.round(Math.max(p.box.top, q.box.top) + scrollY));
+    }
+  }
   const first = font.split(",")[0].trim().replace(/^["']|["']$/g, "");
   const h1 = document.querySelector("h1");
   return {
@@ -196,6 +287,7 @@ const PROBE = `((chrome) => {
     overflowWithScrollbar,
     clipped,
     frozen,
+    overlaps,
     font: first,
     fontLoaded: document.fonts.check('16px "' + first + '"') && [...document.fonts].some((f) => f.family.replace(/["']/g, "") === first && f.status === "loaded"),
     docHeight: de.scrollHeight,
@@ -232,6 +324,7 @@ async function shoot(browser, url, mode) {
     colorScheme: mode.dark ? "dark" : "light",
   });
   try {
+    await context.addInitScript(CANVAS_TEXT);
     const page = await context.newPage();
     /** @type {string[]} */
     const browserErrors = [];
@@ -296,6 +389,8 @@ function problemsOf(p, ready, browserErrors) {
   for (const what of p.clipped.slice(0, 5)) problems.push(what);
   problems.push(...p.frozen);
   if (p.clipped.length > 5) problems.push(`and ${p.clipped.length - 5} more cut off`);
+  for (const what of p.overlaps.slice(0, 5)) problems.push(`text ${what}`);
+  if (p.overlaps.length > 5) problems.push(`and ${p.overlaps.length - 5} more overlaps`);
   if (!p.font.startsWith(values.font)) problems.push(`body font is ${p.font}, not ${values.font}`);
   else if (!p.fontLoaded) problems.push(`${p.font} is named but never loaded`);
   return problems;
@@ -331,7 +426,7 @@ async function capturePages() {
       failed ||= problems.length > 0;
       console.log(
         `${problems.length ? "FAIL" : "ok  "} ${mode.name.padEnd(10)} gutter=${probe.gutterLeft}/${probe.gutterRight} ` +
-          `overflow=${probe.overflow}/${probe.overflowWithScrollbar} clipped=${probe.clipped.length} font=${probe.font} h1=${JSON.stringify(probe.h1)} ` +
+          `overflow=${probe.overflow}/${probe.overflowWithScrollbar} clipped=${probe.clipped.length} overlaps=${probe.overlaps.length} font=${probe.font} h1=${JSON.stringify(probe.h1)} ` +
           `height=${height} ${files.join(" ")}`,
       );
       if (data !== undefined) console.log(`     data=${JSON.stringify(data)}`);

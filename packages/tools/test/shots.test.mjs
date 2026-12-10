@@ -272,6 +272,41 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     expect(run.output).toContain("left gutter is 8px");
   });
 
+  it("fails a page where one piece of text sits over another, naming both", async () => {
+    const run = await shoot(
+      `<main style="padding:16px;position:relative"><h1>Chart</h1>
+        <span style="position:absolute;left:16px;top:80px">entries allowed</span>
+        <span style="position:absolute;left:40px;top:84px">out</span></main>`,
+      PAGE_FONT,
+      ["--widths", "390"],
+    );
+    expect(run.status).toBe(1);
+    expect(run.output).toContain('text "entries allowed" overlaps "out"');
+  });
+
+  it("fails words a canvas draws over each other, and forgets those a full clear wiped", async () => {
+    const draw = (/** @type {string} */ frames) => `<main style="padding:16px"><h1>Canvas</h1>
+      <canvas width="300" height="100"></canvas></main>
+      <script>
+        const c = document.querySelector("canvas").getContext("2d");
+        c.font = "16px monospace";
+        ${frames}
+      </script>`;
+    const overlapping = await shoot(draw(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);`), PAGE_FONT, [
+      "--widths",
+      "390",
+    ]);
+    expect(overlapping.status).toBe(1);
+    expect(overlapping.output).toContain('text "range" overlaps "in"');
+    const redrawn = await shoot(
+      draw(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);
+        c.clearRect(0, 0, 300, 100); c.fillText("range", 10, 40); c.fillText("in", 10, 90);`),
+      PAGE_FONT,
+      ["--widths", "390"],
+    );
+    expect(redrawn.status, redrawn.output).toBe(0);
+  });
+
   it("fails a page that throws or logs a console error", async () => {
     const run = await shoot(
       `<main style="padding: 16px"><h1>Broken</h1></main>
