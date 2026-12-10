@@ -16,7 +16,7 @@ export default function TimeSeriesChartEdgeExample() {
   const signed = (value: number) => `${value < 0 ? "−" : "+"}${count(Math.abs(value))}`;
   const panes: TimeSeriesChartPane[] = [
     {
-      series: [{ type: "baseline", label: "New rule ahead by", data: edge }],
+      series: [{ type: "baseline", label: "New rule ahead by", data: edge, curve: "step" }],
       levels: [{ value: 0 }],
       periods: [{ from: fourWeeksBack, label: "last 4 weeks" }],
       format: signed,
@@ -25,7 +25,7 @@ export default function TimeSeriesChartEdgeExample() {
   return (
     <TimeSeriesChartCard
       title="The new rule is ahead by 660 points since August"
-      description="Points per lot the new rule made more than the old one, added up trade by trade. Above zero the new rule is ahead; a rise is a session it helped. Made-up figures."
+      description="Points per lot the new rule made more than the old one, added up trade by trade. Above zero the new rule is ahead; a step up is a session it helped, a step down one it cost. Made-up figures."
       panes={panes}
       credit={false}
     />

@@ -22,7 +22,7 @@ afterAll(async () => {
   await catalogue?.close();
 });
 
-/** The page's chart cards, in the order of its examples: panes, price, candles, live, stale and loading, waves, then edge. */
+/** The page's chart cards, in the order of its examples: panes, price, candles, live, stale and loading, waves, edge, then trade. */
 const card = (index: number) =>
   page
     .locator("main [data-slot=card]")
@@ -512,12 +512,12 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     expect(tags).toContain("₹189");
   });
 
-  it("shades a period from its start to the last point and names it above the shade, at its right end", async () => {
+  it("shades a period from its start to the last point and names it at its right end, at the plot's foot under the line", async () => {
     await box(7);
-    const { texts, width, legendBottom } = await paneDrawing(7, ["last 4 weeks"]);
+    const { texts, lines, width } = await paneDrawing(7, ["last 4 weeks"]);
     const [label] = texts;
     expect(label).toBeDefined();
-    expect(label!.bottom).toBeLessThanOrEqual(legendBottom);
+    expect(label!.top).toBeGreaterThan(Math.max(...lines.flat().map(([, y]) => y)));
     expect(label!.right).toBeGreaterThan(width - 20);
     // At the plot's foot, where no line, fill or gridline reaches: shaded inside the last four weeks, bare before.
     const alpha = await plot(7).evaluate((root) => {
@@ -530,6 +530,29 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     });
     expect(alpha.inside).toBeGreaterThan(0);
     expect(alpha.before).toBe(0);
+  });
+
+  it("draws a stepped line only flat and upright, never across a change", async () => {
+    await box(7);
+    const { lines } = await paneDrawing(7, []);
+    const segments = lines.flatMap((points) => points.slice(1).map((point, i) => [points[i]!, point] as const));
+    expect(segments.length).toBeGreaterThan(0);
+    for (const [[ax, ay], [bx, by]] of segments) {
+      expect(Math.min(Math.abs(bx - ax), Math.abs(by - ay))).toBeLessThan(0.5);
+    }
+  });
+
+  it("writes a trade's arrows at its bars and names its range box and entry window", async () => {
+    await box(8);
+    const names = ["in", "out", "range", "entries allowed"];
+    const { texts, legendBottom } = await paneDrawing(8, names);
+    const text = (name: string) => texts.find((item) => item.text === name);
+    for (const name of names) expect(text(name), name).toBeDefined();
+    // Bought low, sold higher: "in" under its bar sits lower on screen than "out" over its own.
+    expect(text("in")!.top).toBeGreaterThan(text("out")!.bottom);
+    // The box's name sits on the plot, clear of the legend's prices; the window's, at the foot under every bar.
+    expect(text("range")!.top).toBeGreaterThanOrEqual(legendBottom);
+    expect(text("entries allowed")!.top).toBeGreaterThan(text("in")!.bottom);
   });
 
   it("credits TradingView under a card's chart, not with a logo over its lines", async () => {

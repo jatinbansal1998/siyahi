@@ -5,9 +5,17 @@
 - A `TimeSeriesChart` pane takes `periods` (`TimeSeriesChartPeriod`):
   stretches of time shaded behind its series, from the first point at or
   after `from` to the last at or before `to` (the last point by default),
-  each named above its right end, such as "last 4 weeks". With a `baseline`
+  each named at its right end at the plot's foot, such as "last 4 weeks". With a `baseline`
   series it draws a running gain against zero with the stretch a takeaway
   is about. A pane without `periods` draws as before.
+- A period with `low` and `high` covers only that price range, as a box with
+  a hairline edge named just above it, such as a session's opening range.
+  Its prices stay in view.
+- A candle takes a `marker` (`TimeSeriesChartMarker`): an arrow and a word
+  above its bar (pointing down) or below it (pointing up), in the text
+  colour or a `tone`, such as "in" and "out" at a trade.
+- A line, area or baseline takes `curve: "step"` (`TimeSeriesChartCurve`),
+  for a running total that changes only on some days.
 - `TimeSeriesChart` can draw an analysis over a price, such as an Elliott wave
   count over candles. All options are optional; a chart that sets none draws
   as before, except that a pane's `levels` now stay inside its value range

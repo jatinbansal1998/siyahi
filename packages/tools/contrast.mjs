@@ -171,6 +171,8 @@ const PAIRS = [
   // hovered category (lib/chart-frame), and every line against the same shade
   // a TimeSeriesChart lays behind a pane's period (lib/chart-periods).
   ...[...CHARTS, "positive", "negative"].map((fg) => ({ fg, bg: "muted/40", min: MARK })),
+  // A full-height period's name sits on its shade, under the legend (lib/chart-periods).
+  { fg: "muted-foreground", bg: "muted/40", min: TEXT },
   // A chart card's footer text, on the footer's muted wash.
   { fg: "foreground", bg: "muted/50", min: TEXT },
   // Treemap, ChangeGrid and signed-calendar labels on every heat step

@@ -320,8 +320,13 @@ from the catalogue.
   where they lift off it; those with no room are written out under the chart
   with their dates, so keep a note to a few words. A stretch a takeaway is
   about (the last four weeks, the hour entries are allowed) is a pane's
-  `periods`: a flat muted shade at 40% behind the lines, named in a few lowercase
-  words above its right end, never on the shade. Months, categories, bars,
+  `periods`: a flat muted shade at 40% behind the lines, named in a few
+  lowercase words at its right end, at the plot's foot; with a price range it is a
+  box with a hairline edge, such as an opening range. A trade's entry and
+  exit are arrows at their bars (a candle's `marker`, "in" and "out"), not
+  rules across the plot. A running total that changes only on some days
+  steps (`curve: "step"`): a slope between two days would show a change on
+  days nothing happened. Months, categories, bars,
   stacks and forecasts stay with the other chart cards.
 - **Charts over one axis hover together.** Where blocks side by side cover the same months or categories, the page
   gives their chart cards one `syncId`: hovering October in one marks October in each of them, with the same band or
