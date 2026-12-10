@@ -57,8 +57,8 @@ describe("data-theme on <html>", { timeout: 60_000 }, () => {
     });
     await late.page.reload();
     const charts = (page: Page) => page.locator(`[data-slot="${slot}"] table`).count();
-    await expect.poll(() => charts(prompt.page), { timeout: 30_000 }).toBe(8);
-    await expect.poll(() => charts(late.page), { timeout: 30_000 }).toBe(8);
+    await expect.poll(() => charts(prompt.page), { timeout: 30_000 }).toBe(10);
+    await expect.poll(() => charts(late.page), { timeout: 30_000 }).toBe(10);
     await expect
       .poll(async () => (await chartPixels(late.page, slot)) === (await chartPixels(prompt.page, slot)), {
         timeout: 10_000,
@@ -74,8 +74,8 @@ describe("data-theme on <html>", { timeout: 60_000 }, () => {
     onTestFinished(overridden.close);
     // The page's charts draw over several frames, each page at its own pace; once both have drawn, they must match.
     const charts = (page: Page) => page.locator(`[data-slot="${slot}"] table`).count();
-    await expect.poll(() => charts(device.page), { timeout: 30_000 }).toBe(8);
-    await expect.poll(() => charts(overridden.page), { timeout: 30_000 }).toBe(8);
+    await expect.poll(() => charts(device.page), { timeout: 30_000 }).toBe(10);
+    await expect.poll(() => charts(overridden.page), { timeout: 30_000 }).toBe(10);
     await expect
       .poll(async () => (await chartPixels(overridden.page, slot)) === (await chartPixels(device.page, slot)))
       .toBe(true);

@@ -2,6 +2,13 @@
 
 ## 0.1.9
 
+- `TimeSeriesChart` draws a hairline at each new day on intraday data (times
+  as seconds), by the date in the provider's time zone, in every pane: bars
+  sit side by side, so a night or a weekend read as one more bar. Daily data
+  draws as before.
+- `drawdowns()` gives each point's `fall`: how far it sits below the peak in
+  the level's own units, for a running profit that starts at zero or goes
+  below it, which has no share of its peak to give.
 - A `TimeSeriesChart` pane takes `periods` (`TimeSeriesChartPeriod`):
   stretches of time shaded behind its series, from the first point at or
   after `from` to the last at or before `to` (the last point by default),
