@@ -110,7 +110,7 @@ const RADIUS = 5;
 const EDGE = 1.5;
 // A sized dot is a tint inside its full-colour edge, so overlapping dots show through each other, and a card-coloured
 // ring outside the edge keeps each dot's outline whole where it crosses another.
-const SIZED_FILL = 0.3;
+const SIZED_FILL = 0.45;
 const RING = 3;
 // The band above and below the data where the corner names sit: two lines of text-xs and the gaps around them.
 const NAME_BAND = 6 + 32 + 4;

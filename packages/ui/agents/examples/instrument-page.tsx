@@ -626,7 +626,7 @@ export default function InstrumentPage() {
   const { money, moneyCompact } = useFormat();
   const day = useDay();
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader
         eyebrow="Narmada Cement · NSE: NARMADACEM"
         title={money(last.close, 2)}

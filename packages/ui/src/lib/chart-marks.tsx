@@ -11,9 +11,8 @@ export function drawOrder<T>(series: ChartSeries<T>): ChartSeries<T> {
   return [...series.filter(({ color }) => color === QUIET), ...series.filter(({ color }) => color !== QUIET)];
 }
 
-// A name starts 24px right of the plot, past its leader and colour square, in 11px Geist.
+// A name starts 24px right of the plot, past its leader and colour square, in the page's 11px sans.
 const NAME_START = 24;
-const NAME_FONT = '500 11px "Geist Variable", "Geist Fallback", ui-sans-serif, sans-serif';
 // Without a canvas to measure on (a test's DOM), a wide guess per character.
 const NAME_WIDTH_GUESS = 7.5;
 // Names whose lines end close together are spread to this many pixels apart.
@@ -27,7 +26,8 @@ function nameWidth(name: string): number {
     measure = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
   }
   if (!measure) return name.length * NAME_WIDTH_GUESS;
-  measure.font = NAME_FONT;
+  // The page's own stack, so a name is measured in the face it is drawn in: San Francisco on an Apple device.
+  measure.font = `500 11px ${getComputedStyle(document.body).fontFamily}`;
   return measure.measureText(name).width;
 }
 

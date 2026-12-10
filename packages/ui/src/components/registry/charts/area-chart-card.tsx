@@ -12,7 +12,7 @@
 // so a curve never overshoots past a data point.
 // Siyahi edit: overlapping areas are not filled at all, since fills bury each
 // other from three series on; a stacked area fills each band with a flat tint
-// of its colour, no gradient. Lines are 2px; each ends in a dot on its latest
+// of its colour at half strength, no gradient. Lines are 2px; each ends in a dot on its latest
 // point.
 // Siyahi edit: overlapping areas are named at their line ends, take quiet
 // series, forecastFrom and today, and draw in on the first draw only, as
@@ -111,7 +111,7 @@ export function AreaChartCard<T extends object, K extends keyof T>({
               dataKey={key}
               type={curve}
               fill={stacked ? color : "none"}
-              fillOpacity={stacked ? 0.25 : undefined}
+              fillOpacity={stacked ? 0.5 : undefined}
               stroke={color}
               strokeWidth={2}
               // With a forecast the end is a forecast: only the dashed copy marks it, hollow.

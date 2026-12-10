@@ -22,7 +22,7 @@ export interface PageHeaderProps {
  */
 export function PageHeader({ eyebrow, title, lead, detail, actions, mark }: PageHeaderProps) {
   return (
-    <header data-slot="page-header" className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b pb-4">
+    <header data-slot="page-header" className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b pb-6">
       <div className="flex min-w-0 flex-col gap-1">
         {(mark || eyebrow) && (
           <p className="flex items-center gap-1.5 font-mono text-xs text-link">

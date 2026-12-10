@@ -824,7 +824,7 @@ function Table() {
 // did against the market and what the falls cost, then every holding.
 export default function PortfolioPage() {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader
         eyebrow="The Book"
         title="Portfolio"

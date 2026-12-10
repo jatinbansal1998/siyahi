@@ -126,7 +126,7 @@ export function DrawdownChartCard<T extends object, K extends keyof T>({
         baseValue={0}
         stroke="var(--negative)"
         strokeWidth={2}
-        fill="color-mix(in oklab, var(--negative) 25%, var(--card))"
+        fill="color-mix(in oklab, var(--negative) 40%, var(--card))"
         fillOpacity={1}
         dot={false}
         connectNulls={false}

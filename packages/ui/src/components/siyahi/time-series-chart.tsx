@@ -271,7 +271,7 @@ function points(series: TimeSeriesChartSeries) {
 
 const twoDecimals = (value: number) => `${value < 0 ? "−" : ""}${Math.abs(value).toFixed(2)}`;
 
-const fade = (color: string) => `color-mix(in oklch, ${color} 30%, transparent)`;
+const fade = (color: string) => `color-mix(in oklch, ${color} 45%, transparent)`;
 
 function seriesColors(series: TimeSeriesChartSeries, color: ThemeColor) {
   const up = color("--positive");

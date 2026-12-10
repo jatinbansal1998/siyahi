@@ -5,7 +5,7 @@
 // PNG per page and mode. A page taller than 16,000px is written as segments
 // <name>-1.png, <name>-2.png, … of equal height, which together cover it.
 //
-//   siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font "JetBrains Mono"]
+//   siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font "Geist"]
 //                [--chrome '[data-slot="sidebar"]'] [--wait-for h1]
 //                [--widths 1920,390] [--script probe.mjs]
 //
@@ -32,7 +32,10 @@
 // Exempt from the gutter: content
 // inside a box that scrolls sideways, and anything inside --chrome, which by
 // default is only the shadcn sidebar, flush to the edge by design. The font
-// default is Siyahi's; other pages pass their own family.
+// default is Siyahi's; other pages pass their own family. The Apple system
+// face that leads Siyahi's stack is skipped when naming the body font, and
+// counts as loaded where the device draws it, as an Apple one does: it has no
+// file to load, and the web font behind it is then never fetched.
 //
 // The capture first grows the viewport to the page's height and waits, so
 // charts that redraw on resize settle before the picture is taken; a
@@ -59,7 +62,7 @@ const { values, positionals } = parseArgs({
   options: {
     out: { type: "string", default: "shots" },
     gutter: { type: "string", default: "16" },
-    font: { type: "string", default: "JetBrains Mono" },
+    font: { type: "string", default: "Geist" },
     chrome: { type: "string", default: '[data-slot="sidebar"]' },
     "wait-for": { type: "string", default: "h1" },
     widths: { type: "string", default: "1920,390" },
@@ -68,7 +71,7 @@ const { values, positionals } = parseArgs({
 });
 if (positionals.length === 0) {
   console.error(
-    "usage: siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font 'JetBrains Mono'] [--chrome <selector>] [--wait-for <selector>] [--widths 1920,390] [--script probe.mjs]",
+    "usage: siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font 'Geist'] [--chrome <selector>] [--wait-for <selector>] [--widths 1920,390] [--script probe.mjs]",
   );
   process.exit(2);
 }
@@ -340,7 +343,16 @@ const PROBE = `((chrome) => {
       overlaps.push(JSON.stringify(p.text.slice(0, 30)) + " overlaps " + JSON.stringify(q.text.slice(0, 30)) + " at " + Math.round(Math.max(p.box.left, q.box.left)) + "," + Math.round(Math.max(p.box.top, q.box.top) + scrollY));
     }
   }
-  const first = font.split(",")[0].trim().replace(/^["']|["']$/g, "");
+  const families = font.split(",").map((family) => family.trim().replace(/^["']|["']$/g, ""));
+  const SYSTEM = ["-apple-system", "BlinkMacSystemFont"];
+  const first = families.find((family) => !SYSTEM.includes(family)) ?? "";
+  // A face the device lacks falls through to the fallback, so the same text measures the same in both.
+  const measure = document.createElement("canvas").getContext("2d");
+  const width = (stack) => {
+    measure.font = "16px " + stack;
+    return measure.measureText("Siyahi 0123456789 ₹").width;
+  };
+  const systemFace = families[0] !== first && width(SYSTEM.join(", ") + ", monospace") !== width("monospace");
   const h1 = document.querySelector("h1");
   return {
     gutterLeft: lefts.length ? Math.round(Math.min(...lefts)) : null,
@@ -351,7 +363,7 @@ const PROBE = `((chrome) => {
     frozen,
     overlaps,
     font: first,
-    fontLoaded: document.fonts.check('16px "' + first + '"') && [...document.fonts].some((f) => f.family.replace(/["']/g, "") === first && f.status === "loaded"),
+    fontLoaded: systemFace || (document.fonts.check('16px "' + first + '"') && [...document.fonts].some((f) => f.family.replace(/["']/g, "") === first && f.status === "loaded")),
     docHeight: de.scrollHeight,
     h1: h1 ? h1.textContent.trim().slice(0, 60) : null,
   };

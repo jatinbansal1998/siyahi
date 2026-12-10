@@ -17,7 +17,7 @@
 // the per-metric icon are dropped, and the theme's narrow-card rule places the
 // header action, so the header's own @max-sm overrides go.
 // Siyahi edit: no box, no rule. Figures sit on the page in a grid whose
-// columns follow the count, parted by 16px of space, which two figures' 8px washes just fill, each
+// columns follow the count, parted by 24px of space, which two figures' 12px washes just fill, each
 // figure's text in line with the title above it. Each figure is a subgrid of
 // four shared rows (label, value, change, sparkline), so a label or note that
 // wraps lowers its row for the whole row of figures: every value and
@@ -25,7 +25,7 @@
 // Siyahi edit: the title is optional, for a strip of figures heading a page.
 // Siyahi edit: each figure's label is small monospaced capitals.
 // Siyahi edit: `tone` marks a figure as the exception: the theme washes it in
-// the tone and outlines it, the wash reaching 8px past the figure so its text
+// the tone and outlines it, the wash reaching 12px past the figure so its text
 // stays in line with its neighbours'. `stale` greys a figure and notes since
 // when. Both are the page's call, never inferred.
 // Siyahi edit: `selected` and `onSelect` make the figures a picker, such as
@@ -251,10 +251,10 @@ function MetricStrip({
             </div>
           ) : (
             <div
-              className={cn("grid grid-cols-1", strip ? "gap-4" : "gap-0", COLUMNS[columns] ?? COLUMNS[8])}
+              className={cn("grid grid-cols-1", strip ? "gap-6" : "gap-0", COLUMNS[columns] ?? COLUMNS[8])}
               // The widest step lays the figures in one row of `columns`, so capping the row caps each figure. Blocks
               // touch, a headline band across the page, and keep its width.
-              style={strip ? { maxWidth: `calc(${columns} * ${FIGURE_MAX} + ${columns - 1} * var(--spacing) * 4)` } : undefined}
+              style={strip ? { maxWidth: `calc(${columns} * ${FIGURE_MAX} + ${columns - 1} * var(--spacing) * 6)` } : undefined}
             >
               {items.map((item) => figure(item, variant))}
             </div>
