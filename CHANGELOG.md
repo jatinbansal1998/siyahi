@@ -2,6 +2,12 @@
 
 ## 0.1.9
 
+- A `TimeSeriesChart` pane takes `periods` (`TimeSeriesChartPeriod`):
+  stretches of time shaded behind its series, from the first point at or
+  after `from` to the last at or before `to` (the last point by default),
+  each named above its right end, such as "last 4 weeks". With a `baseline`
+  series it draws a running gain against zero with the stretch a takeaway
+  is about. A pane without `periods` draws as before.
 - `TimeSeriesChart` can draw an analysis over a price, such as an Elliott wave
   count over candles. All options are optional; a chart that sets none draws
   as before, except that a pane's `levels` now stay inside its value range

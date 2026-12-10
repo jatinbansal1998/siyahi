@@ -1076,13 +1076,14 @@ export const data: Page = {
         "type TimeSeriesChartCandle",
         "type TimeSeriesChartTime",
         "type TimeSeriesChartRange",
+        "type TimeSeriesChartPeriod",
       ],
       props: [
         {
           name: "panes",
           type: "TimeSeriesChartPane[]",
           purpose:
-            "Top to bottom: { height?, minHeight?, series, levels?, format?, tickFormat? } per pane. New data in the same panes updates the chart in place and keeps the reader's zoom.",
+            "Top to bottom: { height?, minHeight?, series, levels?, trendLines?, periods?, format?, tickFormat? } per pane. New data in the same panes updates the chart in place and keeps the reader's zoom.",
         },
         {
           name: "panes[].height, panes[].minHeight",
@@ -1097,6 +1098,13 @@ export const data: Page = {
           default: "two decimals, format",
           purpose:
             "format writes the legend values and the latest value's tag; tickFormat the axis ticks, such as whole rupees on the axis and paise in the legend.",
+        },
+        {
+          name: "panes[].periods",
+          type: "{ from; to?; label? }[]",
+          default: "—",
+          purpose:
+            'Stretches of time shaded behind the pane\'s series, such as the last four weeks a takeaway is about, from the first point at or after from to the last at or before to (the last point by default), each named above its right end: "last 4 weeks".',
         },
         {
           name: "series[].type",
@@ -1180,6 +1188,11 @@ export const data: Page = {
           name: "time-series-chart-waves",
           caption:
             "An analysis drawn over candles: labelled points on a line, a dashed running leg, levels in a tone, a trend line carried to the edge, opened from a time with room after the last bar.",
+        },
+        {
+          name: "time-series-chart-edge",
+          caption:
+            "A running total of what a new rule gained over the old one, as a gain and loss baseline from zero, with its last four weeks shaded.",
         },
       ],
     },

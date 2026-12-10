@@ -168,7 +168,8 @@ const PAIRS = [
     min: FILL,
   })),
   // Every bar colour against the 40% muted band a chart card lays behind a
-  // hovered category (lib/chart-frame).
+  // hovered category (lib/chart-frame), and every line against the same shade
+  // a TimeSeriesChart lays behind a pane's period (lib/chart-periods).
   ...[...CHARTS, "positive", "negative"].map((fg) => ({ fg, bg: "muted/40", min: MARK })),
   // A chart card's footer text, on the footer's muted wash.
   { fg: "foreground", bg: "muted/50", min: TEXT },

@@ -318,7 +318,10 @@ from the catalogue.
   ticks in whole rupees (`tickFormat`), its legend to the paisa. Its notes
   (`events`, such as results days) sit above the line with a short leader
   where they lift off it; those with no room are written out under the chart
-  with their dates, so keep a note to a few words. Months, categories, bars,
+  with their dates, so keep a note to a few words. A stretch a takeaway is
+  about (the last four weeks, the hour entries are allowed) is a pane's
+  `periods`: a flat muted shade at 40% behind the lines, named in a few lowercase
+  words above its right end, never on the shade. Months, categories, bars,
   stacks and forecasts stay with the other chart cards.
 - **Charts over one axis hover together.** Where blocks side by side cover the same months or categories, the page
   gives their chart cards one `syncId`: hovering October in one marks October in each of them, with the same band or
