@@ -127,15 +127,17 @@ const CANVAS_TEXT = `(() => {
     const { a, d, e, f } = this.getTransform();
     const box = [a * (x - m.actualBoundingBoxLeft) + e, a * (x + m.actualBoundingBoxRight) + e, d * (y - m.actualBoundingBoxAscent) + f, d * (y + m.actualBoundingBoxDescent) + f];
     if (String(text).trim() && box[1] > box[0] && box[3] > box[2]) {
-      if (!written.has(this.canvas)) written.set(this.canvas, []);
+      if (!written.has(this.canvas)) {
+        written.set(this.canvas, []);
+        canvases.add(new WeakRef(this.canvas));
+      }
       written.get(this.canvas).push({ text: String(text), box });
-      canvases.add(new WeakRef(this.canvas));
     }
     return fillText.call(this, text, x, y, ...rest);
   };
   proto.clearRect = function (x, y, w, h) {
     const { a, d } = this.getTransform();
-    if (Math.abs(a * w) >= this.canvas.width - 1 && Math.abs(d * h) >= this.canvas.height - 1) written.set(this.canvas, []);
+    if (written.has(this.canvas) && Math.abs(a * w) >= this.canvas.width - 1 && Math.abs(d * h) >= this.canvas.height - 1) written.set(this.canvas, []);
     return clearRect.call(this, x, y, w, h);
   };
   window.__siyahiCanvasText = () =>
