@@ -23,6 +23,10 @@
   colour or a `tone`, such as "in" and "out" at a trade.
 - A line, area or baseline takes `curve: "step"` (`TimeSeriesChartCurve`),
   for a running total that changes only on some days.
+- `siyahi-shots` fails a mode where one piece of visible text sits over
+  another, naming both: page text, SVG chart text and the words a canvas
+  chart draws all count, so a label that lands on a legend, an axis or
+  another label fails instead of passing unseen.
 - `TimeSeriesChart` can draw an analysis over a price, such as an Elliott wave
   count over candles. All options are optional; a chart that sets none draws
   as before, except that a pane's `levels` now stay inside its value range

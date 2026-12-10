@@ -209,8 +209,13 @@ sideways, when text or a control (a heading, paragraph, cell, link, button or
 field) is cut off at the side by a box that hides its overflow, such as a card,
 or when the body font is not a loaded `--font` family. The cut-off check names
 each element and the pixels it loses, `button "Monthly return" by 56px`; the
-page never scrolls sideways in that case, so the scroll check cannot see it. A
-page that names its font and loads none fails. Content that
+page never scrolls sideways in that case, so the scroll check cannot see it. It
+also fails when one piece of visible text sits over another, such as a chart
+label over a legend: lines of page text, SVG text, and the words a canvas chart
+draws (TimeSeriesChart's labels) all count. It names both and where they meet,
+`text "entries allowed" overlaps "out" at 312,540`. Text cut off by its box, and
+lines of one paragraph that only touch, do not count. A page that names its font
+and loads none fails. Content that
 scrolls sideways inside its own box is exempt from the gutter, and so is
 anything inside `--chrome` (by default the shadcn sidebar, which sits flush to
 the edge by design). The font default, JetBrains Mono, is Siyahi's page face; pass another family
