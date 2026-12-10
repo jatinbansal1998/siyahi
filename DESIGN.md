@@ -136,8 +136,9 @@ so they line up in columns. Tables set it at 14px, the page's own size.
 Labels over data (a `MetricStrip` figure's label, a table's column heads, a
 sidebar group's label, a group's label in a menu) are small capitals, muted,
 in JetBrains Mono, as are a `PanelGrid`'s block numbers, the masthead's
-eyebrow, chart ticks and code: the mono marks what labels and measures the
-data, not the data itself. The theme sets every face, so a page writes no
+eyebrow, a chart's notes, a price chart's axes and code: the mono marks what
+labels the data, not the data itself. Other chart axes take the page face,
+which is the face their ticks are measured in. The theme sets every face, so a page writes no
 font classes. Never set a figure or a title in small capitals.
 
 ## Page header

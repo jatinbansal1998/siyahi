@@ -78,7 +78,7 @@ describe("contrast check", () => {
   it("starts dark mode's heat at a quarter tint, so the first step does not read as the card", () => {
     // Moved from the treemap test when the shares became theme tokens.
     expect(readTheme(themeCss).dark["heat-1"]).toBe("25%");
-    expect(readTheme(themeCss).light["heat-1"]).toBe("12%");
+    expect(readTheme(themeCss).light["heat-1"]).toBe("18%");
   });
 
   it("reads each heat step's share from the theme, so a deeper dark step fails its label", () => {

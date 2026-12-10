@@ -59,7 +59,7 @@
     -apple-system, BlinkMacSystemFont, "Geist Variable", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
   /*
    * JetBrains Mono, drawn at 92.3% of the font size (jetbrains-mono.css), so a character is 0.554em wide: 6.65px at
-   * 12px. Labels over data, panel numbers, chart ticks and code take it. Its rupee sign is Geist Mono's, as JetBrains
+   * 12px. Labels over data, panel numbers, chart notes, a price chart's axes and code take it. Its rupee sign is Geist Mono's, as JetBrains
    * Mono has none. 55KB for every weight.
    */
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono Fallback", ui-monospace, monospace;

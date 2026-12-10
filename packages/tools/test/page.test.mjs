@@ -173,7 +173,7 @@ export default function External() { return <img src={image} alt={mark} />; }
       for (const { device, theme, scheme } of states) {
         const own = await look(bare, device, theme);
         expect(own.scheme).toBe(scheme);
-        expect(own.font).toMatch(/^"JetBrains Mono Variable"/);
+        expect(own.font).toMatch(/^-apple-system, BlinkMacSystemFont, "Geist Variable"/);
         expect(own.figures).toBe("tabular-nums");
         expected.push({ device, theme, ...own });
         received.push({ device, theme, ...(await look(wrapped, device, theme)) });

@@ -83,8 +83,10 @@ import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-loa
 
 const AXIS_TITLE = "fill-muted-foreground text-xs";
 // Recharts 3.8 draws tick labels in a layer of their own, which the core chart's
-// muted-tick rule no longer reaches, so they would keep Recharts' #666 in both schemes.
-const TICK = { className: "fill-muted-foreground font-mono" };
+// muted-tick rule no longer reaches, so they would keep Recharts' #666 in both schemes. Ticks take the page face:
+// Recharts drops ticks that would collide by measuring each label in the body's font, so a tick drawn in another
+// face (the mono, wider) ran into its neighbour.
+const TICK = { className: "fill-muted-foreground" };
 const NO_LINES: readonly ChartReferenceLine[] = [];
 // Five series' names do not fit one line on a phone; they wrap rather than run past the card.
 const SERIES_LEGEND = <ChartLegendContent className="flex-wrap gap-y-1" />;
@@ -433,8 +435,6 @@ function endRoom<V>(text: (value: V) => string, ticks: readonly V[]): number {
  * An x tick with a second line or explicit position: Recharts'
  * own ticks would rather drop a label than let it run into the next. With a detail, the second line comes from the
  * tick's row; under a column the lines hang below the axis, and beside a horizontal bar they straddle its middle.
- * A two-line tick is set in Geist, not Mono: a name with a figure under it reads as a label, as in BarList, and
- * category names in Mono would take most of a phone's width.
  */
 function fittedTick<T extends object, K extends keyof T>(
   data: readonly T[],
@@ -492,7 +492,7 @@ function fittedTick<T extends object, K extends keyof T>(
         x={x}
         y={y}
         textAnchor={beside ? "end" : "middle"}
-        className={cn("recharts-cartesian-axis-tick-value fill-muted-foreground", !detailOf && "font-mono")}
+        className="recharts-cartesian-axis-tick-value fill-muted-foreground"
       >
         <tspan x={x} dy={12}>
           {name}

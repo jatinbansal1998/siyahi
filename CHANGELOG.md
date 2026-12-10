@@ -4,8 +4,10 @@
 
 - The page is set in the Apple system face, San Francisco, on an Apple
   device, and in Geist elsewhere, instead of JetBrains Mono. Labels over
-  data, block numbers, the eyebrow, chart ticks and code keep the mono. A
-  page that wrote its own font classes keeps them.
+  data, block numbers, the eyebrow, chart notes, `TimeSeriesChart`'s axes
+  and code keep the mono; other chart ticks take the sans, the face Recharts
+  measures them in to drop ones that would collide. A page that wrote its
+  own font classes keeps them.
 - Roomier: tables at 14px with 32px heads and 6px by 8px cells, sidebar rows
   at shadcn's 32px, `PanelGrid` blocks 24px across and 32px down,
   `MetricStrip` figures 24px apart, a card's title 16px from its content,
