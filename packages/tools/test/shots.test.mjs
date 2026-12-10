@@ -80,6 +80,15 @@ function script(steps) {
 }
 
 // Each case is its own siyahi-shots process, mostly waiting on the page to settle, so they run side by side.
+// A page whose one canvas runs `frames`, drawing on `c`.
+const canvasPage = (/** @type {string} */ frames) => `<main style="padding:16px"><h1>Canvas</h1>
+  <canvas width="300" height="100"></canvas></main>
+  <script>
+    const c = document.querySelector("canvas").getContext("2d");
+    c.font = "16px monospace";
+    ${frames}
+  </script>`;
+
 describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
   it("waits for the requested readiness state after the heading appears", async () => {
     const server = createServer((_request, response) => {
@@ -270,6 +279,36 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     );
     expect(run.status, run.output).toBe(1);
     expect(run.output).toContain("left gutter is 8px");
+  });
+
+  it("fails a page where one piece of text sits over another, naming both", async () => {
+    const run = await shoot(
+      `<main style="padding:16px;position:relative"><h1>Chart</h1>
+        <span style="position:absolute;left:16px;top:80px">entries allowed</span>
+        <span style="position:absolute;left:40px;top:84px">out</span></main>`,
+      PAGE_FONT,
+      ["--widths", "390"],
+    );
+    expect(run.status).toBe(1);
+    expect(run.output).toContain('text "entries allowed" overlaps "out"');
+  });
+
+  it("fails words a canvas draws over each other, and forgets those a later fill covered", async () => {
+    const overlapping = await shoot(canvasPage(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);`), PAGE_FONT, [
+      "--widths",
+      "390",
+    ]);
+    expect(overlapping.status).toBe(1);
+    expect(overlapping.output).toContain('text "range" overlaps "in"');
+    const redrawn = await shoot(
+      canvasPage(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);
+        c.fillStyle = "white"; c.fillRect(0, 0, 300, 50);
+        c.fillText("range", 10, 40); c.fillText("range", 10, 40);
+        c.fillText("200", 200, 80); c.beginPath(); c.roundRect(190, 62, 60, 26, 4); c.fill(); c.fillText("189", 202, 82);`),
+      PAGE_FONT,
+      ["--widths", "390"],
+    );
+    expect(redrawn.status, redrawn.output).toBe(0);
   });
 
   it("fails a page that throws or logs a console error", async () => {

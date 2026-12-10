@@ -27,7 +27,9 @@
 // cards, no sideways document scroll (also with a classic scrollbar taking its
 // width), no text or control cut off at the side by a box that hides its
 // overflow (a card does; the document scroll check cannot see what it cuts),
-// and --font as the loaded body font. Exempt from the gutter: content
+// no two pieces of visible text over each other (the page's, an SVG chart's,
+// and the words a canvas chart draws), and --font as the loaded body font.
+// Exempt from the gutter: content
 // inside a box that scrolls sideways, and anything inside --chrome, which by
 // default is only the shadcn sidebar, flush to the edge by design. The font
 // default is Siyahi's; other pages pass their own family.
@@ -45,7 +47,7 @@ import { parseArgs } from "node:util";
 import { chromium, errors } from "playwright";
 
 /** @typedef {{ name: string, width: number, height: number, dark: boolean }} Mode */
-/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], frozen: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
+/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
 // How long --wait-for may take to appear before the mode fails.
 const WAIT_FOR_TIMEOUT = 15_000;
 // Tallest PNG written. Headless Chromium renders taller pages, but many image
@@ -112,6 +114,95 @@ function slugOf(url) {
   const slug = `${u.pathname}${u.hash}`.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "");
   return slug || "index";
 }
+
+// Runs before the page's own scripts. A canvas keeps no record of what it drew, so each word a canvas writes is
+// kept with its box in the canvas's pixels. A clear or a fill over a word forgets it, since charts such as
+// Lightweight Charts wipe a frame by filling it rather than clearing it, and cover an axis tick with the last
+// price's label box; a word written again where it already stands is one word.
+const CANVAS_TEXT = `(() => {
+  const written = new WeakMap();
+  const canvases = new Set();
+  const proto = CanvasRenderingContext2D.prototype;
+  const { fillText, clearRect, fillRect } = proto;
+  const boxOf = (ctx, x0, x1, y0, y1) => {
+    const { a, d, e, f } = ctx.getTransform();
+    const xs = [a * x0 + e, a * x1 + e].sort((p, q) => p - q);
+    const ys = [d * y0 + f, d * y1 + f].sort((p, q) => p - q);
+    return [xs[0], xs[1], ys[0], ys[1]];
+  };
+  proto.fillText = function (text, x, y, ...rest) {
+    const m = this.measureText(text);
+    const box = boxOf(this, x - m.actualBoundingBoxLeft, x + m.actualBoundingBoxRight, y - m.actualBoundingBoxAscent, y + m.actualBoundingBoxDescent);
+    if (String(text).trim() && box[1] > box[0] && box[3] > box[2]) {
+      if (!written.has(this.canvas)) {
+        written.set(this.canvas, []);
+        canvases.add(new WeakRef(this.canvas));
+      }
+      const words = written.get(this.canvas);
+      const same = words.some((w) => w.text === String(text) && w.box.every((v, i) => Math.abs(v - box[i]) < 1));
+      if (!same) words.push({ text: String(text), box });
+    }
+    return fillText.call(this, text, x, y, ...rest);
+  };
+  const forget = (ctx, x, y, w, h) => {
+    const words = written.get(ctx.canvas);
+    if (!words) return;
+    const r = boxOf(ctx, x, x + w, y, y + h);
+    written.set(ctx.canvas, words.filter(({ box }) => !(box[0] >= r[0] - 1 && box[1] <= r[1] + 1 && box[2] >= r[2] - 1 && box[3] <= r[3] + 1)));
+  };
+  proto.clearRect = function (x, y, w, h) {
+    forget(this, x, y, w, h);
+    return clearRect.call(this, x, y, w, h);
+  };
+  proto.fillRect = function (x, y, w, h) {
+    forget(this, x, y, w, h);
+    return fillRect.call(this, x, y, w, h);
+  };
+  // A label's box is often a filled path, such as a rounded rectangle: the path's bounds stand for what it covers.
+  const paths = new WeakMap();
+  const reach = (ctx, ...points) => {
+    const { a, d, e, f } = ctx.getTransform();
+    let b = paths.get(ctx) ?? [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < points.length; i += 2) {
+      const x = a * points[i] + e;
+      const y = d * points[i + 1] + f;
+      b = [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], y), Math.max(b[3], y)];
+    }
+    paths.set(ctx, b);
+  };
+  const tracked = {
+    beginPath: (ctx) => paths.delete(ctx),
+    moveTo: (ctx, x, y) => reach(ctx, x, y),
+    lineTo: (ctx, x, y) => reach(ctx, x, y),
+    rect: (ctx, x, y, w, h) => reach(ctx, x, y, x + w, y + h),
+    roundRect: (ctx, x, y, w, h) => reach(ctx, x, y, x + w, y + h),
+    arc: (ctx, x, y, r) => reach(ctx, x - r, y - r, x + r, y + r),
+    arcTo: (ctx, x1, y1, x2, y2) => reach(ctx, x1, y1, x2, y2),
+    quadraticCurveTo: (ctx, ...points) => reach(ctx, ...points),
+    bezierCurveTo: (ctx, ...points) => reach(ctx, ...points),
+  };
+  for (const [name, track] of Object.entries(tracked)) {
+    const original = proto[name];
+    proto[name] = function (...args) {
+      track(this, ...args);
+      return original.apply(this, args);
+    };
+  }
+  const { fill } = proto;
+  proto.fill = function (...args) {
+    const b = paths.get(this);
+    if (b && !(args[0] instanceof Path2D)) {
+      const { a, d, e, f } = this.getTransform();
+      forget(this, (b[0] - e) / a, (b[2] - f) / d, (b[1] - b[0]) / a, (b[3] - b[2]) / d);
+    }
+    return fill.apply(this, args);
+  };
+  window.__siyahiCanvasText = () =>
+    [...canvases].flatMap((ref) => {
+      const canvas = ref.deref();
+      return canvas && canvas.isConnected ? (written.get(canvas) ?? []).map((item) => ({ canvas, ...item })) : [];
+    });
+})()`;
 
 // Runs in the page. Kept as a string so the bundled code is exactly what runs.
 const PROBE = `((chrome) => {
@@ -187,6 +278,68 @@ const PROBE = `((chrome) => {
       frozen.push("frozen columns occupy " + Math.round(occupied) + " of " + container.clientWidth + "px; unpin them in narrow space");
     }
   }
+  // Every piece of visible text as boxes on the page: each line of a text node, an SVG text whole, each word a
+  // canvas drew. A box is cut to the boxes that clip it, so text scrolled out of a table is not counted.
+  const clip = (el, r) => {
+    let box = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    for (let a = el; a && a !== de; a = a.parentElement) {
+      const style = getComputedStyle(a);
+      if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+      const c = a.getBoundingClientRect();
+      box = { left: Math.max(box.left, c.left), right: Math.min(box.right, c.right), top: Math.max(box.top, c.top), bottom: Math.min(box.bottom, c.bottom) };
+    }
+    return box.right - box.left >= 1 && box.bottom - box.top >= 1 ? box : null;
+  };
+  const seen = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !screenReaderOnly(el);
+  const texts = [];
+  const svgTexts = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    if (!el || !node.data.trim() || el.closest("script,style,noscript,template,title") || !seen(el)) continue;
+    const svgText = el.closest("text");
+    if (svgText) {
+      // An SVG text's tspans are one label, measured whole.
+      if (svgTexts.has(svgText)) continue;
+      svgTexts.add(svgText);
+      const box = clip(svgText, svgText.getBoundingClientRect());
+      if (box) texts.push({ el: svgText, text: svgText.textContent.trim(), box });
+      continue;
+    }
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const r of range.getClientRects()) {
+      const box = clip(el, r);
+      if (box) texts.push({ el, text: node.data.trim(), box });
+    }
+  }
+  for (const { canvas, text, box: [l, r, t, b] } of window.__siyahiCanvasText?.() ?? []) {
+    if (!seen(canvas)) continue;
+    const c = canvas.getBoundingClientRect();
+    const sx = c.width / canvas.width;
+    const sy = c.height / canvas.height;
+    const box = clip(canvas, { left: c.left + l * sx, right: c.left + r * sx, top: c.top + t * sy, bottom: c.top + b * sy });
+    if (box) texts.push({ el: canvas, text, box });
+  }
+  // Two lines of one paragraph may touch; text over text needs a third of the shorter one's height and 2px across.
+  const overlaps = [];
+  texts.sort((p, q) => p.box.top - q.box.top);
+  for (let i = 0; i < texts.length; i++) {
+    const p = texts[i];
+    for (let j = i + 1; j < texts.length && texts[j].box.top < p.box.bottom; j++) {
+      const q = texts[j];
+      if (p.el === q.el && p.el.tagName !== "CANVAS") continue;
+      if (p.el !== q.el && (p.el.contains(q.el) || q.el.contains(p.el))) continue;
+      const across = Math.min(p.box.right, q.box.right) - Math.max(p.box.left, q.box.left);
+      const down = Math.min(p.box.bottom, q.box.bottom) - Math.max(p.box.top, q.box.top);
+      const shorter = Math.min(p.box.bottom - p.box.top, q.box.bottom - q.box.top);
+      if (across < 2 || down < shorter / 3) continue;
+      // The same words where they already stand read as one: a chart may draw a label on two stacked canvases.
+      const edges = ["left", "right", "top", "bottom"];
+      if (p.text === q.text && edges.every((edge) => Math.abs(p.box[edge] - q.box[edge]) <= 2)) continue;
+      overlaps.push(JSON.stringify(p.text.slice(0, 30)) + " overlaps " + JSON.stringify(q.text.slice(0, 30)) + " at " + Math.round(Math.max(p.box.left, q.box.left)) + "," + Math.round(Math.max(p.box.top, q.box.top) + scrollY));
+    }
+  }
   const first = font.split(",")[0].trim().replace(/^["']|["']$/g, "");
   const h1 = document.querySelector("h1");
   return {
@@ -196,6 +349,7 @@ const PROBE = `((chrome) => {
     overflowWithScrollbar,
     clipped,
     frozen,
+    overlaps,
     font: first,
     fontLoaded: document.fonts.check('16px "' + first + '"') && [...document.fonts].some((f) => f.family.replace(/["']/g, "") === first && f.status === "loaded"),
     docHeight: de.scrollHeight,
@@ -232,6 +386,7 @@ async function shoot(browser, url, mode) {
     colorScheme: mode.dark ? "dark" : "light",
   });
   try {
+    await context.addInitScript(CANVAS_TEXT);
     const page = await context.newPage();
     /** @type {string[]} */
     const browserErrors = [];
@@ -296,6 +451,8 @@ function problemsOf(p, ready, browserErrors) {
   for (const what of p.clipped.slice(0, 5)) problems.push(what);
   problems.push(...p.frozen);
   if (p.clipped.length > 5) problems.push(`and ${p.clipped.length - 5} more cut off`);
+  for (const what of p.overlaps.slice(0, 5)) problems.push(`text ${what}`);
+  if (p.overlaps.length > 5) problems.push(`and ${p.overlaps.length - 5} more overlaps`);
   if (!p.font.startsWith(values.font)) problems.push(`body font is ${p.font}, not ${values.font}`);
   else if (!p.fontLoaded) problems.push(`${p.font} is named but never loaded`);
   return problems;
@@ -331,7 +488,7 @@ async function capturePages() {
       failed ||= problems.length > 0;
       console.log(
         `${problems.length ? "FAIL" : "ok  "} ${mode.name.padEnd(10)} gutter=${probe.gutterLeft}/${probe.gutterRight} ` +
-          `overflow=${probe.overflow}/${probe.overflowWithScrollbar} clipped=${probe.clipped.length} font=${probe.font} h1=${JSON.stringify(probe.h1)} ` +
+          `overflow=${probe.overflow}/${probe.overflowWithScrollbar} clipped=${probe.clipped.length} overlaps=${probe.overlaps.length} font=${probe.font} h1=${JSON.stringify(probe.h1)} ` +
           `height=${height} ${files.join(" ")}`,
       );
       if (data !== undefined) console.log(`     data=${JSON.stringify(data)}`);
