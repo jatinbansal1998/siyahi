@@ -22,7 +22,7 @@ afterAll(async () => {
   await catalogue?.close();
 });
 
-/** The page's chart cards, in the order of its examples: panes, price, candles, live, stale and loading, then waves. */
+/** The page's chart cards, in the order of its examples: panes, price, candles, live, stale and loading, waves, then edge. */
 const card = (index: number) =>
   page
     .locator("main [data-slot=card]")
@@ -510,6 +510,26 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     // A target above every price is still drawn, with its tag on the price axis.
     const tags = (await axisLabels(6)).filter(({ axis }) => axis === "price").map(({ text }) => text);
     expect(tags).toContain("₹189");
+  });
+
+  it("shades a period from its start to the last point and names it above the shade, at its right end", async () => {
+    await box(7);
+    const { texts, width, legendBottom } = await paneDrawing(7, ["last 4 weeks"]);
+    const [label] = texts;
+    expect(label).toBeDefined();
+    expect(label!.bottom).toBeLessThanOrEqual(legendBottom);
+    expect(label!.right).toBeGreaterThan(width - 20);
+    // At the plot's foot, where no line, fill or gridline reaches: shaded inside the last four weeks, bare before.
+    const alpha = await plot(7).evaluate((root) => {
+      const cells = [...(root.querySelector("table tr")?.children ?? [])];
+      const cell = cells.reduce((wide, next) => (next.clientWidth > wide.clientWidth ? next : wide));
+      const canvas = cell.querySelector("canvas")!;
+      const context = canvas.getContext("2d")!;
+      const at = (x: number) => context.getImageData(Math.round(x * canvas.width), canvas.height - 4, 1, 1).data[3];
+      return { inside: at(0.97), before: at(0.5) };
+    });
+    expect(alpha.inside).toBeGreaterThan(0);
+    expect(alpha.before).toBe(0);
   });
 
   it("credits TradingView under a card's chart, not with a logo over its lines", async () => {

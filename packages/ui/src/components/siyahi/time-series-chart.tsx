@@ -20,6 +20,7 @@ import {
 } from "lightweight-charts";
 import { useLocale } from "@siyahi/ui/components/siyahi/siyahi-provider";
 import { ChartNotes, type ChartNote } from "@siyahi/ui/lib/chart-notes";
+import { ChartPeriods, type ChartPeriod } from "@siyahi/ui/lib/chart-periods";
 import { ChartTrendLines } from "@siyahi/ui/lib/chart-trend-lines";
 import { fittedChartHeight, type ChartColor } from "@siyahi/ui/lib/chart-series";
 import {
@@ -67,6 +68,16 @@ export interface TimeSeriesChartTrendLine {
   to: { time: TimeSeriesChartTime; value: number };
   /** Carries the line on past `to` to the plot's right edge, where the two sides of a triangle meet. */
   extend?: boolean | undefined;
+}
+
+/** A stretch of time shaded behind a pane's series, such as the last four weeks a page's takeaway is about. */
+export interface TimeSeriesChartPeriod {
+  /** Taken to the pane's first point at or after it. */
+  from: TimeSeriesChartTime;
+  /** Taken to the pane's last point at or before it; the last point by default. */
+  to?: TimeSeriesChartTime | undefined;
+  /** A few lowercase words above the shade's right end, such as "last 4 weeks". */
+  label?: string | undefined;
 }
 
 /** One bar of a price: where it opened, its highest and lowest, and where it closed. */
@@ -117,6 +128,8 @@ export interface TimeSeriesChartPane {
   levels?: TimeSeriesChartLevel[] | undefined;
   /** Straight lines through two points each, over the pane's series. */
   trendLines?: TimeSeriesChartTrendLine[] | undefined;
+  /** Stretches of time shaded behind the pane's series, each named above its right end. */
+  periods?: TimeSeriesChartPeriod[] | undefined;
   /** Writes the pane's legend values and value tags, and its axis ticks unless `tickFormat` is given. Defaults to two decimals. */
   format?: ((value: number) => string) | undefined;
   /** Writes the pane's axis ticks, where round values need less than a reading does: ₹2,600 on the axis, ₹2,418.65 in the legend. */
@@ -297,6 +310,20 @@ function notes(panes: TimeSeriesChartPane[], events: Events, pane: number): Char
     .toSorted((a, b) => timeSeconds(a.time) - timeSeconds(b.time));
 }
 
+/** A pane's periods, each from and to points of its first series; one with no point inside it is left out. */
+function periods({ series, periods: stretches = [] }: TimeSeriesChartPane): ChartPeriod[] {
+  const times = (series[0]?.data ?? []).map(({ time }) => chartTime(time));
+  const last = times.at(-1);
+  return stretches.flatMap(({ from, to, label = "" }) => {
+    const start = timeSeconds(chartTime(from));
+    const end = to === undefined ? undefined : timeSeconds(chartTime(to));
+    const first = times.find((time) => timeSeconds(time) >= start);
+    const final = end === undefined ? last : times.findLast((time) => timeSeconds(time) <= end);
+    if (first === undefined || final === undefined || timeSeconds(first) > timeSeconds(final)) return [];
+    return [{ from: first, to: final, label }];
+  });
+}
+
 /**
  * The library's chart for one set of panes and series types, and what the component tells it: the data, the range
  * and the layout. It lives until the panes change shape, so the reader's zoom outlasts every change of data.
@@ -309,6 +336,7 @@ class Drawing {
   /** Each line's labelled points, by pane then by place in the pane. */
   private readonly marks: ISeriesMarkersPluginApi<Time>[][];
   private readonly trendLines: ChartTrendLines[];
+  private readonly periods: ChartPeriods[];
   private readonly notes: ChartNotes[];
   /** Each pane's notes that found no room on the plot. */
   private readonly crowded: ChartNote[][];
@@ -359,6 +387,11 @@ class Drawing {
     this.marks = this.lines.map((lines) => lines.map((line) => createSeriesMarkers(line, [])));
     this.trendLines = this.lines.map((lines) => {
       const pane = new ChartTrendLines();
+      lines[0]?.attachPrimitive(pane);
+      return pane;
+    });
+    this.periods = this.lines.map((lines) => {
+      const pane = new ChartPeriods();
       lines[0]?.attachPrimitive(pane);
       return pane;
     });
@@ -483,7 +516,8 @@ class Drawing {
 
   private paint(color: ThemeColor) {
     const muted = color("--muted-foreground");
-    this.panes.forEach(({ series, levels = [], trendLines = [] }, p) => {
+    this.panes.forEach((pane, p) => {
+      const { series, levels = [], trendLines = [] } = pane;
       series.forEach((item, s) => {
         this.lines[p]?.[s]?.applyOptions(seriesColors(item, color));
         this.marks[p]?.[s]?.setMarkers(marks(item, "color" in item ? color(item.color) : muted));
@@ -497,6 +531,7 @@ class Drawing {
         })),
         muted,
       );
+      this.periods[p]?.set(periods(pane), color("--muted"), muted, legendHeight(series), LEGEND_GAP + LEGEND_ROW / 2);
       const first = this.lines[p]?.[0];
       if (!first) return;
       // Drawn afresh each time: the library measures a level's label once, for the life of its line, so a line

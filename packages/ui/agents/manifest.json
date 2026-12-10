@@ -1719,6 +1719,13 @@
       ]
     },
     {
+      "file": "agents/examples/time-series-chart-edge.tsx",
+      "components": [
+        "TimeSeriesChartCard",
+        "useFormat"
+      ]
+    },
+    {
       "file": "agents/examples/time-series-chart-live.tsx",
       "components": [
         "Button",
