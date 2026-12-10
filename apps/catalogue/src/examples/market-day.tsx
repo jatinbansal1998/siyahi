@@ -592,7 +592,7 @@ function Standouts() {
 // titles answer it: how broad the move was, what pulled the index down, who sold and what to look at next.
 export default function MarketDay() {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow="Dash · Market close"
         title="The Nifty fell 0.4% while most stocks rose"

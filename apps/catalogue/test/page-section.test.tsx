@@ -16,7 +16,7 @@ afterAll(async () => {
 });
 
 describe("PageSection", { timeout: 60_000 }, () => {
-  it("sits 32px under its rule with 24px to its content and a 20px title", async () => {
+  it("sits 24px under its rule with 24px to its content and a 20px title", async () => {
     const section = page.locator('[data-slot="page-section"]').first();
     await section.waitFor();
     const spacing = await section.evaluate((el) => ({
@@ -24,6 +24,6 @@ describe("PageSection", { timeout: 60_000 }, () => {
       gap: getComputedStyle(el).rowGap,
       title: getComputedStyle(el.querySelector("h2") as Element).fontSize,
     }));
-    expect(spacing).toEqual({ top: "32px", gap: "24px", title: "20px" });
+    expect(spacing).toEqual({ top: "24px", gap: "24px", title: "20px" });
   });
 });

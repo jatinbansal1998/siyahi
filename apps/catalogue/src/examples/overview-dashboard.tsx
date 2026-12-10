@@ -121,7 +121,7 @@ export default function OverviewDashboard() {
   const [query, setQuery] = useState("");
   const shown = holdings.filter((row) => row.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <PageHeader
         mark={<InkDrop />}
         eyebrow="The Book"

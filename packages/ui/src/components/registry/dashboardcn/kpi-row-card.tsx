@@ -21,7 +21,8 @@
 // figure's text in line with the title above it. Each figure is a subgrid of
 // four shared rows (label, value, change, sparkline), so a label or note that
 // wraps lowers its row for the whole row of figures: every value and
-// sparkline stays level, and a label wraps rather than being cut short.
+// sparkline stays level, and a label wraps rather than being cut short. The rows sit 8px apart, so a label
+// reads as its figure's and not the line above's.
 // Siyahi edit: the title is optional, for a strip of figures heading a page.
 // Siyahi edit: each figure's label is small monospaced capitals.
 // Siyahi edit: `tone` marks a figure as the exception: the theme washes it in
@@ -173,7 +174,7 @@ function MetricStrip({
       // note that wraps in one figure lowers that row for its neighbours too and every part stays level. Blocks and a
       // lead have no sparkline, so three.
       className={cn(
-        "relative grid min-w-0 grid-rows-subgrid gap-y-1",
+        "relative grid min-w-0 grid-rows-subgrid gap-y-2",
         strip ? "row-span-4" : "row-span-3",
         role === "blocks" && "p-4",
         onSelect && item.disabled && "opacity-60",

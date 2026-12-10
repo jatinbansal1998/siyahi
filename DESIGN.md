@@ -102,11 +102,12 @@ the page, not bigger type.
   to 360px (`minHeight: 360` on its first pane), so on a phone it is the
   page's main block rather than a strip; from 800px wide it follows its
   width as any chart. One chart per page, never the blocks under it.
-- **Gaps are set, not invented.** Stack a page's blocks 24px apart
-  (`gap-6`) and its `PageSection`s 32px apart (`gap-8`), the room each
-  section keeps under its rule; add no padding or gap of your own around a
-  block. The page has room to breathe: a block is read at a glance, so space
-  between blocks is worth more than one more row on the screen.
+- **Gaps are set, not invented.** Stack a page's blocks and its
+  `PageSection`s 24px apart (`gap-6`), the room each section keeps under its
+  rule, so a rule sits evenly between what it parts; add no padding or gap of
+  your own around a block. The room goes inside the blocks (a table's rows,
+  a grid's gaps, a card's title), where the eye reads; more space around the
+  rules only floats a block between two lines.
 
 Every `PanelGrid` numbers its blocks 01, 02 before their card title, in the
 mono face and the link colour, so the text can point to one.

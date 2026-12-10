@@ -11,8 +11,9 @@
 - Roomier: tables at 14px with 32px heads and 6px by 8px cells, sidebar rows
   at shadcn's 32px, `PanelGrid` blocks 24px across and 32px down,
   `MetricStrip` figures 24px apart, a card's title 16px from its content,
-  and a `PageSection` 32px under its rule with 24px to its content.
-  `DESIGN.md` now stacks a page's blocks 24px apart and its sections 32px.
+  `MetricStrip` rows 8px apart, and a `PageSection` 24px from its rule to
+  its content. `DESIGN.md` now stacks a page's blocks 24px apart, as its
+  sections are.
 - Fuller chart fills: a bar takes 70% of its colour (was 50%), a stack's
   bands 50% (was 25%), a price chart's area 45% (was 30%), a sized scatter
   dot 45% (was 30%), a drawdown 40% (was 25%), and the lighter heat steps
