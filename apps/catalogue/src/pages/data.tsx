@@ -1208,6 +1208,15 @@ export const data: Page = {
           caption:
             "A morning's one-minute bars in IST with a breakout trade: the opening range as a box, the entry window shaded, in and out arrows at the bars, and the stop.",
         },
+        {
+          name: "time-series-chart-equity",
+          caption:
+            "A strategy's running profit over how far it sat below its best, from drawdowns()' fall in points, with the deepest marked.",
+        },
+        {
+          name: "time-series-chart-sessions",
+          caption: "Three sessions of five-minute bars with a hairline at each new day, so a weekend reads as a break.",
+        },
       ],
     },
     {

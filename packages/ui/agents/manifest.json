@@ -1726,6 +1726,14 @@
       ]
     },
     {
+      "file": "agents/examples/time-series-chart-equity.tsx",
+      "components": [
+        "drawdowns",
+        "TimeSeriesChartCard",
+        "useFormat"
+      ]
+    },
+    {
       "file": "agents/examples/time-series-chart-live.tsx",
       "components": [
         "Button",
@@ -1734,6 +1742,13 @@
     },
     {
       "file": "agents/examples/time-series-chart-price.tsx",
+      "components": [
+        "TimeSeriesChartCard",
+        "useFormat"
+      ]
+    },
+    {
+      "file": "agents/examples/time-series-chart-sessions.tsx",
       "components": [
         "TimeSeriesChartCard",
         "useFormat"

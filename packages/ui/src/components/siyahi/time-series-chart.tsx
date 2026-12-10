@@ -22,6 +22,7 @@ import {
 import { useLocale } from "@siyahi/ui/components/siyahi/siyahi-provider";
 import { ChartNotes, type ChartNote } from "@siyahi/ui/lib/chart-notes";
 import { ChartPeriods, type ChartPeriod } from "@siyahi/ui/lib/chart-periods";
+import { ChartSessions } from "@siyahi/ui/lib/chart-sessions";
 import { ChartTrendLines } from "@siyahi/ui/lib/chart-trend-lines";
 import { fittedChartHeight, type ChartColor } from "@siyahi/ui/lib/chart-series";
 import {
@@ -369,6 +370,18 @@ function periods({ series, periods: stretches = [] }: TimeSeriesChartPane): Char
 }
 
 /**
+ * On intraday data, the first bar of each day after the first, by the date in the provider's time zone; none on
+ * daily data, whose bars are days already.
+ */
+function dayStarts(panes: TimeSeriesChartPane[], locale: SiyahiLocale): Time[] {
+  const times = (panes[0]?.series[0]?.data ?? []).map(({ time }) => time);
+  if (typeof times[0] !== "number") return [];
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: locale.timeZone, dateStyle: "short" });
+  const days = times.map((time) => date.format(timeSeconds(chartTime(time)) * 1000));
+  return times.flatMap((time, i) => (i > 0 && days[i] !== days[i - 1] ? [chartTime(time)] : []));
+}
+
+/**
  * The library's chart for one set of panes and series types, and what the component tells it: the data, the range
  * and the layout. It lives until the panes change shape, so the reader's zoom outlasts every change of data.
  */
@@ -381,6 +394,9 @@ class Drawing {
   private readonly marks: ISeriesMarkersPluginApi<Time>[][];
   private readonly trendLines: ChartTrendLines[];
   private readonly periods: ChartPeriods[];
+  private readonly sessions: ChartSessions[];
+  /** On intraday data, each day's first bar after the first day, in the provider's time zone. */
+  private dayStarts: Time[] = [];
   private readonly notes: ChartNotes[];
   /** Each pane's notes that found no room on the plot. */
   private readonly crowded: ChartNote[][];
@@ -431,6 +447,11 @@ class Drawing {
     this.marks = this.lines.map((lines) => lines.map((line) => createSeriesMarkers(line, [])));
     this.trendLines = this.lines.map((lines) => {
       const pane = new ChartTrendLines();
+      lines[0]?.attachPrimitive(pane);
+      return pane;
+    });
+    this.sessions = this.lines.map((lines) => {
+      const pane = new ChartSessions();
       lines[0]?.attachPrimitive(pane);
       return pane;
     });
@@ -525,6 +546,7 @@ class Drawing {
     });
     const start = panes[0]?.series[0]?.data[0]?.time;
     const labels = timeLabels(locale, typeof start === "number");
+    this.dayStarts = dayStarts(panes, locale);
     this.themed.chart.applyOptions({
       localization: { locale: locale.numberLocale, timeFormatter: labels.crosshair },
       timeScale: {
@@ -583,6 +605,7 @@ class Drawing {
         })),
         muted,
       );
+      this.sessions[p]?.set(this.dayStarts, color("--border"));
       this.periods[p]?.set(
         periods(pane),
         { fill: color("--muted"), edge: color("--border"), text: muted, halo: color("--card") },

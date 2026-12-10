@@ -10,6 +10,11 @@ export interface DrawdownPoint<X> {
   x: X;
   /** The fall from the peak as a fraction, 0 at a new high and −0.25 a quarter below it; null when the level is unknown. */
   drawdown: number | null;
+  /**
+   * The fall from the peak in the level's own units, 0 at a new high and −40 forty points below it; null when the
+   * level is unknown. A running profit that starts at zero or goes below it has no share of its peak to give.
+   */
+  fall: number | null;
   /** The highest level so far. */
   peak: number;
   level: number | null;
@@ -23,10 +28,10 @@ export function drawdowns<X>(levels: readonly { x: X; level: number | null }[]):
   let peak = Number.NEGATIVE_INFINITY;
   return levels.map(({ x, level }) => {
     if (level === null || !Number.isFinite(level)) {
-      return { x, level: null, drawdown: null, peak };
+      return { x, level: null, drawdown: null, fall: null, peak };
     }
     peak = Math.max(peak, level);
-    return { x, level, peak, drawdown: peak > 0 ? level / peak - 1 : 0 };
+    return { x, level, peak, drawdown: peak > 0 ? level / peak - 1 : 0, fall: level - peak };
   });
 }
 

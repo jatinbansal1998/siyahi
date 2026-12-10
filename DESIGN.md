@@ -326,7 +326,11 @@ from the catalogue.
   exit are arrows at their bars (a candle's `marker`, "in" and "out"), not
   rules across the plot. A running total that changes only on some days
   steps (`curve: "step"`): a slope between two days would show a change on
-  days nothing happened. Months, categories, bars,
+  days nothing happened. Intraday bars over several days get a hairline at
+  each new day, drawn by the chart, since bars sit side by side whatever the
+  night or weekend between them. A strategy's profit and how far it sits
+  below its best go in two panes of one chart, the fall from `drawdowns()`
+  in points as a baseline from zero. Months, categories, bars,
   stacks and forecasts stay with the other chart cards.
 - **Charts over one axis hover together.** Where blocks side by side cover the same months or categories, the page
   gives their chart cards one `syncId`: hovering October in one marks October in each of them, with the same band or

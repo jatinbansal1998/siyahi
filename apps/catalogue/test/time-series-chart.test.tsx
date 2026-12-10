@@ -22,7 +22,7 @@ afterAll(async () => {
   await catalogue?.close();
 });
 
-/** The page's chart cards, in the order of its examples: panes, price, candles, live, stale and loading, waves, edge, then trade. */
+/** The page's chart cards, in the order of its examples: panes, price, candles, live, stale and loading, waves, edge, trade, equity, then sessions. */
 const card = (index: number) =>
   page
     .locator("main [data-slot=card]")
@@ -210,6 +210,49 @@ function crosses(text: NoteText, [ax, ay]: [number, number], [bx, by]: [number, 
     const y = ay + (by - ay) * t;
     // The line is 2px wide: a pixel either side of its path.
     return x > text.left && x < text.right && y > text.top - 1 && y < text.bottom + 1;
+  });
+}
+
+/**
+ * How many 1px-wide rules a chart fills down the whole of its first pane in its last full draw, after a resize; a
+ * draw clears the pane first, which forgets the rules of the draw before.
+ */
+async function paneRules(index: number): Promise<number> {
+  await plot(index).scrollIntoViewIfNeeded();
+  await plot(index).evaluate(() => {
+    const rules = new Map<HTMLCanvasElement, number[]>();
+    const proto = CanvasRenderingContext2D.prototype;
+    const original = { fillRect: proto.fillRect, clearRect: proto.clearRect };
+    proto.fillRect = function (this: CanvasRenderingContext2D, x, y, w, h) {
+      const { a, d, e } = this.getTransform();
+      const ratio = this.canvas.width / this.canvas.clientWidth;
+      if (Math.abs(a * w - ratio) < 0.5 && d * h >= this.canvas.height - 1) {
+        rules.set(this.canvas, [...(rules.get(this.canvas) ?? []), Math.round(a * x + e)]);
+      }
+      original.fillRect.call(this, x, y, w, h);
+    };
+    proto.clearRect = function (this: CanvasRenderingContext2D, x, y, w, h) {
+      const { a, d } = this.getTransform();
+      if (a * w >= this.canvas.width - 1 && d * h >= this.canvas.height - 1) rules.set(this.canvas, []);
+      original.clearRect.call(this, x, y, w, h);
+    };
+    Object.assign(window, { rules, original });
+  });
+  const viewport = page.viewportSize() ?? { width: 1280, height: 900 };
+  await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
+  await page.waitForTimeout(300);
+  await page.setViewportSize(viewport);
+  await page.waitForTimeout(300);
+  return plot(index).evaluate((root) => {
+    const { rules, original } = window as unknown as {
+      rules: Map<HTMLCanvasElement, number[]>;
+      original: Record<string, unknown>;
+    };
+    Object.assign(CanvasRenderingContext2D.prototype, original);
+    const cells = [...(root.querySelector("table tr")?.children ?? [])];
+    const cell = cells.reduce((wide, next) => (next.clientWidth > wide.clientWidth ? next : wide));
+    const canvas = cell.querySelector("canvas");
+    return new Set(canvas ? rules.get(canvas) : []).size;
   });
 }
 
@@ -553,6 +596,12 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     // The box's name sits on the plot, clear of the legend's prices; the window's, at the foot under every bar.
     expect(text("range")!.top).toBeGreaterThanOrEqual(legendBottom);
     expect(text("entries allowed")!.top).toBeGreaterThan(text("in")!.bottom);
+  });
+
+  it("rules a line at each new day on intraday bars, and none on daily data", async () => {
+    // Three sessions: a rule where the second day starts and one where the third does.
+    expect(await paneRules(10)).toBe(2);
+    expect(await paneRules(7)).toBe(0);
   });
 
   it("credits TradingView under a card's chart, not with a logo over its lines", async () => {

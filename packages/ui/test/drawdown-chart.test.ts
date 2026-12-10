@@ -13,9 +13,13 @@ describe("drawdowns", () => {
     ]);
   });
 
+  it("gives the fall in the level's own units, for a running profit that starts at zero and goes below it", () => {
+    expect(at([0, -30, 50, 10, 60]).map(({ fall }) => fall)).toEqual([0, -30, 0, -40, 0]);
+  });
+
   it("leaves a gap for an unknown level without moving the peak", () => {
     const [, gap, after] = at([100, Number.NaN, 80]);
-    expect(gap).toMatchObject({ drawdown: null, level: null, peak: 100 });
+    expect(gap).toMatchObject({ drawdown: null, fall: null, level: null, peak: 100 });
     expect(after?.drawdown).toBeCloseTo(-0.2);
   });
 });
