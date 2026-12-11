@@ -248,6 +248,20 @@ async function measure(browser, url, viewport) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT);
+  // A page the browser counts as hidden draws no frames, so a frame-polled wait and a screenshot, which waits for a
+  // frame, would stall until the timeout; the drawing page opened first could leave this one behind it.
+  await page.bringToFront();
+  /**
+   * Names the step a wait was on, so a timeout says where the page stalled.
+   * @template T
+   * @param {string} name
+   * @param {Promise<T>} promise
+   * @returns {Promise<T>}
+   */
+  const step = (name, promise) =>
+    promise.catch((error) => {
+      throw new Error(`${url} at ${viewport.width}px: ${name}: ${error instanceof Error ? error.message : error}`);
+    });
   const cdp = await context.newCDPSession(page);
   if (network) {
     await cdp.send("Network.enable");
@@ -255,7 +269,8 @@ async function measure(browser, url, viewport) {
   }
   // Playwright's own screenshot waits for web fonts, which would hide the
   // very paint this script is after; the DevTools capture takes the frame as is.
-  const shot = async () => Buffer.from((await cdp.send("Page.captureScreenshot", { format: "png" })).data, "base64");
+  const shot = async (/** @type {string} */ name) =>
+    Buffer.from((await step(name, cdp.send("Page.captureScreenshot", { format: "png" }))).data, "base64");
   const held = Promise.withResolvers();
   if (values["hold-fonts"])
     await page.route(/\.woff2(\?|$)/, async (route) => {
@@ -263,19 +278,23 @@ async function measure(browser, url, viewport) {
       await route.continue();
     });
   await page.addInitScript(OBSERVE);
-  await page.goto(url, { waitUntil: "commit", timeout: TIMEOUT });
-  await page.waitForSelector(values["wait-for"]);
+  await step("loading the page", page.goto(url, { waitUntil: "commit", timeout: TIMEOUT }));
+  await step(`waiting for ${values["wait-for"]}`, page.waitForSelector(values["wait-for"]));
   /** @type {Boxes} */
   const firstBoxes = await page.evaluate(BOXES);
   const fontAtFirstShot = await page.evaluate(fontLoaded(values.font));
-  const firstShot = await shot();
+  const firstShot = await shot("the first-paint screenshot");
   held.resolve(undefined);
-  await page.waitForFunction(fontLoaded(values.font));
+  // Polled on a timer, not each frame, so a page drawing no frames still sees the font arrive.
+  await step(
+    `waiting for ${values.font} to load`,
+    page.waitForFunction(fontLoaded(values.font), undefined, { polling: 100 }),
+  );
   await page.evaluate(SETTLE);
   await page.waitForTimeout(SETTLE_MS);
   /** @type {Boxes} */
   const readyBoxes = await page.evaluate(BOXES);
-  const readyShot = await shot();
+  const readyShot = await shot("the fonts-ready screenshot");
   /** @type {Timeline} */
   const times = await page.evaluate(timeline(values.font));
   await context.close();
