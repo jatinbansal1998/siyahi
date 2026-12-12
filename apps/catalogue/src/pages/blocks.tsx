@@ -138,14 +138,28 @@ export const blocks: Page = {
       id: "sidebar",
       title: "AppSidebar",
       lead: "shadcn's sidebar-07 block; this catalogue's own navigation is the live example.",
-      imports: ["AppSidebar", "SidebarProvider", "SidebarInset", "SidebarTrigger", "defaultSidebarOpen"],
+      imports: [
+        "AppSidebar",
+        "SidebarProvider",
+        "SidebarInset",
+        "SidebarTrigger",
+        "defaultSidebarOpen",
+        "type AppSidebarNavGroup",
+      ],
       props: [
         {
           name: "navMain",
           type: "{ title, url, icon, isActive?, linkProps?, items? }[]",
-          purpose: "The views; an item with items is a collapsible group of sub-links.",
+          purpose: "A single group of views; an item with items is a collapsible group of sub-links.",
         },
-        { name: "navLabel", type: "string", default: '"Navigation"', purpose: "The group's label." },
+        { name: "navLabel", type: "string", default: '"Navigation"', purpose: "The single group's label." },
+        {
+          name: "navGroups",
+          type: "{ label, items }[]",
+          default: "—",
+          purpose:
+            "Multiple titled navigation sections, rendered in order instead of navMain. Collapsed to icons, a hairline parts the groups.",
+        },
         {
           name: "header",
           type: "ReactNode",
@@ -188,7 +202,13 @@ export const blocks: Page = {
         "Collapsed to icons, each link is named in a tooltip.",
         "On a phone, following any link closes the drawer.",
       ],
-      examples: [{ name: "app-sidebar", caption: 'Flat views drawn in place with collapsible="none".' }],
+      examples: [
+        { name: "app-sidebar", caption: 'Flat views drawn in place with collapsible="none".' },
+        {
+          name: "app-sidebar-groups",
+          caption: "Multiple titled sections via navGroups, mixing flat views and an expandable group.",
+        },
+      ],
     },
   ],
 };

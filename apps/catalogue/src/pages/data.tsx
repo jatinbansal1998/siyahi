@@ -968,6 +968,13 @@ export const data: Page = {
           purpose: "pct takes fractions, 0.025 is 2.5%; money writes amounts short, in one unit for the grid.",
         },
         {
+          name: "valueFormatter",
+          type: "(value: number) => string",
+          default: "—",
+          purpose:
+            "Writes a figure's size (the grid adds + or −) and overrides format, such as (v) => fixed(v, 2) for a correlation matrix.",
+        },
+        {
           name: "range",
           type: "number",
           default: "the grid's largest",
@@ -1011,6 +1018,11 @@ export const data: Page = {
         {
           name: "change-grid-costs",
           caption: "Change in cost per meal by kitchen and quarter, where a rise is bad news and tinted red.",
+        },
+        {
+          name: "change-grid-correlation",
+          caption:
+            "Symmetric strategy correlation matrix from −1.00 to +1.00 using valueFormatter and range={1}, diagonal muted.",
         },
       ],
     },
@@ -1077,6 +1089,7 @@ export const data: Page = {
         "type TimeSeriesChartTime",
         "type TimeSeriesChartRange",
         "type TimeSeriesChartPeriod",
+        "type TimeSeriesChartDivider",
         "type TimeSeriesChartMarker",
         "type TimeSeriesChartCurve",
       ],
@@ -1134,6 +1147,20 @@ export const data: Page = {
           default: "—",
           purpose:
             "Notes over a pane's first series, at their date or the last point before it. Each text sits clear of the lines, inside the plot; notes that crowd stack, and one with no room keeps its arrow and is written out under the chart with its date.",
+        },
+        {
+          name: "dividers",
+          type: "{ time; label?; tone?; stroke? }[]",
+          default: "—",
+          purpose:
+            'Vertical 1px rules spanning every pane at a date or time (snapped to the first point at or after it), labelled beside the rule in the first pane below its legend. tone defaults to "muted"; "accent" draws in the link colour.',
+        },
+        {
+          name: "toggleSeries",
+          type: "boolean",
+          default: "false",
+          purpose:
+            "Makes legend items in panes with more than one series clickable buttons that hide or show matching series across panes without losing zoom.",
         },
         {
           name: "range, rangeToggle",
@@ -1216,6 +1243,11 @@ export const data: Page = {
         {
           name: "time-series-chart-sessions",
           caption: "Three sessions of five-minute bars with a hairline at each new day, so a weekend reads as a break.",
+        },
+        {
+          name: "time-series-chart-strategies",
+          caption:
+            "Multiple strategies and a benchmark over their drawdowns, with an accent vertical divider marking live paper start and clickable legend toggles across both panes.",
         },
       ],
     },

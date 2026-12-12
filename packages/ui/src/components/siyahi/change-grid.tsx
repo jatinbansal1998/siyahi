@@ -8,7 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@siyahi/ui/components/ui/table";
-import { signed, useFormat } from "@siyahi/ui/lib/format";
+import { signed, signOf, useFormat } from "@siyahi/ui/lib/format";
 import { heat } from "@siyahi/ui/lib/heat";
 
 export interface ChangeGridRow {
@@ -27,6 +27,8 @@ export interface ChangeGridProps {
   rows: readonly ChangeGridRow[];
   /** "pct" takes fractions, 0.025 for 2.5%; "money" takes amounts, written short in one unit. */
   format?: "pct" | "money" | undefined;
+  /** Writes a figure's size (the grid adds + or −); overrides `format`, e.g. `(v) => fixed(v, 2)` for a correlation matrix. */
+  valueFormatter?: ((value: number) => string) | undefined;
   /** The change that takes the deepest tint, as a size. Defaults to the grid's largest, totals aside. */
   range?: number | undefined;
   /** Whether a rise is good news, the default, or bad, as for costs or debt: "bad" tints a rise red and a fall green. */
@@ -56,6 +58,7 @@ export function ChangeGrid({
   columns,
   rows,
   format = "pct",
+  valueFormatter,
   range,
   rise = "good",
   totalLabel = "Total",
@@ -66,8 +69,10 @@ export function ChangeGrid({
   const f = useFormat();
   const sizes = rows.flatMap(({ values }) => values.flatMap((value) => known(value) ?? []).map(Math.abs));
   const deepest = known(range) ?? Math.max(0, ...sizes);
-  const size = (value: number) => (format === "money" ? f.moneyCompact(value, deepest) : f.pct(value));
+  const size = valueFormatter ?? (format === "money" ? (value: number) => f.moneyCompact(value, deepest) : f.pct);
   const write = (value: number | null) => (value === null ? "—" : signed(value, size));
+  const tint = (value: number | null) =>
+    value === null || signOf(value, size) === 0 ? heat(0, deepest) : heat(rise === "bad" ? -value : value, deepest);
   const totals = [...rows, footer].some((row) => row?.total !== undefined);
   // A total is on a different scale from the cells it sums, so it takes no tint.
   const untinted = (key: string, value: number | null | undefined) => (
@@ -108,7 +113,7 @@ export function ChangeGrid({
                     "rounded-sm text-right font-mono tabular-nums",
                     value === null && "text-muted-foreground",
                   )}
-                  style={{ backgroundColor: heat(value !== null && rise === "bad" ? -value : value, deepest) }}
+                  style={{ backgroundColor: tint(value) }}
                 >
                   {write(value)}
                 </TableCell>

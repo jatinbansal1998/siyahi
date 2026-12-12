@@ -95,4 +95,30 @@ describe("ChangeGrid", () => {
     expect(footer).not.toContain("background-color");
     expect(html).toContain(">Both years</th>");
   });
+
+  it("formats cells with valueFormatter and keeps zero-rounding cells muted", () => {
+    const html = renderToStaticMarkup(
+      <ChangeGrid
+        label="Strategy correlation"
+        columns={["Momentum", "Breakout", "Carry"]}
+        rows={[
+          { label: "Momentum", values: [null, 0.84, -0.32] },
+          { label: "Carry", values: [-0.32, 0.002, null] },
+        ]}
+        range={1}
+        valueFormatter={(value) => value.toFixed(2)}
+      />,
+    );
+    const drawn = [
+      ...html.matchAll(/data-slot="change-grid-cell"[^>]*style="background-color:([^"]*)"[^>]*>([^<]*)</g),
+    ].map(([, fill = "", text = ""]) => ({ text, fill }));
+    expect(drawn).toEqual([
+      { text: "—", fill: "var(--muted)" },
+      { text: "+0.84", fill: heatFill("positive", 5) },
+      { text: "−0.32", fill: heatFill("negative", 2) },
+      { text: "−0.32", fill: heatFill("negative", 2) },
+      { text: "0.00", fill: "var(--muted)" },
+      { text: "—", fill: "var(--muted)" },
+    ]);
+  });
 });

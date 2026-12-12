@@ -148,14 +148,16 @@ export class ChartNotes implements ISeriesPrimitive<Time> {
     const timeScale = this.chart.timeScale();
     const spacing = timeScale.options().barSpacing;
     // Every point drawn in the pane, as the top of what the series draws there.
-    const drawn = this.series.flatMap((series) =>
-      series.data().flatMap((item) => {
-        const price = "high" in item ? item.high : "value" in item ? item.value : undefined;
-        const x = timeScale.timeToCoordinate(item.time);
-        const y = price === undefined ? null : series.priceToCoordinate(price);
-        return x === null || y === null ? [] : [{ x, y }];
-      }),
-    );
+    const drawn = this.series
+      .filter((series) => series.options().visible !== false)
+      .flatMap((series) =>
+        series.data().flatMap((item) => {
+          const price = "high" in item ? item.high : "value" in item ? item.value : undefined;
+          const x = timeScale.timeToCoordinate(item.time);
+          const y = price === undefined ? null : series.priceToCoordinate(price);
+          return x === null || y === null ? [] : [{ x, y }];
+        }),
+      );
     // The highest point drawn from `left` to `right`, taking the points a bar either side, which the line runs to.
     const ceiling = (left: number, right: number) =>
       Math.min(...drawn.filter(({ x }) => x >= left - spacing && x <= right + spacing).map(({ y }) => y));

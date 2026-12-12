@@ -22,7 +22,7 @@ afterAll(async () => {
   await catalogue?.close();
 });
 
-/** The page's chart cards, in the order of its examples: panes, price, candles, live, stale and loading, waves, edge, trade, equity, then sessions. */
+/** The page's chart cards, in the order of its examples: panes, price, candles, live, stale and loading, waves, edge, trade, equity, sessions, then strategies. */
 const card = (index: number) =>
   page
     .locator("main [data-slot=card]")
@@ -214,10 +214,10 @@ function crosses(text: NoteText, [ax, ay]: [number, number], [bx, by]: [number, 
 }
 
 /**
- * How many 1px-wide rules a chart fills down the whole of its first pane in its last full draw, after a resize; a
- * draw clears the pane first, which forgets the rules of the draw before.
+ * How many 1px-wide rules a chart fills down the whole of pane `pane` (first by default) in its last full draw, after
+ * a resize; a draw clears the pane first, which forgets the rules of the draw before.
  */
-async function paneRules(index: number): Promise<number> {
+async function paneRules(index: number, pane = 0): Promise<number> {
   await plot(index).scrollIntoViewIfNeeded();
   await plot(index).evaluate(() => {
     const rules = new Map<HTMLCanvasElement, number[]>();
@@ -243,17 +243,20 @@ async function paneRules(index: number): Promise<number> {
   await page.waitForTimeout(300);
   await page.setViewportSize(viewport);
   await page.waitForTimeout(300);
-  return plot(index).evaluate((root) => {
+  return plot(index).evaluate((root, paneIndex) => {
     const { rules, original } = window as unknown as {
       rules: Map<HTMLCanvasElement, number[]>;
       original: Record<string, unknown>;
     };
     Object.assign(CanvasRenderingContext2D.prototype, original);
-    const cells = [...(root.querySelector("table tr")?.children ?? [])];
+    const rows = [...root.querySelectorAll("table tr")];
+    const timeRow = rows.at(-1);
+    const paneRows = rows.filter((row) => row !== timeRow && row.clientHeight > 1);
+    const cells = [...(paneRows[paneIndex]?.children ?? [])];
     const cell = cells.reduce((wide, next) => (next.clientWidth > wide.clientWidth ? next : wide));
     const canvas = cell.querySelector("canvas");
     return new Set(canvas ? rules.get(canvas) : []).size;
-  });
+  }, pane);
 }
 
 /** The plot's box on screen, after scrolling it into view. */
@@ -602,6 +605,32 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     // Three sessions: a rule where the second day starts and one where the third does.
     expect(await paneRules(10)).toBe(2);
     expect(await paneRules(7)).toBe(0);
+  });
+
+  it("draws a vertical divider across every pane, labelled below the first pane's legend, and toggles series visibility across panes", async () => {
+    await box(11);
+    expect(await paneRules(11, 0)).toBe(1);
+    expect(await paneRules(11, 1)).toBe(1);
+    const { texts, width, legendBottom } = await paneDrawing(11, ["live paper start"]);
+    const [label] = texts;
+    expect(label).toBeDefined();
+    expect(label!.top).toBeGreaterThanOrEqual(legendBottom);
+    expect(label!.left).toBeGreaterThanOrEqual(0);
+    expect(label!.right).toBeLessThanOrEqual(width);
+
+    // Toggle Momentum off from the top legend: both panes' Momentum buttons flip to unpressed and the canvas redraws.
+    const momentum = plot(11).locator('[data-slot="time-series-chart-legend"] button', { hasText: "Momentum" });
+    expect(await momentum.count()).toBe(2);
+    expect(await momentum.nth(0).getAttribute("aria-pressed")).toBe("true");
+    expect(await momentum.nth(1).getAttribute("aria-pressed")).toBe("true");
+    const before = await pixels(11);
+    await momentum.first().click();
+    await expect.poll(() => momentum.nth(0).getAttribute("aria-pressed")).toBe("false");
+    await expect.poll(() => momentum.nth(1).getAttribute("aria-pressed")).toBe("false");
+    await expect.poll(() => pixels(11)).not.toBe(before);
+    await momentum.first().click();
+    await expect.poll(() => momentum.nth(0).getAttribute("aria-pressed")).toBe("true");
+    await expect.poll(() => pixels(11)).toBe(before);
   });
 
   it("credits TradingView under a card's chart, not with a logo over its lines", async () => {

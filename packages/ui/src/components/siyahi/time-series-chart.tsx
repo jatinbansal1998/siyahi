@@ -20,6 +20,7 @@ import {
   type Time,
 } from "lightweight-charts";
 import { useLocale } from "@siyahi/ui/components/siyahi/siyahi-provider";
+import { ChartDividers, type ChartDivider } from "@siyahi/ui/lib/chart-dividers";
 import { ChartNotes, type ChartNote } from "@siyahi/ui/lib/chart-notes";
 import { ChartPeriods, type ChartPeriod } from "@siyahi/ui/lib/chart-periods";
 import { ChartSessions } from "@siyahi/ui/lib/chart-sessions";
@@ -110,6 +111,18 @@ export interface TimeSeriesChartMarker {
 /** How a line runs between its points: straight, or in steps for a total that changes only now and then. */
 export type TimeSeriesChartCurve = "linear" | "step";
 
+/** A vertical rule across every pane at one date or time, such as where paper trading started or a contract rolled. */
+export interface TimeSeriesChartDivider {
+  /** Snapped to the first pane's first point at or after it; dates outside the data are omitted. */
+  time: TimeSeriesChartTime;
+  /** A few lowercase words written beside the rule in the first pane, such as "live paper start". */
+  label?: string | undefined;
+  /** The muted colour by default; "accent" draws in the link colour, or a meaning tone. */
+  tone?: "accent" | "muted" | "positive" | "negative" | "warning" | undefined;
+  /** Solid by default; dashed or dotted for a secondary divider. */
+  stroke?: TimeSeriesChartStroke | undefined;
+}
+
 export type TimeSeriesChartSeries = { label: string } & (
   | {
       /** A line by default; "area" fades a fill under it; "histogram" draws a bar per point from zero, as for volume. */
@@ -185,6 +198,10 @@ export interface TimeSeriesChartProps {
         /** The pane's index; the first by default. */ pane?: number | undefined;
       }[]
     | undefined;
+  /** Vertical rules spanning every pane at specific dates or times, such as a live-paper start or contract roll. */
+  dividers?: TimeSeriesChartDivider[] | undefined;
+  /** Makes legend items in multi-series panes toggleable buttons that show or hide matching series across panes. */
+  toggleSeries?: boolean | undefined;
   /** Shows this much, up to the last point; everything by default. Left undefined later, the view stays where it is. */
   range?: TimeSeriesChartView | undefined;
   /** Empty bars after the last point, so a label or a line's end there clears the value tags; none by default. */
@@ -224,9 +241,18 @@ const SERIES = {
 const RANGE_MONTHS = { "1M": 1, "6M": 6, "1Y": 12, All: undefined };
 const STROKES = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: LineStyle.SparseDotted };
 const WEIGHTS = { thin: 1, bold: 3 } as const;
+const DIVIDER_TONES = {
+  muted: "--muted-foreground",
+  accent: "--link",
+  positive: "--positive",
+  negative: "--negative",
+  warning: "--warning",
+} as const;
+const EMPTY_HIDDEN: ReadonlySet<string> = new Set();
 
 type Kind = keyof typeof SERIES;
 type Events = TimeSeriesChartProps["events"];
+type Dividers = TimeSeriesChartProps["dividers"];
 
 // One legend line per series, as TradingView stacks them, so a phone never wraps one over the lines.
 const legendHeight = (series: TimeSeriesChartSeries[]) => 2 * LEGEND_GAP + series.length * LEGEND_ROW;
@@ -369,6 +395,21 @@ function periods({ series, periods: stretches = [] }: TimeSeriesChartPane): Char
   });
 }
 
+/** Cross-pane vertical dividers, each snapped to the first pane's first point at or after its time. */
+function resolveDividers(panes: TimeSeriesChartPane[], dividers: Dividers, color: ThemeColor): ChartDivider[] {
+  const times = (panes[0]?.series[0]?.data ?? []).map(({ time }) => chartTime(time));
+  if (!times.length || !dividers?.length) return [];
+  const first = timeSeconds(times[0]!);
+  const last = timeSeconds(times.at(-1)!);
+  return dividers.flatMap(({ time, label = "", tone = "muted", stroke = "solid" }) => {
+    const at = timeSeconds(chartTime(time));
+    if (at < first || at > last) return [];
+    const snapped = times.find((candidate) => timeSeconds(candidate) >= at);
+    if (snapped === undefined) return [];
+    return [{ time: snapped, label, color: color(DIVIDER_TONES[tone]), stroke }];
+  });
+}
+
 /**
  * On intraday data, the first bar of each day after the first, by the date in the provider's time zone; none on
  * daily data, whose bars are days already.
@@ -389,11 +430,12 @@ class Drawing {
   private readonly themed: ThemedChart;
   /** The library's series, by pane then by place in the pane. */
   private readonly lines: ISeriesApi<SeriesType>[][];
-  private readonly rules: IPriceLine[][];
+  private readonly rules: [ISeriesApi<SeriesType>, IPriceLine][][];
   /** Each line's labelled points, by pane then by place in the pane. */
   private readonly marks: ISeriesMarkersPluginApi<Time>[][];
   private readonly trendLines: ChartTrendLines[];
   private readonly periods: ChartPeriods[];
+  private readonly dividers: ChartDividers[];
   private readonly sessions: ChartSessions[];
   /** On intraday data, each day's first bar after the first day, in the provider's time zone. */
   private dayStarts: Time[] = [];
@@ -403,6 +445,8 @@ class Drawing {
   private readonly stopListening: () => void;
   private panes: TimeSeriesChartPane[] = [];
   private events: Events;
+  private dividerSpecs: Dividers;
+  private hidden: ReadonlySet<string> = EMPTY_HIDDEN;
   private range: TimeSeriesChartView = "All";
   private spaceAfter = 0;
   /** The plot is too narrow for a candlestick's four prices in its legend. */
@@ -428,16 +472,14 @@ class Drawing {
     const { chart } = this.themed;
     chart.applyOptions({ timeScale: { minimumHeight: TIME_AXIS } });
     this.lines = structure.split("|").map((kinds, p) =>
-      kinds.split(",").map((kind, s) =>
+      kinds.split(",").map((kind) =>
         chart.addSeries(
           SERIES[kind as Kind] as SeriesDefinition<SeriesType>,
           {
             priceLineVisible: false,
             lineWidth: 2,
-            // The pane's levels stay in view: a stop or a target above the prices is the point of drawing it.
-            ...(s === 0 && {
-              autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => this.withLevels(p, original()),
-            }),
+            // The pane's levels stay in view even if the first series is toggled off.
+            autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => this.withLevels(p, original()),
           },
           p,
         ),
@@ -459,6 +501,11 @@ class Drawing {
       const pane = new ChartPeriods();
       lines[0]?.attachPrimitive(pane);
       return pane;
+    });
+    this.dividers = chart.panes().map((pane) => {
+      const divider = new ChartDividers();
+      pane.attachPrimitive(divider);
+      return divider;
     });
     this.crowded = this.lines.map(() => []);
     this.notes = this.lines.map((lines, p) => {
@@ -513,10 +560,11 @@ class Drawing {
     this.frame();
   }
 
-  fill(panes: TimeSeriesChartPane[], events: Events, locale: SiyahiLocale, spaceAfter: number) {
+  fill(panes: TimeSeriesChartPane[], events: Events, dividers: Dividers, locale: SiyahiLocale, spaceAfter: number) {
     if (this.removed) return;
     this.panes = panes;
     this.events = events;
+    this.dividerSpecs = dividers;
     this.spaceAfter = spaceAfter;
     const timeScale = this.themed.chart.timeScale();
     // A held view is put back after new data: at the first point, where panning stops, the library would move it on
@@ -526,6 +574,7 @@ class Drawing {
       series.forEach((item, s) => {
         const line = this.lines[p]?.[s];
         line?.applyOptions({
+          visible: !this.hidden.has(item.label),
           priceFormat: {
             type: "custom",
             formatter: write,
@@ -588,13 +637,26 @@ class Drawing {
     });
   }
 
+  setHidden(hidden: ReadonlySet<string>) {
+    if (this.removed) return;
+    this.hidden = hidden;
+    this.panes.forEach(({ series }, p) => {
+      series.forEach((item, s) => {
+        this.lines[p]?.[s]?.applyOptions({ visible: !hidden.has(item.label) });
+      });
+    });
+    this.themed.paint();
+  }
+
   private paint(color: ThemeColor) {
     const muted = color("--muted-foreground");
+    const halo = color("--card");
+    const dividers = resolveDividers(this.panes, this.dividerSpecs, color);
     this.panes.forEach((pane, p) => {
       const { series, levels = [], trendLines = [] } = pane;
       series.forEach((item, s) => {
         this.lines[p]?.[s]?.applyOptions(seriesColors(item, color));
-        this.marks[p]?.[s]?.setMarkers(marks(item, color));
+        this.marks[p]?.[s]?.setMarkers(this.hidden.has(item.label) ? [] : marks(item, color));
       });
       this.notes[p]?.set(notes(this.panes, this.events, p), muted, legendHeight(series));
       this.trendLines[p]?.set(
@@ -606,25 +668,28 @@ class Drawing {
         muted,
       );
       this.sessions[p]?.set(this.dayStarts, color("--border"));
+      this.dividers[p]?.set(dividers, halo, legendHeight(series), p === 0);
       this.periods[p]?.set(
         periods(pane),
-        { fill: color("--muted"), edge: color("--border"), text: muted, halo: color("--card") },
+        { fill: color("--muted"), edge: color("--border"), text: muted, halo },
         legendHeight(series),
       );
-      const first = this.lines[p]?.[0];
-      if (!first) return;
-      // Drawn afresh each time: the library measures a level's label once, for the life of its line, so a line
-      // made before the page's font loaded would keep the fallback's width.
-      this.rules[p]?.forEach((rule) => first.removePriceLine(rule));
-      this.rules[p] = levels.map(({ value, label: title = "", tone, stroke = "dashed" }) =>
-        first.createPriceLine({
-          price: value,
-          title,
-          color: tone ? color(`--${tone}`) : muted,
-          lineStyle: STROKES[stroke],
-          lineWidth: 1,
-        }),
-      );
+      // Drawn afresh each time on the first visible series: the library measures a level's label once, and hides
+      // price lines on a series whose visibility is false.
+      this.rules[p]?.forEach(([owner, rule]) => owner.removePriceLine(rule));
+      const host = this.lines[p]?.find((line) => line.options().visible !== false);
+      this.rules[p] = host
+        ? levels.map(({ value, label: title = "", tone, stroke = "dashed" }): [ISeriesApi<SeriesType>, IPriceLine] => [
+            host,
+            host.createPriceLine({
+              price: value,
+              title,
+              color: tone ? color(`--${tone}`) : muted,
+              lineStyle: STROKES[stroke],
+              lineWidth: 1,
+            }),
+          ])
+        : [];
     });
   }
 
@@ -634,19 +699,20 @@ class Drawing {
    */
   private ticks(p: number, prices: BarPrice[], write: (value: number) => string): string[] {
     const lines = this.lines[p] ?? [];
-    const [first] = lines;
+    const active = lines.find((line) => line.options().visible !== false) ?? lines[0];
     const fontSize = this.themed.chart.options().layout.fontSize;
     // A tag is the font's height and the library's 2.5px above and below per 12px of font; a tick, the font's height.
     const reach = (fontSize + (fontSize * 17) / 12) / 2;
     const tags = [
       ...lines.flatMap((line) => {
+        if (line.options().visible === false) return [];
         const last = line.lastValueData(false);
         return last.noData ? [] : [last.price];
       }),
       ...(this.panes[p]?.levels ?? []).map(({ value }) => value),
-    ].flatMap((price) => first?.priceToCoordinate(price) ?? []);
+    ].flatMap((price) => active?.priceToCoordinate(price) ?? []);
     return prices.map((price) => {
-      const y = first?.priceToCoordinate(price) ?? null;
+      const y = active?.priceToCoordinate(price) ?? null;
       return y !== null && tags.some((tag) => Math.abs(tag - y) < reach) ? "" : write(price);
     });
   }
@@ -701,6 +767,11 @@ const swatch = (series: TimeSeriesChartSeries) =>
     ? { backgroundImage: "linear-gradient(90deg, var(--positive) 50%, var(--negative) 50%)" }
     : { backgroundColor: series.color };
 
+/** A hidden series' square: hollow, edged in the series' colour so text contrast stays full without fading. */
+const hollowSwatch = (series: TimeSeriesChartSeries) => ({
+  border: `1px solid ${series.type === "candlestick" || series.type === "baseline" ? "var(--muted-foreground)" : series.color}`,
+});
+
 /**
  * Series over time in panes on one time axis, TradingView style: lines, areas, volume bars, a gain and loss
  * baseline or candlesticks. Dragging pans, a pinch or the wheel (after a click into the chart) zooms, and the
@@ -710,6 +781,8 @@ const swatch = (series: TimeSeriesChartSeries) =>
 export function TimeSeriesChart({
   panes,
   events,
+  dividers,
+  toggleSeries = false,
   range,
   spaceAfter = 0,
   onZoom,
@@ -725,6 +798,15 @@ export function TimeSeriesChart({
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [values, setValues] = useState<string[][]>([]);
   const [crowded, setCrowded] = useState<ChartNote[]>([]);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const hiddenLabels = toggleSeries ? hidden : EMPTY_HIDDEN;
+  const toggle = (name: string) =>
+    setHidden((previous) => {
+      const next = new Set(previous);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
   const zoomed = useRef(onZoom);
   const structure = panes.map(({ series }) => series.map(({ type = "line" }) => type).join()).join("|");
 
@@ -747,7 +829,12 @@ export function TimeSeriesChart({
     if (view) drawing?.show(view);
   }, [drawing, named, from]);
 
-  useEffect(() => drawing?.fill(panes, events, locale, spaceAfter), [drawing, panes, events, locale, spaceAfter]);
+  useEffect(
+    () => drawing?.fill(panes, events, dividers, locale, spaceAfter),
+    [drawing, panes, events, dividers, locale, spaceAfter],
+  );
+
+  useEffect(() => drawing?.setHidden(hiddenLabels), [drawing, hiddenLabels]);
 
   useEffect(() => drawing?.layout(panes, width, scale), [drawing, panes, width, scale]);
 
@@ -772,24 +859,51 @@ export function TimeSeriesChart({
         ) : (
           <>
             <div ref={setPlot} className="absolute inset-0" />
-            {panes.map((pane, p) => (
-              <ul
-                // Panes are told apart by place: two may hold series of the same names.
-                // oxlint-disable-next-line react/no-array-index-key
-                key={p}
-                data-slot="time-series-chart-legend"
-                className="pointer-events-none absolute left-1 z-10"
-                style={{ top: (tops[p] ?? 0) + LEGEND_GAP }}
-              >
-                {pane.series.map((series, s) => (
-                  <li key={series.label} className="flex h-4 items-center gap-1.5">
-                    <span className="size-2 shrink-0" style={swatch(series)} />
-                    <span className="text-muted-foreground">{series.label}</span>
-                    <span className="tabular-nums">{values[p]?.[s]}</span>
-                  </li>
-                ))}
-              </ul>
-            ))}
+            {panes.map((pane, p) => {
+              const interactive = toggleSeries && pane.series.length > 1;
+              return (
+                <ul
+                  // Panes are told apart by place: two may hold series of the same names.
+                  // oxlint-disable-next-line react/no-array-index-key
+                  key={p}
+                  data-slot="time-series-chart-legend"
+                  className="pointer-events-none absolute left-1 z-10"
+                  style={{ top: (tops[p] ?? 0) + LEGEND_GAP }}
+                >
+                  {pane.series.map((series, s) => {
+                    const visible = !hiddenLabels.has(series.label);
+                    const dot = visible ? swatch(series) : hollowSwatch(series);
+                    const value = visible ? values[p]?.[s] : "—";
+                    return (
+                      <li key={series.label} className="flex h-4 items-center gap-1.5">
+                        {interactive ? (
+                          <button
+                            type="button"
+                            aria-pressed={visible}
+                            onClick={() => toggle(series.label)}
+                            className="pointer-events-auto flex h-4 cursor-pointer items-center gap-1.5 text-left"
+                          >
+                            <span className="size-2 shrink-0" style={dot} />
+                            <span className={visible ? "text-muted-foreground" : "text-muted-foreground line-through"}>
+                              {series.label}
+                            </span>
+                            <span className={visible ? "tabular-nums" : "text-muted-foreground tabular-nums"}>
+                              {value}
+                            </span>
+                          </button>
+                        ) : (
+                          <>
+                            <span className="size-2 shrink-0" style={dot} />
+                            <span className="text-muted-foreground">{series.label}</span>
+                            <span className="tabular-nums">{value}</span>
+                          </>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              );
+            })}
           </>
         )}
       </div>

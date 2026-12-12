@@ -85,6 +85,14 @@
       ]
     },
     {
+      "need": "A symmetric correlation matrix or plain decimal signed grid (such as daily strategy return correlations from −1 to +1)",
+      "guidance": "`ChangeGrid` in a `Card` with `range={1}` and `valueFormatter={(v) => fixed(v, 2)}`, using `null` on the diagonal so self-correlations stay muted as —",
+      "components": [
+        "ChangeGrid",
+        "Card"
+      ]
+    },
+    {
       "need": "Each item's value at two points or against a benchmark, such as share of sales last year and this, or our mix against the market's",
       "guidance": "`SlopeChart` in a `Card`, with the few lines that matter `highlighted`",
       "components": [
@@ -207,6 +215,21 @@
       "guidance": "`TimeSeriesChartCard` with a `baseline` series",
       "components": [
         "TimeSeriesChartCard"
+      ]
+    },
+    {
+      "need": "Comparing multiple strategies' equity curves over their drawdowns, with a live-start date seam across panes and clickable legend toggles",
+      "guidance": "`TimeSeriesChartCard` with two panes (returns above `drawdowns()` below), `dividers={[{ time, label, tone: \"accent\" }]}`, and `toggleSeries`",
+      "components": [
+        "TimeSeriesChartCard"
+      ]
+    },
+    {
+      "need": "An app shell with multiple titled navigation sections in the sidebar",
+      "guidance": "`AppSidebar` with `navGroups` inside `SidebarProvider`",
+      "components": [
+        "AppSidebar",
+        "SidebarProvider"
       ]
     },
     {
@@ -491,6 +514,13 @@
       ]
     },
     {
+      "file": "agents/examples/app-sidebar-groups.tsx",
+      "components": [
+        "AppSidebar",
+        "SidebarProvider"
+      ]
+    },
+    {
       "file": "agents/examples/app-sidebar.tsx",
       "components": [
         "AppSidebar",
@@ -685,6 +715,18 @@
         "DataTableRoot",
         "DataTableSortHeader",
         "DataTableToolbarSection",
+        "useFormat"
+      ]
+    },
+    {
+      "file": "agents/examples/change-grid-correlation.tsx",
+      "components": [
+        "Card",
+        "CardContent",
+        "CardDescription",
+        "CardHeader",
+        "CardTitle",
+        "ChangeGrid",
         "useFormat"
       ]
     },
@@ -1729,6 +1771,7 @@
       "file": "agents/examples/time-series-chart-equity.tsx",
       "components": [
         "drawdowns",
+        "signed",
         "TimeSeriesChartCard",
         "useFormat"
       ]
@@ -1760,6 +1803,15 @@
         "PanelGrid",
         "Skeleton",
         "TimeSeriesChartCard"
+      ]
+    },
+    {
+      "file": "agents/examples/time-series-chart-strategies.tsx",
+      "components": [
+        "drawdowns",
+        "signed",
+        "TimeSeriesChartCard",
+        "useFormat"
       ]
     },
     {

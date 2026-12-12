@@ -1,4 +1,4 @@
-import { drawdowns, TimeSeriesChartCard, useFormat, type TimeSeriesChartPane } from "@siyahi/ui";
+import { drawdowns, signed, TimeSeriesChartCard, useFormat, type TimeSeriesChartPane } from "@siyahi/ui";
 
 // A made-up strategy's running profit in points per lot, one value a trading day, and how far it sits below the
 // best it had reached. drawdowns() keeps the peak so far; `fall` is the gap in points, as a running profit from
@@ -17,12 +17,12 @@ const deepest = Math.min(...below.map(({ fall }) => fall ?? 0));
 
 export default function TimeSeriesChartEquityExample() {
   const { count } = useFormat();
-  const signed = (value: number) => `${value < 0 ? "−" : "+"}${count(Math.abs(value))}`;
+  const points = (value: number) => signed(value, count);
   const panes: TimeSeriesChartPane[] = [
     {
       series: [{ type: "line", label: "Profit per lot", color: "var(--chart-1)", data: profit }],
       levels: [{ value: 0 }],
-      format: signed,
+      format: points,
     },
     {
       height: 140,
@@ -34,12 +34,12 @@ export default function TimeSeriesChartEquityExample() {
         },
       ],
       levels: [{ value: deepest, label: "deepest", tone: "negative" }],
-      format: signed,
+      format: points,
     },
   ];
   return (
     <TimeSeriesChartCard
-      title={`The strategy made ${signed(total)} points per lot, never more than ${count(-deepest)} below its best`}
+      title={`The strategy made ${points(total)} points per lot, never more than ${count(-deepest)} below its best`}
       description="The running profit, and under it how far each day sat below the best the profit had reached. Made-up figures, May to November 2026."
       panes={panes}
       credit={false}
