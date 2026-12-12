@@ -21,13 +21,23 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarRail,
+  SidebarSeparator,
 } from "@siyahi/ui/components/ui/sidebar"
 import type { Optional } from "@siyahi/ui/lib/optional"
 import { cn } from "@siyahi/ui/lib/utils"
 
+// Siyahi edit: apps with distinct areas (e.g. Market view and Paper trading) pass
+// `navGroups` for titled sections; `navMain` and `navLabel` stay for a single group.
+export interface AppSidebarNavGroup {
+  label: string
+  items: React.ComponentProps<typeof NavMain>["items"]
+}
+
 export interface AppSidebarProps extends Optional<React.ComponentProps<typeof Sidebar>> {
-  navMain: React.ComponentProps<typeof NavMain>["items"]
+  navMain?: React.ComponentProps<typeof NavMain>["items"] | undefined
   navLabel?: string | undefined
+  /** Titled navigation sections, rendered in order instead of `navMain`. */
+  navGroups?: AppSidebarNavGroup[] | undefined
   /** Shown at the top instead of the team switcher. */
   header?: React.ReactNode
   teams?: React.ComponentProps<typeof TeamSwitcher>["teams"] | undefined
@@ -40,7 +50,10 @@ export interface AppSidebarProps extends Optional<React.ComponentProps<typeof Si
 // Siyahi edit: core pins the fixed sidebar to h-svh, the viewport with the
 // browser's bars shown, so on a phone in landscape it stopped short of the
 // bottom once Safari hid its bars. h-auto lets its inset-y-0 size it.
-export function AppSidebar({ navMain, navLabel, header, teams, projects, user, collapsible = "icon", className, ...props }: AppSidebarProps) {
+// Siyahi edit: when collapsed to icons, group labels hide (-mt-8 opacity-0), so
+// a hairline separator parts multiple groups only in icon-collapsed mode.
+export function AppSidebar({ navMain, navLabel, navGroups, header, teams, projects, user, collapsible = "icon", className, ...props }: AppSidebarProps) {
+  const groups = navGroups ?? (navMain ? [{ label: navLabel, items: navMain }] : [])
   return (
     <Sidebar
       collapsible={collapsible}
@@ -51,7 +64,12 @@ export function AppSidebar({ navMain, navLabel, header, teams, projects, user, c
         <SidebarHeader>{header ?? (teams && <TeamSwitcher teams={teams} />)}</SidebarHeader>
       )}
       <SidebarContent>
-        <NavMain items={navMain} label={navLabel} />
+        {groups.map((group, index) => (
+          <React.Fragment key={group.label ?? index}>
+            {index > 0 && <SidebarSeparator className="hidden group-data-[collapsible=icon]:block" />}
+            <NavMain items={group.items} label={group.label} />
+          </React.Fragment>
+        ))}
         {projects && <NavProjects projects={projects} />}
       </SidebarContent>
       {user && (

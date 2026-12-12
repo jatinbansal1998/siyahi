@@ -334,7 +334,13 @@ from the catalogue.
   steps (`curve: "step"`): a slope between two days would show a change on
   days nothing happened. Intraday bars over several days get a hairline at
   each new day, drawn by the chart, since bars sit side by side whatever the
-  night or weekend between them. A strategy's profit and how far it sits
+  night or weekend between them. A cross-pane date seam (where paper trading
+  started, a contract rolled or policy changed) is `dividers`: a 1px vertical
+  rule down every pane, labelled once below the first pane's legend (`tone:
+  "accent"` for a single standout seam, muted by default). When a chart
+  compares several strategies or benchmarks across panes, `toggleSeries` turns
+  each multi-series legend row into a button that hides or shows matching
+  series across panes while keeping zoom. A strategy's profit and how far it sits
   below its best go in two panes of one chart, the fall from `drawdowns()`
   in points as a baseline from zero. Months, categories, bars,
   stacks and forecasts stay with the other chart cards.
@@ -384,5 +390,6 @@ the attribute). Row hairlines stay; never stripes, never column rules.
 ## Sidebar
 
 The sidebar is parted from the page by a hairline on its page-side edge, its
-group labels are small capitals and its rows keep shadcn's 32px height.
+group labels are small capitals and its rows keep shadcn's 32px height. Multiple
+sections use `navGroups`, parted by a hairline only when collapsed to icons.
 Everything else stays as shadcn draws it.

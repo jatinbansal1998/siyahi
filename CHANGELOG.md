@@ -2,6 +2,21 @@
 
 ## 0.1.9
 
+- `AppSidebar` accepts `navGroups` (`AppSidebarNavGroup[]`) for multiple titled
+  navigation sections (while keeping `navMain` and `navLabel` backwards-compatible).
+  When collapsed to icons, a hairline `SidebarSeparator` parts the groups and
+  hidden group labels stay `pointer-events-none`.
+- `TimeSeriesChart` and `TimeSeriesChartCard` accept `dividers`
+  (`TimeSeriesChartDivider[]`) for 1px vertical date seams spanning every pane,
+  labelled once below the first pane's legend (muted by default; `tone: "accent"`
+  draws in the link colour).
+- `TimeSeriesChart` and `TimeSeriesChartCard` accept `toggleSeries` to turn
+  legend items in multi-series panes into keyboard-accessible buttons that hide
+  or show matching series across panes without losing zoom, keeping horizontal
+  `levels` visible when the first series is hidden.
+- `ChangeGrid` accepts `valueFormatter` (overriding `format`, still signed with
+  `+` / `−` and keeping zero-rounding cells muted), supporting symmetric
+  correlation matrices (`range={1}`) and plain decimal grids.
 - The page is set in the Apple system face, San Francisco, on an Apple
   device, and in Geist elsewhere, instead of JetBrains Mono. Labels over
   data, block numbers, the eyebrow, chart notes, `TimeSeriesChart`'s axes

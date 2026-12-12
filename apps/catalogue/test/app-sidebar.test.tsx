@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { AppSidebar, SidebarProvider, SidebarTrigger } from "@siyahi/ui";
+import { AppSidebar, SidebarProvider, SidebarTrigger, type AppSidebarNavGroup } from "@siyahi/ui";
 import type { DetachedWindowAPI } from "happy-dom";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ChartAreaIcon } from "lucide-react";
 import AppSidebarExample from "../src/examples/app-sidebar";
+import AppSidebarGroupsExample from "../src/examples/app-sidebar-groups";
 
 declare global {
   // happy-dom's control API, present under the happy-dom environment.
@@ -144,5 +145,33 @@ describe("AppSidebar with flat items", () => {
     expect(drawerOpen()).toBe(true);
     await click('[data-mobile="true"] a[href="#/data/charts"]');
     expect(drawerOpen()).not.toBe(true);
+  });
+
+  it("renders multiple titled navigation groups and separates them when collapsed to icons", async () => {
+    const groups: AppSidebarNavGroup[] = [
+      { label: "Market view", items: [{ title: "Flows", url: "#/flows", icon: <ChartAreaIcon /> }] },
+      {
+        label: "Paper trading",
+        items: [{ title: "Strategies", url: "#/strategies", icon: <ChartAreaIcon />, isActive: true }],
+      },
+    ];
+    await render(
+      <SidebarProvider defaultOpen={false}>
+        <AppSidebar navGroups={groups} />
+      </SidebarProvider>,
+    );
+    const labels = [...document.querySelectorAll('[data-slot="sidebar-group-label"]')].map((el) => el.textContent);
+    expect(labels).toEqual(["Market view", "Paper trading"]);
+    const separators = document.querySelectorAll('[data-slot="sidebar-separator"]');
+    expect(separators).toHaveLength(1);
+    expect(separators[0]?.className).toContain("group-data-[collapsible=icon]:block");
+    expect(document.querySelector('a[href="#/strategies"]')?.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("renders the grouped sidebar example with both sections and active view", async () => {
+    await render(<AppSidebarGroupsExample />);
+    const labels = [...document.querySelectorAll('[data-slot="sidebar-group-label"]')].map((el) => el.textContent);
+    expect(labels).toEqual(["Market view", "Paper trading"]);
+    expect(document.querySelector('a[href="#/desk/strategies"]')?.getAttribute("aria-current")).toBe("page");
   });
 });

@@ -24,7 +24,7 @@ const RANGES: readonly TimeSeriesChartRange[] = ["1M", "6M", "1Y", "All"];
 
 export interface TimeSeriesChartCardProps
   extends
-    Pick<TimeSeriesChartProps, "panes" | "events" | "credit" | "spaceAfter">,
+    Pick<TimeSeriesChartProps, "panes" | "events" | "dividers" | "toggleSeries" | "credit" | "spaceAfter">,
     Pick<SeriesChartProps<object, never>, "title" | "description" | "action" | "placeholder" | "footer" | "stale">,
     ValueScaleProps {
   /** The range shown first, or from a time with no range button pressed; everything by default. */

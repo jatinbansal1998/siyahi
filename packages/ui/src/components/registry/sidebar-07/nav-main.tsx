@@ -62,7 +62,8 @@ export function NavMain({
   // active one carries aria-current="page" for screen readers.
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      {/* Siyahi edit: collapsed to icons, shadcn shifts the hidden label up by -mt-8; keep it from taking hover off the icon above it. */}
+      <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">{label}</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => !item.items?.length ? (
           <SidebarMenuItem key={item.title}>

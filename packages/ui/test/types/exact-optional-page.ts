@@ -54,6 +54,19 @@ export const sidebar = {
   side: loss ? "right" : undefined,
 } satisfies ui.AppSidebarProps;
 
+export const groupedSidebar = {
+  navGroups: loss ? [{ label: "Market view", items: [] }] : undefined,
+  navLabel: label,
+} satisfies ui.AppSidebarProps;
+
+export const changeGrid = {
+  label: "Correlation",
+  columns: ["A"],
+  rows: [{ label: "A", values: [null], total: loss ? 0.1 : undefined }],
+  valueFormatter: loss ? String : undefined,
+  range: loss ? 1 : undefined,
+} satisfies ui.ChangeGridProps;
+
 declare const pinning: Parameters<typeof ui.DataTableRoot<{ id: string }>>[0]["onColumnPinningChange"];
 export const root = {
   data: [{ id: "a" }],
@@ -76,6 +89,10 @@ export const timeSeries = {
     },
   ],
   events: loss ? [{ time: "2026-11-02", label: "Nov 2026", pane: loss ? 1 : undefined }] : undefined,
+  dividers: loss
+    ? [{ time: "2026-11-02", label, tone: loss ? "accent" : undefined, stroke: loss ? "dashed" : undefined }]
+    : undefined,
+  toggleSeries: loss ? true : undefined,
   range: loss ? "1M" : undefined,
   onZoom: loss ? () => {} : undefined,
   scale: loss ? "log" : undefined,
@@ -86,6 +103,8 @@ export const timeSeries = {
 export const timeSeriesCard = {
   title: "Close",
   panes: timeSeries.panes,
+  dividers: timeSeries.dividers,
+  toggleSeries: loss ? true : undefined,
   range: loss ? "1Y" : undefined,
   rangeToggle: loss ? true : undefined,
   yScale: loss ? "log" : undefined,
