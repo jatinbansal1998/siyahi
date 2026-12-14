@@ -140,16 +140,63 @@ describe("ScatterChartCard with trails and quadrant washes", { timeout: 60_000 }
 
     expect(await card.locator('[data-slot="scatter-trail"]').count()).toBe(8);
     expect(await card.locator('[data-slot="scatter-trail-dot"]').count()).toBe(32);
+    // By default, zero dots or trails are dimmed or selected.
+    expect(await card.locator("[data-dimmed]").count()).toBe(0);
+    expect(await card.locator("[data-selected]").count()).toBe(0);
 
-    // Hovering Health Care dims the other seven trails; moving off restores them.
+    // Record DOM node identities for all trails and head dots: hovering must neither reorder trails nor remount dots.
+    await card.evaluate((el) => {
+      const store = el as unknown as {
+        trackedTrails?: Element[];
+        trackedDots?: Element[];
+      };
+      store.trackedTrails = [...el.querySelectorAll('[data-slot="scatter-trail"]')];
+      store.trackedDots = [...el.querySelectorAll('[data-slot="scatter-point"]')];
+    });
+    const nodesStable = () =>
+      card.evaluate((el) => {
+        const store = el as unknown as {
+          trackedTrails?: Element[];
+          trackedDots?: Element[];
+        };
+        const trailsNow = [...el.querySelectorAll('[data-slot="scatter-trail"]')];
+        const dotsNow = [...el.querySelectorAll('[data-slot="scatter-point"]')];
+        return {
+          trailsSameOrder:
+            store.trackedTrails?.length === trailsNow.length &&
+            trailsNow.every((node, i) => node === store.trackedTrails?.[i]),
+          dotsSameNodes:
+            store.trackedDots?.length === dotsNow.length && dotsNow.every((node, i) => node === store.trackedDots?.[i]),
+        };
+      });
+
+    // Empty corner of the plot (top-right inside the grid, clear of dots and trail stops).
+    const emptyPlotSpot = async () => {
+      const grid = await card.locator(".recharts-cartesian-grid").boundingBox();
+      if (!grid) throw new Error("no plot grid");
+      return { x: grid.x + 8, y: grid.y + 8 };
+    };
+
+    // Hovering Health Care dims the other seven trails and dots without reordering or remounting nodes;
+    // moving onto empty plot area or outside the chart clears dimming and hides tooltips.
     const healthCare = card.locator('[data-slot="scatter-point"][data-key="Health Care"]');
     await healthCare.hover();
     await expect.poll(() => card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(7);
+    expect(await card.locator('[data-slot="scatter-point"][data-dimmed="true"]').count()).toBe(7);
     expect(
       await card.locator('[data-slot="scatter-trail"][data-key="Health Care"]').getAttribute("data-dimmed"),
     ).toBeNull();
+    expect(await nodesStable()).toEqual({ trailsSameOrder: true, dotsSameNodes: true });
+
+    const empty = await emptyPlotSpot();
+    await page.mouse.move(empty.x, empty.y);
+    await expect.poll(() => card.locator("[data-dimmed]").count()).toBe(0);
+    await expect.poll(() => card.locator(".recharts-tooltip-wrapper").innerText()).toBe("");
+
+    await healthCare.hover();
+    await expect.poll(() => card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(7);
     await page.mouse.move(0, 0);
-    await expect.poll(() => card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(0);
+    await expect.poll(() => card.locator("[data-dimmed]").count()).toBe(0);
 
     // Selecting Health Care keeps other trails dimmed even after the pointer leaves; a second click clears it.
     await healthCare.click();
@@ -157,9 +204,10 @@ describe("ScatterChartCard with trails and quadrant washes", { timeout: 60_000 }
     await expect.poll(() => card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(7);
     await healthCare.click();
     await page.mouse.move(0, 0);
-    await expect.poll(() => card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(0);
+    await expect.poll(() => card.locator("[data-dimmed]").count()).toBe(0);
 
-    // Hovering an individual trail stop surfaces its date label and coordinates in a tooltip and dims other trails.
+    // Hovering an individual trail stop surfaces its date label and coordinates in a tooltip and dims other trails,
+    // without moving DOM nodes; moving off onto empty plot area hides the tooltip and clears dimming.
     const oldestStop = card.locator('[data-slot="scatter-trail-stop"][data-key="Health Care"][data-step="0"]');
     await oldestStop.hover();
     const trailTooltip = card.locator('[data-slot="scatter-trail-tooltip"]');
@@ -167,17 +215,53 @@ describe("ScatterChartCard with trails and quadrant washes", { timeout: 60_000 }
     expect(await trailTooltip.innerText()).toContain("100.1");
     expect(await trailTooltip.innerText()).toContain("100.8");
     expect(await card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(7);
+    expect(await nodesStable()).toEqual({ trailsSameOrder: true, dotsSameNodes: true });
 
-    // Clicking that trail stop fires onSelectTrailPoint and shows the stop and full weekly path in the footer.
+    await page.mouse.move(empty.x, empty.y);
+    await expect.poll(() => trailTooltip.count()).toBe(0);
+    await expect.poll(() => card.locator("[data-dimmed]").count()).toBe(0);
+
+    // Clicking that trail stop fires onSelect before onSelectTrailPoint and selects the stop;
+    // moving the pointer away hides the hover tooltip while keeping the selected trail highlighted.
     await oldestStop.click();
     const readout = card.locator('[data-slot="scatter-trail-selection"]');
     await expect.poll(() => readout.innerText()).toContain("13 Nov: ratio 100.1, momentum 100.8");
     expect(await readout.innerText()).toContain("13 Nov (100.1, 100.8) → 20 Nov");
-
-    // Clicking the same stop again clears the stop selection.
-    await oldestStop.click();
-    await page.mouse.move(0, 0);
+    await page.mouse.move(empty.x, empty.y);
     await expect.poll(() => trailTooltip.count()).toBe(0);
+    expect(await card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(7);
+    expect(await card.locator('[data-slot="scatter-point"][data-selected="true"]').count()).toBe(1);
+
+    // Clicking empty plot area clears both selection and dimming.
+    await page.mouse.click(empty.x, empty.y);
+    await expect.poll(() => card.locator("[data-dimmed]").count()).toBe(0);
+    expect(await card.locator("[data-selected]").count()).toBe(0);
+    expect(await card.locator('[data-slot="scatter-trail-dot"][data-active="true"]').count()).toBe(0);
+
+    // Clicking a trail stop and pressing Escape also clears both selection and dimming.
+    await oldestStop.click();
+    await expect.poll(() => card.locator('[data-slot="scatter-point"][data-selected="true"]').count()).toBe(1);
+    await page.mouse.move(0, 0);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => card.locator("[data-dimmed]").count()).toBe(0);
+    expect(await card.locator("[data-selected]").count()).toBe(0);
+    expect(await trailTooltip.count()).toBe(0);
+
+    // Switching trail length (5W -> 3W -> 5W) while a stop is selected clears stale hover and trail state cleanly.
+    await oldestStop.click();
+    await expect.poll(() => card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(7);
+    await card.getByRole("button", { name: "3W" }).click();
+    await expect.poll(() => card.locator('[data-slot="scatter-trail-dot"]').count()).toBe(16);
+    await expect.poll(() => card.locator("[data-dimmed]").count()).toBe(0);
+    expect(await card.locator("[data-selected]").count()).toBe(0);
+    expect(await trailTooltip.count()).toBe(0);
+    expect(await readout.innerText()).toContain("Hover or tap a sector");
+
+    // Returning to 5W restores all 32 dots without resurrecting previous hover/selection state.
+    await card.getByRole("button", { name: "5W" }).click();
+    await expect.poll(() => card.locator('[data-slot="scatter-trail-dot"]').count()).toBe(32);
+    expect(await card.locator("[data-dimmed]").count()).toBe(0);
+    expect(await card.locator("[data-selected]").count()).toBe(0);
   });
 
   for (const width of [1280, 390]) {
