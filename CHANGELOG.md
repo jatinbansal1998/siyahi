@@ -2,6 +2,23 @@
 
 ## 0.1.9
 
+- `TimeSeriesChart` and `TimeSeriesChartCard` accept `showRangeChange` (on the
+  chart/card or per pane) to compute and display each positive series'
+  visible-range percentage change in the legend using `signed()`, updating live
+  on `rangeToggle` switches, zoom, pan, and data updates.
+- `ScatterChartCard` supports multi-period trajectories via `ScatterPoint.trail`
+  (connected lines with progressive trail dots leading into each head dot, and
+  hover/selection dimming of other trails) and subtle contrast-checked quadrant
+  surface washes via `ScatterQuadrants.tones` (which also colour dots and trails
+  by their head's quadrant). Label placement adds clamped side-edge fallbacks
+  and a 2px separation buffer so full-name labels stay overlap-free across
+  laptop and phone widths.
+- `ChangeGrid` accepts per-row `status` (`{ label, tone? }`, rendered as
+  `StatusBadge` or outline `Badge` in a dedicated column headed by
+  `statusLabel`), untinted top reference rows via `headerRows` (pinned above
+  sorted rows and excluded from the heat scale), and `sortable` column headers.
+  The sticky first column now unpins automatically when it exceeds 45% of a
+  narrow container so long row labels never fail `siyahi-shots` on phones.
 - Removed `PanelGrid` CSS counter numbers (`01`, `02` before card titles, which
   rendered `00` on every card in Safari) from the theme, `DESIGN.md`, and the
   catalogue.

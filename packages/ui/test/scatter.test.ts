@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
-import { corners, dotSizes, placeLabels, quadrantSplit, type LabelCandidate } from "../src/lib/scatter";
+import {
+  corners,
+  dotSizes,
+  placeLabels,
+  quadrantOf,
+  quadrantRects,
+  quadrantSplit,
+  trailSteps,
+  type LabelCandidate,
+} from "../src/lib/scatter";
 
 const plot = { x: 0, y: 0, width: 400, height: 300 };
 // A fixed 7px a character stands in for the canvas, which happy-dom does not have.
@@ -94,5 +103,74 @@ describe("corners", () => {
   it("leaves out a name that will not fit its quadrant in two lines", () => {
     // The split sits 40px from the left edge: "Cheaper, selling more" cannot fit 28px, its neighbour fits.
     expect(corners(plot, names, { x: 40, y: 150 }, type).map(({ key }) => key)).toEqual(["right-top"]);
+  });
+});
+
+describe("placeLabels with full-name labels near plot edges", () => {
+  it("clamps above or below spots inside the plot so long labels near edges still place without overlapping", () => {
+    // Near the left edge of a phone-width plot with a neighbour blocking the right spot:
+    // centered above/below would spill left of x=0, so clamped above places cleanly inside the plot.
+    const narrow = { x: 0, y: 0, width: 260, height: 240 };
+    const placed = placeLabels(
+      [dot("Consumer Staples", 24, 120), dot("Health Care", 52, 120), dot("Real Estate", 240, 120)],
+      narrow,
+      12,
+      type,
+    );
+    expect(placed.map(({ key }) => key)).toContain("Consumer Staples");
+    for (const label of placed) {
+      expect(label.x).toBeGreaterThanOrEqual(0);
+      expect(label.x + measure(label.text)).toBeLessThanOrEqual(narrow.width);
+    }
+  });
+});
+
+describe("quadrantOf and quadrantRects", () => {
+  it("classifies points into the four quadrants around the split", () => {
+    const split = { x: 100, y: 100 };
+    expect(quadrantOf({ x: 99, y: 101 }, split)).toBe("topLeft");
+    expect(quadrantOf({ x: 100, y: 100 }, split)).toBe("topRight");
+    expect(quadrantOf({ x: 99, y: 99 }, split)).toBe("bottomLeft");
+    expect(quadrantOf({ x: 101, y: 99 }, split)).toBe("bottomRight");
+  });
+
+  it("clamps quadrant wash rectangles inside the plot and skips untoned corners", () => {
+    const rects = quadrantRects(
+      plot,
+      { x: 150, y: 120 },
+      { topRight: "positive", bottomLeft: "negative", topLeft: undefined },
+    );
+    expect(rects).toEqual([
+      { quadrant: "topRight", tone: "positive", x: 150, y: 0, width: 250, height: 120 },
+      { quadrant: "bottomLeft", tone: "negative", x: 0, y: 120, width: 150, height: 180 },
+    ]);
+  });
+});
+
+describe("trailSteps", () => {
+  it("keeps oldest-to-newest steps ending at head and appends head when omitted", () => {
+    expect(
+      trailSteps({
+        x: 102,
+        y: 101,
+        trail: [
+          { x: 100, y: 100, label: "Q1" },
+          { x: 102, y: 101, label: "Q2" },
+        ],
+      }),
+    ).toEqual([
+      { x: 100, y: 100, label: "Q1" },
+      { x: 102, y: 101, label: "Q2" },
+    ]);
+    expect(trailSteps({ x: 102, y: 101, trail: [{ x: 100, y: 100 }] })).toEqual([
+      { x: 100, y: 100 },
+      { x: 102, y: 101 },
+    ]);
+  });
+
+  it("returns empty when there is no multi-point trail or y is null", () => {
+    expect(trailSteps({ x: 100, y: null, trail: [{ x: 99, y: 99 }] })).toEqual([]);
+    expect(trailSteps({ x: 100, y: 100, trail: [{ x: 100, y: 100 }] })).toEqual([]);
+    expect(trailSteps({ x: 100, y: 100, trail: [{ x: Number.NaN, y: 100 }] })).toEqual([]);
   });
 });

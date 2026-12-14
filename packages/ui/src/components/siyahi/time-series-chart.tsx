@@ -30,10 +30,13 @@ import {
   createThemedChart,
   timeLabels,
   timeSeconds,
+  visibleRangeChange,
   type ThemeColor,
   type ThemedChart,
+  type TimedValue,
 } from "@siyahi/ui/lib/lightweight-chart";
-import type { SiyahiLocale } from "@siyahi/ui/lib/locale";
+import { pct, signed } from "@siyahi/ui/lib/format";
+import { defaultLocale, type SiyahiLocale } from "@siyahi/ui/lib/locale";
 import type { AxisScale } from "@siyahi/ui/lib/ticks";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
 
@@ -172,6 +175,11 @@ export interface TimeSeriesChartPane {
   format?: ((value: number) => string) | undefined;
   /** Writes the pane's axis ticks, where round values need less than a reading does: ₹2,600 on the axis, ₹2,418.65 in the legend. */
   tickFormat?: ((value: number) => string) | undefined;
+  /**
+   * Shows each positive series' percentage change from the first visible bar to the last visible bar in this pane's
+   * legend (e.g. prices, Base=100 indices, equity curves). Updates live on range switches, zooms and pans.
+   */
+  showRangeChange?: boolean | undefined;
 }
 
 /** How much of the series shows, counted back from its last point. */
@@ -202,6 +210,11 @@ export interface TimeSeriesChartProps {
   dividers?: TimeSeriesChartDivider[] | undefined;
   /** Makes legend items in multi-series panes toggleable buttons that show or hide matching series across panes. */
   toggleSeries?: boolean | undefined;
+  /**
+   * Shows each positive series' percentage change from the first visible bar to the last visible bar in its pane's
+   * legend. A pane's own `showRangeChange` overrides this.
+   */
+  showRangeChange?: boolean | undefined;
   /** Shows this much, up to the last point; everything by default. Left undefined later, the view stays where it is. */
   range?: TimeSeriesChartView | undefined;
   /** Empty bars after the last point, so a label or a line's end there clears the value tags; none by default. */
@@ -446,6 +459,8 @@ class Drawing {
   private panes: TimeSeriesChartPane[] = [];
   private events: Events;
   private dividerSpecs: Dividers;
+  private locale: SiyahiLocale = defaultLocale;
+  private showRangeChange = false;
   private hidden: ReadonlySet<string> = EMPTY_HIDDEN;
   private range: TimeSeriesChartView = "All";
   private spaceAfter = 0;
@@ -465,6 +480,7 @@ class Drawing {
     credit: boolean,
     structure: string,
     private readonly onValues: (values: string[][]) => void,
+    private readonly onRangeChanges: (changes: (string | null)[][]) => void,
     onZoom: () => void,
     onCrowded: (notes: ChartNote[]) => void,
   ) {
@@ -526,6 +542,7 @@ class Drawing {
     gestures.forEach((gesture) => element.addEventListener(gesture, touch, { passive: true }));
     this.stopListening = () => gestures.forEach((gesture) => element.removeEventListener(gesture, touch));
     chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+      this.onRangeChanges(this.readRangeChanges());
       if (this.held || performance.now() - this.touched > GESTURE_MS) return;
       this.held = true;
       onZoom();
@@ -558,14 +575,24 @@ class Drawing {
     this.range = range;
     this.held = false;
     this.frame();
+    this.onRangeChanges(this.readRangeChanges());
   }
 
-  fill(panes: TimeSeriesChartPane[], events: Events, dividers: Dividers, locale: SiyahiLocale, spaceAfter: number) {
+  fill(
+    panes: TimeSeriesChartPane[],
+    events: Events,
+    dividers: Dividers,
+    locale: SiyahiLocale,
+    spaceAfter: number,
+    showRangeChange: boolean,
+  ) {
     if (this.removed) return;
     this.panes = panes;
     this.events = events;
     this.dividerSpecs = dividers;
+    this.locale = locale;
     this.spaceAfter = spaceAfter;
+    this.showRangeChange = showRangeChange;
     const timeScale = this.themed.chart.timeScale();
     // A held view is put back after new data: at the first point, where panning stops, the library would move it on
     // by the new points.
@@ -613,6 +640,7 @@ class Drawing {
     if (!this.held) this.frame();
     else if (view) timeScale.setVisibleLogicalRange(view);
     this.onValues(this.read());
+    this.onRangeChanges(this.readRangeChanges());
   }
 
   layout(panes: TimeSeriesChartPane[], width: number, scale: AxisScale) {
@@ -740,6 +768,24 @@ class Drawing {
     timeScale.setVisibleLogicalRange({ from: Math.max(first, 0), to: data.length - 1 + this.spaceAfter });
   }
 
+  /** Each legend's visible-range % change, formatted with signed(), for panes with showRangeChange enabled. */
+  private readRangeChanges(): (string | null)[][] {
+    if (!this.panes.some((pane) => pane.showRangeChange ?? this.showRangeChange)) return [];
+    const visible = this.themed.chart.timeScale().getVisibleRange();
+    if (!visible) return [];
+    const from = timeSeconds(visible.from);
+    const to = timeSeconds(visible.to);
+    const write = (size: number) => pct(size, this.locale);
+    return this.panes.map((pane) => {
+      if (!(pane.showRangeChange ?? this.showRangeChange)) return pane.series.map(() => null);
+      return pane.series.map((series) => {
+        if (series.type === "histogram") return null;
+        const change = visibleRangeChange(series.data as readonly TimedValue[], from, to);
+        return change === null ? null : signed(change, write);
+      });
+    });
+  }
+
   /** Each legend's values: every series at the crosshair's time, or its latest off the plot, where it has none. */
   private read({ time, seriesData }: Partial<MouseEventParams> = {}): string[][] {
     return this.panes.map(({ series }, p) =>
@@ -772,6 +818,10 @@ const hollowSwatch = (series: TimeSeriesChartSeries) => ({
   border: `1px solid ${series.type === "candlestick" || series.type === "baseline" ? "var(--muted-foreground)" : series.color}`,
 });
 
+const sameChanges = (a: (string | null)[][], b: (string | null)[][]) =>
+  a.length === b.length &&
+  a.every((row, i) => row.length === b[i]?.length && row.every((cell, j) => cell === b[i]?.[j]));
+
 /**
  * Series over time in panes on one time axis, TradingView style: lines, areas, volume bars, a gain and loss
  * baseline or candlesticks. Dragging pans, a pinch or the wheel (after a click into the chart) zooms, and the
@@ -783,6 +833,7 @@ export function TimeSeriesChart({
   events,
   dividers,
   toggleSeries = false,
+  showRangeChange = false,
   range,
   spaceAfter = 0,
   onZoom,
@@ -797,6 +848,7 @@ export function TimeSeriesChart({
   const [plot, setPlot] = useState<HTMLDivElement | null>(null);
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [values, setValues] = useState<string[][]>([]);
+  const [rangeChanges, setRangeChanges] = useState<(string | null)[][]>([]);
   const [crowded, setCrowded] = useState<ChartNote[]>([]);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const hiddenLabels = toggleSeries ? hidden : EMPTY_HIDDEN;
@@ -816,7 +868,15 @@ export function TimeSeriesChart({
 
   useEffect(() => {
     if (!plot || !structure) return;
-    const made = new Drawing(plot, credit, structure, setValues, () => zoomed.current?.(), setCrowded);
+    const made = new Drawing(
+      plot,
+      credit,
+      structure,
+      setValues,
+      (next) => setRangeChanges((previous) => (sameChanges(previous, next) ? previous : next)),
+      () => zoomed.current?.(),
+      setCrowded,
+    );
     setDrawing(made);
     return () => made.remove();
   }, [plot, credit, structure]);
@@ -830,8 +890,8 @@ export function TimeSeriesChart({
   }, [drawing, named, from]);
 
   useEffect(
-    () => drawing?.fill(panes, events, dividers, locale, spaceAfter),
-    [drawing, panes, events, dividers, locale, spaceAfter],
+    () => drawing?.fill(panes, events, dividers, locale, spaceAfter, showRangeChange),
+    [drawing, panes, events, dividers, locale, spaceAfter, showRangeChange],
   );
 
   useEffect(() => drawing?.setHidden(hiddenLabels), [drawing, hiddenLabels]);
@@ -874,14 +934,15 @@ export function TimeSeriesChart({
                     const visible = !hiddenLabels.has(series.label);
                     const dot = visible ? swatch(series) : hollowSwatch(series);
                     const value = visible ? values[p]?.[s] : "—";
+                    const rangeChange = visible ? rangeChanges[p]?.[s] : null;
                     return (
-                      <li key={series.label} className="flex h-4 items-center gap-1.5">
+                      <li key={series.label} className="flex h-4 items-center gap-1.5 whitespace-nowrap">
                         {interactive ? (
                           <button
                             type="button"
                             aria-pressed={visible}
                             onClick={() => toggle(series.label)}
-                            className="pointer-events-auto flex h-4 cursor-pointer items-center gap-1.5 text-left"
+                            className="pointer-events-auto flex h-4 cursor-pointer items-center gap-1.5 text-left whitespace-nowrap"
                           >
                             <span className="size-2 shrink-0" style={dot} />
                             <span className={visible ? "text-muted-foreground" : "text-muted-foreground line-through"}>
@@ -890,12 +951,28 @@ export function TimeSeriesChart({
                             <span className={visible ? "tabular-nums" : "text-muted-foreground tabular-nums"}>
                               {value}
                             </span>
+                            {rangeChange && (
+                              <span
+                                data-slot="time-series-chart-range-change"
+                                className="text-muted-foreground tabular-nums"
+                              >
+                                {rangeChange}
+                              </span>
+                            )}
                           </button>
                         ) : (
                           <>
                             <span className="size-2 shrink-0" style={dot} />
                             <span className="text-muted-foreground">{series.label}</span>
                             <span className="tabular-nums">{value}</span>
+                            {rangeChange && (
+                              <span
+                                data-slot="time-series-chart-range-change"
+                                className="text-muted-foreground tabular-nums"
+                              >
+                                {rangeChange}
+                              </span>
+                            )}
                           </>
                         )}
                       </li>

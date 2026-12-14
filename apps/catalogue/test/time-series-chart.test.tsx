@@ -277,6 +277,9 @@ async function valueAt(index: number, x: number): Promise<string | undefined> {
   return (await legendValues(index))[0]?.[0]?.[1];
 }
 
+const rangeChanges = (index: number) =>
+  plot(index).locator('[data-slot="time-series-chart-range-change"]').allInnerTexts();
+
 describe("TimeSeriesChart", { timeout: 60_000 }, () => {
   it("draws each pane at the height the page gives it, over one time axis, with its legend at its top", async () => {
     // The library lays out a table: a row per pane, a 1px divider between them, and the time axis last.
@@ -631,6 +634,31 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     await momentum.first().click();
     await expect.poll(() => momentum.nth(0).getAttribute("aria-pressed")).toBe("true");
     await expect.poll(() => pixels(11)).toBe(before);
+  });
+
+  it("shows live visible-range percentage changes in the legend and updates them on range toggle and pan", async () => {
+    await box(12);
+    await expect.poll(async () => (await rangeChanges(12)).length).toBe(4);
+    const all = await rangeChanges(12);
+    // All four Base=100 indices start at 100 and show signed percentage changes.
+    for (const change of all) expect(change).toMatch(/^[+−]?\d+\.\d%$/);
+
+    // Switching to 1M narrows the viewport to the last month where Information Technology drifted down.
+    await card(12).getByRole("button", { name: "1M" }).click();
+    await expect.poll(() => rangeChanges(12)).not.toEqual(all);
+    const oneMonth = await rangeChanges(12);
+    expect(oneMonth[1]).toMatch(/^−\d+\.\d%$/);
+
+    // Panning by hand changes the visible bars and updates the legend changes live.
+    const { x, y } = await box(12);
+    await page.mouse.move(x + 250, y + 80);
+    await page.mouse.down();
+    await page.mouse.move(x + 480, y + 80, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(() => rangeChanges(12)).not.toEqual(oneMonth);
+
+    await card(12).getByRole("button", { name: "All" }).click();
+    await expect.poll(() => rangeChanges(12)).toEqual(all);
   });
 
   it("credits TradingView under a card's chart, not with a logo over its lines", async () => {

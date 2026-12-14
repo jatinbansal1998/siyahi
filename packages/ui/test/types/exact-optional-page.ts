@@ -62,10 +62,44 @@ export const groupedSidebar = {
 export const changeGrid = {
   label: "Correlation",
   columns: ["A"],
-  rows: [{ label: "A", values: [null], total: loss ? 0.1 : undefined }],
+  headerRows: loss
+    ? [{ label: "Benchmark", values: [0.05], total: loss ? 0.1 : undefined, status: { label: "Index" } }]
+    : undefined,
+  rows: [
+    {
+      label: "A",
+      values: [null],
+      total: loss ? 0.1 : undefined,
+      status: loss ? { label: "Leading", tone: loss ? "positive" : undefined } : undefined,
+    },
+  ],
   valueFormatter: loss ? String : undefined,
   range: loss ? 1 : undefined,
+  statusLabel: label,
+  sortable: loss ? true : undefined,
 } satisfies ui.ChangeGridProps;
+
+export const scatterCard = {
+  title: "Rotation",
+  xLabel: "Ratio",
+  yLabel: "Momentum",
+  points: [
+    {
+      name: "Health Care",
+      x: 102,
+      y: 101,
+      trail: loss ? [{ x: 100, y: 100, label }] : undefined,
+    },
+  ],
+  quadrants: loss
+    ? {
+        x: 100,
+        y: 100,
+        labels: { topRight: label },
+        tones: { topRight: loss ? "positive" : undefined, bottomLeft: loss ? "negative" : undefined },
+      }
+    : undefined,
+} satisfies ui.ScatterChartCardProps<ui.ScatterPoint>;
 
 declare const pinning: Parameters<typeof ui.DataTableRoot<{ id: string }>>[0]["onColumnPinningChange"];
 export const root = {
@@ -86,6 +120,7 @@ export const timeSeries = {
       ],
       levels: [{ value: 0, label }],
       format: loss ? String : undefined,
+      showRangeChange: loss ? true : undefined,
     },
   ],
   events: loss ? [{ time: "2026-11-02", label: "Nov 2026", pane: loss ? 1 : undefined }] : undefined,
@@ -93,6 +128,7 @@ export const timeSeries = {
     ? [{ time: "2026-11-02", label, tone: loss ? "accent" : undefined, stroke: loss ? "dashed" : undefined }]
     : undefined,
   toggleSeries: loss ? true : undefined,
+  showRangeChange: loss ? true : undefined,
   range: loss ? "1M" : undefined,
   onZoom: loss ? () => {} : undefined,
   scale: loss ? "log" : undefined,
@@ -105,6 +141,7 @@ export const timeSeriesCard = {
   panes: timeSeries.panes,
   dividers: timeSeries.dividers,
   toggleSeries: loss ? true : undefined,
+  showRangeChange: loss ? true : undefined,
   range: loss ? "1Y" : undefined,
   rangeToggle: loss ? true : undefined,
   yScale: loss ? "log" : undefined,

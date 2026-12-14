@@ -1,7 +1,10 @@
+// @vitest-environment happy-dom
+import { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { ChangeGrid, type ChangeGridRow } from "../src/components/siyahi/change-grid";
 import { heatFill } from "../src/lib/heat";
+import { mount } from "./render";
 
 /** Each cell's text and background, in reading order, from the rendered table. */
 function cells(rows: ChangeGridRow[], format?: "pct" | "money"): { text: string; fill: string }[] {
@@ -12,6 +15,8 @@ function cells(rows: ChangeGridRow[], format?: "pct" | "money"): { text: string;
     ([, fill = "", text = ""]) => ({ text, fill }),
   );
 }
+
+const bodyOrder = () => [...document.querySelectorAll("tbody tr > th")].map((th) => th.textContent);
 
 describe("ChangeGrid", () => {
   it("tints each cell by its sign and its size against the grid's largest", () => {
@@ -120,5 +125,66 @@ describe("ChangeGrid", () => {
       { text: "0.00", fill: "var(--muted)" },
       { text: "—", fill: "var(--muted)" },
     ]);
+  });
+
+  it("renders a dedicated status column with StatusBadge for toned rows and outline Badge for neutral rows", () => {
+    const without = renderToStaticMarkup(
+      <ChangeGrid label="Returns" columns={["1M"]} rows={[{ label: "Health Care", values: [0.05] }]} />,
+    );
+    expect(without).not.toContain('data-slot="change-grid-status"');
+
+    const html = renderToStaticMarkup(
+      <ChangeGrid
+        label="Returns"
+        columns={["1M"]}
+        statusLabel="Quadrant"
+        headerRows={[{ label: "Nifty 50", status: { label: "Benchmark" }, values: [0.02] }]}
+        rows={[
+          { label: "Health Care", status: { label: "Leading", tone: "positive" }, values: [0.05] },
+          { label: "Real Estate", values: [-0.03] },
+        ]}
+      />,
+    );
+    expect(html).toContain(">Quadrant</th>");
+    expect(html).toContain('data-tone="positive"');
+    expect(html).toContain(">Leading</span>");
+    expect(html).toContain(">Benchmark</span>");
+    // The benchmark headerRow is untinted and excluded from the heat colour scale.
+    const headerRow = /data-slot="change-grid-header-row"[^>]*>(.*?)<\/tr>/.exec(html)?.[1] ?? "";
+    expect(headerRow).not.toContain("background-color");
+  });
+
+  it("sorts rows on column click while keeping headerRows at top, footer at bottom, and nulls last", async () => {
+    await mount(
+      <ChangeGrid
+        label="Sector returns"
+        columns={["1M", "1Y"]}
+        headerRows={[{ label: "Nifty 50", values: [0.02, 0.14], total: 0.11 }]}
+        rows={[
+          { label: "Energy", values: [-0.02, 0.08], total: 0.01 },
+          { label: "Health Care", values: [0.05, 0.24], total: 0.21 },
+          { label: "Metals", values: [null, 0.04], total: null },
+        ]}
+        footer={{ label: "Average", values: [0.015, 0.12], total: 0.11 }}
+        sortable
+      />,
+    );
+    const button = document.querySelector<HTMLButtonElement>("thead th:nth-child(2) button")!;
+    expect(bodyOrder()).toEqual(["Nifty 50", "Energy", "Health Care", "Metals"]);
+
+    // First click: descending (largest first, Nifty 50 pinned at top, null last).
+    await act(async () => button.click());
+    expect(document.querySelector("thead th:nth-child(2)")?.getAttribute("aria-sort")).toBe("descending");
+    expect(bodyOrder()).toEqual(["Nifty 50", "Health Care", "Energy", "Metals"]);
+
+    // Second click: ascending (smallest first, null still last).
+    await act(async () => button.click());
+    expect(document.querySelector("thead th:nth-child(2)")?.getAttribute("aria-sort")).toBe("ascending");
+    expect(bodyOrder()).toEqual(["Nifty 50", "Energy", "Health Care", "Metals"]);
+
+    // Third click: resets sort and removes aria-sort.
+    await act(async () => button.click());
+    expect(document.querySelector("thead th:nth-child(2)")?.getAttribute("aria-sort")).toBeNull();
+    expect(document.querySelector("tfoot th")?.textContent).toBe("Average");
   });
 });

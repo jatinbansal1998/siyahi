@@ -37,4 +37,20 @@ describe("ChangeGrid layout", { timeout: 60_000 }, () => {
     );
     expect(top).toBe("FY25");
   });
+
+  it("unpins the first column in narrow containers when row labels are long, and sorts rows below headerRows", async () => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    const card = page.locator('[data-slot="card"]', { hasText: "Sector performance across horizons" });
+    const grid = card.locator('[data-slot="change-grid"]');
+    const longRow = grid.getByRole("rowheader", { name: "Consumer Discretionary" });
+    await longRow.waitFor();
+    await expect.poll(() => longRow.evaluate((el) => getComputedStyle(el).position)).not.toBe("sticky");
+
+    // Clicking the 1W header sorts sectors descending while keeping Nifty 50 pinned at the top.
+    await grid.getByRole("button", { name: /^1W/ }).click();
+    const order = await grid.locator("tbody tr > th").allTextContents();
+    expect(order[0]).toBe("Nifty 50");
+    expect(order[1]).toBe("Health Care");
+    expect(order.at(-1)).toBe("Real Estate");
+  });
 });

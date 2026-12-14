@@ -122,6 +122,36 @@ export function timeSeconds(time: Time): number {
   return Date.parse(time) / 1000;
 }
 
+export interface TimedValue {
+  time: Time;
+  value?: number | null | undefined;
+  close?: number | undefined;
+}
+
+/**
+ * Percentage change from the first valued bar to the last valued bar within `[fromSeconds, toSeconds]` (inclusive).
+ * Returns null when fewer than two valued bars sit in view, when the first value is not positive, or when any
+ * visible value is negative (so net positions or return-from-zero series never show a misleading ratio).
+ */
+export function visibleRangeChange(data: readonly TimedValue[], fromSeconds: number, toSeconds: number): number | null {
+  let first: number | null = null;
+  let last: number | null = null;
+  let count = 0;
+  for (const point of data) {
+    const at = timeSeconds(point.time);
+    if (at < fromSeconds) continue;
+    if (at > toSeconds) break;
+    const value = point.close ?? point.value;
+    if (value === null || value === undefined || !Number.isFinite(value)) continue;
+    if (value < 0) return null;
+    if (first === null) first = value;
+    last = value;
+    count += 1;
+  }
+  if (count < 2 || first === null || last === null || first <= 0) return null;
+  return (last - first) / first;
+}
+
 /**
  * How the time axis and the crosshair write a time. Days are written as dates; times given in seconds are moments,
  * written with their hour and minute in the locale's zone, as the library itself only knows UTC.

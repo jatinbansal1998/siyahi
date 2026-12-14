@@ -31,10 +31,15 @@ import {
   corners,
   dotSizes,
   placeLabels,
+  quadrantOf,
+  quadrantRects,
   quadrantSplit,
+  trailSteps,
   type LabelType,
   type ScatterQuadrants,
+  type ScatterTrailStep,
 } from "@siyahi/ui/lib/scatter";
+import type { Tone } from "@siyahi/ui/lib/tone";
 import { fitsLog, ticksFor, type AxisScale } from "@siyahi/ui/lib/ticks";
 import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 import { fittedChartHeight } from "@siyahi/ui/lib/chart-series";
@@ -53,9 +58,14 @@ export interface ScatterPoint {
    * not a positive number draws the smallest dot and leaves the others' sizes as they are.
    */
   size?: number | undefined;
+  /**
+   * Historical positions ordered oldest to newest, ending at `(x, y)`, to draw a connected trajectory with progressive
+   * trail dots leading into the head dot (e.g. a Relative Rotation Graph or multi-quarter movement).
+   */
+  trail?: readonly ScatterTrailStep[] | undefined;
 }
 
-export type { ScatterQuadrants };
+export type { ScatterQuadrants, ScatterTrailStep };
 
 /** One tooltip row: a label and its figure, such as ["Sales", "₹9.8L"]. */
 export type ScatterDetail = readonly [label: string, value: string];
@@ -119,6 +129,28 @@ const TICK = { className: "fill-muted-foreground" };
 const AXIS_TITLE = "fill-muted-foreground text-xs";
 const keyOf = (point: ScatterPoint) => point.key ?? point.name;
 
+const TONE_COLOR: Record<Tone, string> = {
+  positive: "var(--positive)",
+  negative: "var(--negative)",
+  warning: "var(--warning)",
+  accent: "var(--link)",
+  neutral: "var(--muted-foreground)",
+};
+
+const TONE_WASH: Record<Tone, string> = {
+  positive: "color-mix(in oklab, var(--positive) var(--wash), var(--card))",
+  negative: "color-mix(in oklab, var(--negative) var(--wash), var(--card))",
+  warning: "color-mix(in oklab, var(--warning) var(--wash), var(--card))",
+  accent: "color-mix(in oklab, var(--link) var(--wash), var(--card))",
+  neutral: "color-mix(in oklab, var(--muted) 40%, var(--card))",
+};
+
+function pointColor(point: ScatterPoint, split: ScatterQuadrants | undefined): string {
+  if (!split?.tones || point.y === null) return "var(--chart-1)";
+  const tone = split.tones[quadrantOf({ x: point.x, y: point.y }, split)];
+  return tone ? TONE_COLOR[tone] : "var(--chart-1)";
+}
+
 /** Two measures per item as dots, such as size against growth, with the leading names beside their dots. */
 export function ScatterChartCard<T extends ScatterPoint>({
   title,
@@ -147,6 +179,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
   const [plotRef, plotWidth] = useElementWidth<HTMLDivElement>();
   const height = fixedHeight ?? fittedChartHeight(plotWidth);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   // The dot the keyboard is on. Recharts swaps the dots' elements when the chart re-renders, which drops focus, so
   // it goes back to this dot after each render until focus leaves the chart.
   const keyed = useRef<string | null>(null);
@@ -182,6 +215,9 @@ export function ScatterChartCard<T extends ScatterPoint>({
       .map((name) => (name ? measure(name) : 0))
       .join();
   });
+  const trails = useMemo(() => new Map(drawn.map((p) => [keyOf(p), trailSteps(p)])), [drawn]);
+  const hasTrails = useMemo(() => [...trails.values()].some((steps) => steps.length >= 2), [trails]);
+  const allTrailPoints = useMemo(() => [...trails.values()].flat(), [trails]);
   // With a toggle on each axis, each pair of buttons shows its axis' name, so the two are told apart.
   const both = xScaleToggle && yScaleToggle;
   const across = useAxisScale({
@@ -189,14 +225,14 @@ export function ScatterChartCard<T extends ScatterPoint>({
     toggle: xScaleToggle,
     label: `${xLabel} scale`,
     caption: both ? xLabel : undefined,
-    logBlocked: fitsLog(drawn.map((p) => p.x)) ? undefined : LOG_BLOCKED,
+    logBlocked: fitsLog([...drawn.map((p) => p.x), ...allTrailPoints.map((p) => p.x)]) ? undefined : LOG_BLOCKED,
   });
   const up = useAxisScale({
     initial: yScale,
     toggle: yScaleToggle,
     label: `${yLabel} scale`,
     caption: both ? yLabel : undefined,
-    logBlocked: fitsLog(drawn.map((p) => p.y ?? 0)) ? undefined : LOG_BLOCKED,
+    logBlocked: fitsLog([...drawn.map((p) => p.y ?? 0), ...allTrailPoints.map((p) => p.y)]) ? undefined : LOG_BLOCKED,
   });
   // Arrow keys walk the dots left to right, as the eye reads the plot.
   const order = useMemo(() => drawn.toSorted((a, b) => a.x - b.x || (a.y ?? 0) - (b.y ?? 0)), [drawn]);
@@ -204,9 +240,9 @@ export function ScatterChartCard<T extends ScatterPoint>({
   // The largest dots draw first, so a small one is never hidden under a big one.
   const painted = sized ? drawn.toSorted((a, b) => radiusOf(b) - radiusOf(a)) : drawn;
   const split = quadrantSplit(quadrants, across.scale, up.scale);
-  // The axes reach the split even when every point sits on one side of it.
-  const xs = [...drawn.map((p) => p.x), ...(split ? [split.x] : [])];
-  const ys = [...drawn.map((p) => p.y ?? 0), ...(split ? [split.y] : [])];
+  // The axes reach the split and every trail step even when every head sits on one side.
+  const xs = [...drawn.map((p) => p.x), ...allTrailPoints.map((p) => p.x), ...(split ? [split.x] : [])];
+  const ys = [...drawn.map((p) => p.y ?? 0), ...allTrailPoints.map((p) => p.y), ...(split ? [split.y] : [])];
   // Room past the data for the largest dot, and above or below it for the corner names, so no dot reaches a name.
   const reach = sized ? MAX_RADIUS + RING : 0;
   const names = split?.labels;
@@ -219,13 +255,22 @@ export function ScatterChartCard<T extends ScatterPoint>({
   const endRoom = Math.max(16, lastX === undefined ? 0 : Math.ceil(textWidth(formatX(lastX)) / 2) + 4 - reach);
   const crossesZero = ys.some((y) => y < 0) && ys.some((y) => y > 0);
   const selectedKey = selected ? keyOf(selected) : null;
+  const activeKey = hoveredKey ?? selectedKey;
   const rows =
     details ??
-    ((p: T): ScatterDetail[] => [
-      [xLabel, formatX(p.x)],
-      [yLabel, p.y === null ? "—" : formatY(p.y)],
-      ...(p.size === undefined ? [] : [[sizeLabel, formatSize(p.size)] as const]),
-    ]);
+    ((p: T): ScatterDetail[] => {
+      const steps = trails.get(keyOf(p)) ?? [];
+      const firstLabel = steps[0]?.label;
+      const lastLabel = steps.at(-1)?.label;
+      return [
+        [xLabel, formatX(p.x)],
+        [yLabel, p.y === null ? "—" : formatY(p.y)],
+        ...(p.size === undefined ? [] : [[sizeLabel, formatSize(p.size)] as const]),
+        ...(firstLabel && lastLabel && firstLabel !== lastLabel
+          ? ([["Period", `${firstLabel}–${lastLabel}`]] as const)
+          : []),
+      ];
+    });
   const first = order[0];
   const focusKey = order.some((p) => keyOf(p) === focusedKey)
     ? focusedKey
@@ -329,6 +374,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
               />
               {split ? (
                 <>
+                  {split.tones && <QuadrantWashes quadrants={split} />}
                   <ReferenceLine x={split.x} stroke="var(--muted-foreground)" strokeDasharray="4 4" />
                   <ReferenceLine y={split.y} stroke="var(--muted-foreground)" strokeDasharray="4 4" />
                   <QuadrantNames quadrants={split} />
@@ -336,6 +382,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
               ) : (
                 crossesZero && <ReferenceLine y={0} stroke="var(--border)" />
               )}
+              {hasTrails && <PointTrails points={drawn} trails={trails} split={split} activeKey={activeKey} />}
               <Tooltip cursor={false} isAnimationActive={false} content={<PointTooltip details={rows} />} />
               <Scatter
                 data={painted}
@@ -344,11 +391,14 @@ export function ScatterChartCard<T extends ScatterPoint>({
                 shape={
                   <Dot
                     selectedKey={selectedKey}
+                    activeKey={hasTrails ? activeKey : null}
                     focusKey={onSelect ? focusKey : null}
                     describe={(p: T) => [p.name, ...rows(p).map(([label, value]) => `${label} ${value}`)].join(", ")}
                     onSelect={onSelect}
+                    onHover={hasTrails ? setHoveredKey : undefined}
                     onKeyDown={onKeyDown}
                     radiusOf={radiusOf}
+                    colorOf={(p: T) => pointColor(p, split)}
                     sized={sized}
                   />
                 }
@@ -396,12 +446,16 @@ interface DotProps<T extends ScatterPoint> {
   index?: number | undefined;
   "data-recharts-item-id"?: string | undefined;
   selectedKey: string | null;
+  /** The hovered or selected dot's key when trails are shown, dimming other dots and trails. */
+  activeKey: string | null;
   /** The one dot Tab lands on, or null when the dots are not controls. */
   focusKey: string | null;
   describe: (point: T) => string;
   onSelect: ((point: T | null) => void) | undefined;
+  onHover: ((key: string | null) => void) | undefined;
   onKeyDown: (event: KeyboardEvent, point: T) => void;
   radiusOf: (point: T) => number;
+  colorOf: (point: T) => string;
   /** Dots drawn by size are a tint inside a full edge, so overlaps show through. */
   sized: boolean;
 }
@@ -414,29 +468,36 @@ function Dot<T extends ScatterPoint>({
   index,
   "data-recharts-item-id": itemId,
   selectedKey,
+  activeKey,
   focusKey,
   describe,
   onSelect,
+  onHover,
   onKeyDown,
   radiusOf,
+  colorOf,
   sized,
 }: DotProps<T>) {
   if (cx === undefined || cy === undefined || !payload) return null;
   const key = keyOf(payload);
   const isSelected = key === selectedKey;
+  const dimmed = activeKey !== null && key !== activeKey;
+  const color = colorOf(payload);
   const r = radiusOf(payload) + (isSelected ? 2 : 0);
   const dot = (
     <circle
       cx={cx}
       cy={cy}
       r={r}
-      fill="var(--chart-1)"
+      fill={color}
       fillOpacity={sized ? SIZED_FILL : 1}
-      stroke={isSelected ? "var(--foreground)" : sized ? "var(--chart-1)" : "var(--card)"}
+      opacity={dimmed ? 0.35 : 1}
+      stroke={isSelected ? "var(--foreground)" : sized ? color : "var(--card)"}
       strokeWidth={isSelected ? 2 : EDGE}
       data-slot="scatter-point"
       data-key={key}
       data-selected={isSelected || undefined}
+      data-dimmed={dimmed || undefined}
       // Recharts' touch handling finds the dot under a finger by these two.
       data-recharts-item-id={itemId}
       data-recharts-item-index={index}
@@ -445,6 +506,8 @@ function Dot<T extends ScatterPoint>({
       aria-label={describe(payload)}
       aria-pressed={onSelect ? isSelected : undefined}
       className={onSelect ? "cursor-pointer" : undefined}
+      onMouseEnter={onHover ? () => onHover(key) : undefined}
+      onMouseLeave={onHover ? () => onHover(null) : undefined}
       onKeyDown={(event) => onKeyDown(event, payload)}
       onClick={(event) => {
         if (!onSelect) return;
@@ -500,6 +563,109 @@ function useSplit(quadrants: ScatterQuadrants | undefined) {
   const x = useXAxisScale();
   const y = useYAxisScale();
   return quadrants && x && y ? { x: Number(x(quadrants.x)), y: Number(y(quadrants.y)) } : null;
+}
+
+/** Subtle surface washes behind the grid for each quadrant that specifies a tone. */
+function QuadrantWashes({ quadrants }: { quadrants: ScatterQuadrants }) {
+  const plot = usePlotArea();
+  const split = useSplit(quadrants);
+  if (!plot || !quadrants.tones) return null;
+  const rects = quadrantRects(plot, split, quadrants.tones);
+  if (!rects.length) return null;
+  return (
+    <ZIndexLayer zIndex={DefaultZIndexes.grid - 10}>
+      <g data-slot="scatter-quadrant-washes" pointerEvents="none">
+        {rects.map(({ quadrant, tone, x, y, width, height }) => (
+          <rect
+            key={quadrant}
+            data-slot="scatter-quadrant-wash"
+            data-quadrant={quadrant}
+            data-tone={tone}
+            x={x}
+            y={y}
+            width={width}
+            height={height}
+            fill={TONE_WASH[tone]}
+          />
+        ))}
+      </g>
+    </ZIndexLayer>
+  );
+}
+
+/** Connected multi-period trajectories with progressive trail dots leading into each point's head. */
+function PointTrails({
+  points,
+  trails,
+  split,
+  activeKey,
+}: {
+  points: readonly ScatterPoint[];
+  trails: ReadonlyMap<string, ScatterTrailStep[]>;
+  split: ScatterQuadrants | undefined;
+  activeKey: string | null;
+}) {
+  const x = useXAxisScale();
+  const y = useYAxisScale();
+  if (!x || !y) return null;
+  // Draw the active trail last so it sits cleanly above dimmed trails.
+  const ordered = activeKey
+    ? [...points.filter((p) => keyOf(p) !== activeKey), ...points.filter((p) => keyOf(p) === activeKey)]
+    : points;
+  return (
+    <ZIndexLayer zIndex={DefaultZIndexes.scatter - 10}>
+      <g data-slot="scatter-trails" pointerEvents="none">
+        {ordered.map((point) => {
+          const key = keyOf(point);
+          const steps = trails.get(key);
+          if (!steps || steps.length < 2) return null;
+          const coords = steps.map((step) => ({ cx: Number(x(step.x)), cy: Number(y(step.y)) }));
+          if (coords.some(({ cx, cy }) => !Number.isFinite(cx) || !Number.isFinite(cy))) return null;
+          const color = pointColor(point, split);
+          const focused = activeKey === key;
+          const dimmed = activeKey !== null && !focused;
+          const prior = coords.slice(0, -1);
+          return (
+            <g
+              key={key}
+              data-slot="scatter-trail"
+              data-key={key}
+              data-dimmed={dimmed || undefined}
+              opacity={dimmed ? 0.18 : 1}
+            >
+              <polyline
+                fill="none"
+                stroke={color}
+                strokeWidth={focused ? 2.25 : 1.5}
+                strokeOpacity={focused ? 1 : 0.7}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={coords.map(({ cx, cy }) => `${cx},${cy}`).join(" ")}
+              />
+              {prior.map((coord, index) => {
+                const progress = (index + 1) / (prior.length + 1);
+                return (
+                  <circle
+                    // Step index within one point's chronological trail is stable.
+                    // oxlint-disable-next-line react/no-array-index-key
+                    key={index}
+                    data-slot="scatter-trail-dot"
+                    cx={coord.cx}
+                    cy={coord.cy}
+                    r={1.75 + progress * 1.5}
+                    fill={color}
+                    fillOpacity={focused ? 0.5 + progress * 0.45 : 0.35 + progress * 0.45}
+                    stroke="var(--card)"
+                    strokeWidth={0.75}
+                  />
+                );
+              })}
+            </g>
+          );
+        })}
+      </g>
+    </ZIndexLayer>
+  );
 }
 
 /** The quadrants' names, muted, in the plot's corners. */

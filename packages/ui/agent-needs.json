@@ -44,6 +44,10 @@
     "guidance": "`ChangeGrid` in a `Card` with `range={1}` and `valueFormatter={(v) => fixed(v, 2)}`, using `null` on the diagonal so self-correlations stay muted as —"
   },
   {
+    "need": "A multi-horizon performance heatmap with a benchmark row at the top, quadrant or regime status badges and sortable horizon columns",
+    "guidance": "`ChangeGrid` in a `Card` with untinted `headerRows`, per-row `status: { label, tone? }`, `statusLabel` and `sortable`"
+  },
+  {
     "need": "Each item's value at two points or against a benchmark, such as share of sales last year and this, or our mix against the market's",
     "guidance": "`SlopeChart` in a `Card`, with the few lines that matter `highlighted`"
   },
@@ -116,6 +120,10 @@
     "guidance": "`TimeSeriesChartCard` with two panes (returns above `drawdowns()` below), `dividers={[{ time, label, tone: \"accent\" }]}`, and `toggleSeries`"
   },
   {
+    "need": "Comparing indexed prices or equity curves with live visible-range percentage change in the legend as the reader switches range, zooms or pans",
+    "guidance": "`TimeSeriesChartCard` with `showRangeChange` (on the card or per pane) and `rangeToggle`"
+  },
+  {
     "need": "An app shell with multiple titled navigation sections in the sidebar",
     "guidance": "`AppSidebar` with `navGroups` inside `SidebarProvider`"
   },
@@ -130,6 +138,10 @@
   {
     "need": "Items sorted into four groups by two signed changes, weighted by size, such as products by price change and sales change, sized by revenue",
     "guidance": "`ScatterChartCard` with `quadrants` and each point's `size`"
+  },
+  {
+    "need": "Multi-period trajectories across four named and tinted quadrants, such as a Relative Rotation Graph of sectors",
+    "guidance": "`ScatterChartCard` with each point's `trail` (oldest to newest) and `quadrants={{ x, y, labels, tones }}`"
   },
   {
     "need": "A gain or loss for every day, such as daily profit or a portfolio's daily change",

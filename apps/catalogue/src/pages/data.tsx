@@ -947,19 +947,47 @@ export const data: Page = {
       id: "change-grid",
       title: "Change grid",
       lead: "ChangeGrid lays out signed changes rows by columns, such as each month of each year, every cell tinted by its sign and size and written with its sign.",
-      imports: ["ChangeGrid", "type ChangeGridRow"],
+      imports: ["ChangeGrid", "type ChangeGridRow", "type ChangeGridStatus"],
       props: [
         { name: "columns", type: "string[]", purpose: "The column heads, such as the months of a financial year." },
         {
           name: "rows",
           type: "ChangeGridRow[]",
-          purpose: "{ label, values, total?, key? } per row; values follow columns, null where there is no figure.",
+          purpose:
+            "{ label, values, total?, status?, key? } per row; values follow columns, null where there is no figure.",
         },
         {
           name: "rows[].total",
           type: "number | null",
           default: "—",
           purpose: "The row's total as the page works it out: returns compound, so the grid never adds them up.",
+        },
+        {
+          name: "rows[].status",
+          type: "{ label: string; tone?: Tone }",
+          default: "—",
+          purpose:
+            "Renders a StatusBadge (with tone) or outline Badge (without tone) in a dedicated status column whenever any row sets it.",
+        },
+        {
+          name: "headerRows",
+          type: "ChangeGridRow[]",
+          default: "—",
+          purpose:
+            "Untinted benchmark or reference rows pinned at the top of the grid (matching footer), excluded from the colour scale and never reordered by sorting.",
+        },
+        {
+          name: "statusLabel",
+          type: "string",
+          default: '"Status"',
+          purpose: "Heads the status column when any row sets status.",
+        },
+        {
+          name: "sortable",
+          type: "boolean",
+          default: "false",
+          purpose:
+            "Turns column headers (and the total column) into sort buttons: first click descending, second ascending, third resets; headerRows and footer stay put.",
         },
         {
           name: "format",
@@ -1000,8 +1028,8 @@ export const data: Page = {
       rules: [
         "Every cell writes its figure with its + or −; the tint is the Treemap's five steps of --positive and --negative, so the eye finds the big months without reading colour as the only cue.",
         "A month with no figure is a muted cell marked —; a month with no change is muted and writes 0.",
-        "Totals are untinted, a footer's too: a year is on a different scale from its months.",
-        "Put it in a Card: the cells mix into the card colour. On a phone the grid scrolls sideways and the row labels stay put.",
+        "Totals and headerRows are untinted, a footer's too: a benchmark or year is on a different scale from the tinted cells.",
+        "Put it in a Card: the cells mix into the card colour. On a phone the grid scrolls sideways; short row labels stay pinned, and long labels that would take more than 45% of a narrow container unpin automatically so every column scrolls freely.",
         "One value per category with no second axis is a BarList or a BarChartCard.",
       ],
       examples: [
@@ -1023,6 +1051,11 @@ export const data: Page = {
           name: "change-grid-correlation",
           caption:
             "Symmetric strategy correlation matrix from −1.00 to +1.00 using valueFormatter and range={1}, diagonal muted.",
+        },
+        {
+          name: "change-grid-heatmap",
+          caption:
+            "Multi-horizon sector returns with an untinted Nifty 50 benchmark in headerRows, quadrant status badges, sortable horizon headers and automatic narrow-screen unpinning for long sector names.",
         },
       ],
     },
@@ -1098,7 +1131,7 @@ export const data: Page = {
           name: "panes",
           type: "TimeSeriesChartPane[]",
           purpose:
-            "Top to bottom: { height?, minHeight?, series, levels?, trendLines?, periods?, format?, tickFormat? } per pane. New data in the same panes updates the chart in place and keeps the reader's zoom.",
+            "Top to bottom: { height?, minHeight?, series, levels?, trendLines?, periods?, format?, tickFormat?, showRangeChange? } per pane. New data in the same panes updates the chart in place and keeps the reader's zoom.",
         },
         {
           name: "panes[].height, panes[].minHeight",
@@ -1161,6 +1194,13 @@ export const data: Page = {
           default: "false",
           purpose:
             "Makes legend items in panes with more than one series clickable buttons that hide or show matching series across panes without losing zoom.",
+        },
+        {
+          name: "showRangeChange",
+          type: "boolean",
+          default: "false",
+          purpose:
+            "Shows each positive series' percentage change from the first visible bar to the last visible bar in its pane's legend, updated live on range switches, zooms and pans. Also available per pane.",
         },
         {
           name: "range, rangeToggle",
@@ -1249,6 +1289,11 @@ export const data: Page = {
           caption:
             "Multiple strategies and a benchmark over their drawdowns, with an accent vertical divider marking live paper start and clickable legend toggles across both panes.",
         },
+        {
+          name: "time-series-chart-range-change",
+          caption:
+            "Base=100 indexed sector indices with showRangeChange: each legend row shows the percentage change across the visible range and updates live on 1M, 6M, 1Y, All, zoom or pan.",
+        },
       ],
     },
     {
@@ -1321,13 +1366,26 @@ export const data: Page = {
       id: "scatter-chart",
       title: "Scatter chart",
       lead: "ScatterChartCard plots each item as a dot by two measures, such as size against growth, with the leading names beside their dots.",
-      imports: ["ScatterChartCard", "type ScatterPoint", "type ScatterDetail", "type ScatterQuadrants"],
+      imports: [
+        "ScatterChartCard",
+        "type ScatterPoint",
+        "type ScatterTrailStep",
+        "type ScatterDetail",
+        "type ScatterQuadrants",
+      ],
       props: [
         {
           name: "points",
           type: "ScatterPoint[]",
           purpose:
-            "{ name, x, y, key?, size? } per dot, most important first; y is null when unknown and the dot is not drawn.",
+            "{ name, x, y, key?, size?, trail? } per dot, most important first; y is null when unknown and the dot is not drawn.",
+        },
+        {
+          name: "points[].trail",
+          type: "ScatterTrailStep[]",
+          default: "—",
+          purpose:
+            "Historical { x, y, label? } positions ordered oldest to newest ending at (x, y), drawn as a connected trajectory with progressive dots leading into the head. Hovering or selecting a point dims other trails.",
         },
         {
           name: "points[].size",
@@ -1337,10 +1395,10 @@ export const data: Page = {
         },
         {
           name: "quadrants",
-          type: "{ x, y, labels? }",
+          type: "{ x, y, labels?, tones? }",
           default: "—",
           purpose:
-            "Dashed lines at x and y split the plot into four; labels names the corners: { topLeft, topRight, bottomLeft, bottomRight }.",
+            "Dashed lines at x and y split the plot into four; labels names the corners and tones gives each quadrant a subtle surface wash and colours points and trails inside it.",
         },
         {
           name: "sizeLabel, sizeFormatter",
@@ -1405,7 +1463,8 @@ export const data: Page = {
       rules: [
         "Use it when the question is how two measures relate across many items, such as 80 stores' size and growth; a few items read better as a bar list.",
         "Give points most important first: labels go to the earliest points that have room.",
-        "Every dot takes one colour: a category such as a region stays neutral (DESIGN.md). Put it in details, and let a filter on the page pick one.",
+        "Every dot takes one colour unless quadrants.tones assigns meaning tones to quadrants (such as Leading, Improving, Weakening, Lagging); categories such as a region stay neutral (DESIGN.md) in details.",
+        "When points carry trail trajectories, hovering or selecting one point dims other trails and dots so a single path reads cleanly.",
         "A name goes beside its dot only where it covers no other name and no other dot; the rest are in the tooltip, so names never pile up.",
         "A point with a null y is not drawn: say on the page how many are left out.",
         "Log draws an axis only when every value on it is above zero; otherwise the axis is linear and its Log button is disabled, with the reason beside it. A share or a size is positive, so its axis can switch; a growth that goes below zero cannot.",
@@ -1429,6 +1488,11 @@ export const data: Page = {
           name: "scatter-chart-scales",
           caption:
             "Products by units sold and price, both axes on log first with a named pair of Linear and Log buttons each, split into named corners.",
+        },
+        {
+          name: "scatter-chart-trails",
+          caption:
+            "Relative Rotation Graph of equity sectors with five-week trails, progressive trail dots, subtle quadrant washes and hover or tap isolation.",
         },
       ],
     },
