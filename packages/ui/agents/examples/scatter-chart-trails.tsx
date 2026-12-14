@@ -1,5 +1,12 @@
-import { useState } from "react";
-import { ScatterChartCard, useFormat, type ScatterPoint, type ScatterTrailSelection } from "@siyahi/ui";
+import { useMemo, useState } from "react";
+import {
+  ScatterChartCard,
+  ToggleGroup,
+  ToggleGroupItem,
+  useFormat,
+  type ScatterPoint,
+  type ScatterTrailSelection,
+} from "@siyahi/ui";
 
 // Eight made-up equity sectors over five weekly snapshots on a Relative Rotation Graph:
 // across is relative strength ratio (100 = benchmark), up is relative strength momentum (100 = steady).
@@ -102,22 +109,49 @@ const sectors: ScatterPoint[] = [
   },
 ];
 
+type TrailWindow = "3W" | "5W";
+
 export default function ScatterChartTrailsExample() {
+  const [weeks, setWeeks] = useState<TrailWindow>("5W");
   const [selected, setSelected] = useState<ScatterPoint | null>(null);
   const [trailStop, setTrailStop] = useState<ScatterTrailSelection<ScatterPoint> | null>(null);
   const { fixed } = useFormat();
+  const visibleSectors = useMemo(() => {
+    const count = weeks === "3W" ? 3 : 5;
+    return sectors.map(({ name, x, y, trail }) => ({ name, x, y, trail: trail?.slice(-count) }));
+  }, [weeks]);
   return (
     <ScatterChartCard
       title="Sector rotation against Nifty 50"
       description="Five weekly relative strength snapshots ending at each sector's head dot; 100 marks the benchmark. Hover or tap a head or any trail dot to inspect each week's coordinates. Made-up figures."
-      points={sectors}
+      action={
+        <ToggleGroup
+          value={[weeks]}
+          onValueChange={([next]) => {
+            if (next === "3W" || next === "5W") {
+              setWeeks(next);
+              setSelected(null);
+            }
+          }}
+          variant="outline"
+          size="sm"
+          aria-label="Trail length"
+        >
+          <ToggleGroupItem value="3W">3W</ToggleGroupItem>
+          <ToggleGroupItem value="5W">5W</ToggleGroupItem>
+        </ToggleGroup>
+      }
+      points={visibleSectors}
       height={400}
       xLabel="Relative strength ratio"
       yLabel="Relative strength momentum"
       xFormatter={(value) => fixed(value, 1)}
       yFormatter={(value) => fixed(value, 1)}
       selected={selected}
-      onSelect={setSelected}
+      onSelect={(point) => {
+        setSelected(point);
+        setTrailStop(null);
+      }}
       onSelectTrailPoint={setTrailStop}
       quadrants={{
         x: 100,

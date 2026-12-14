@@ -1692,6 +1692,8 @@
       "file": "agents/examples/scatter-chart-trails.tsx",
       "components": [
         "ScatterChartCard",
+        "ToggleGroup",
+        "ToggleGroupItem",
         "useFormat"
       ]
     },

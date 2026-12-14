@@ -2,6 +2,15 @@
 
 ## 0.1.9
 
+- Fixed `ScatterChartCard` hover and trail selection getting stuck dimmed
+  (especially in Safari): interactive trail `<g>` nodes and head `<circle>`
+  dots keep a fixed DOM order and identity across hover/selection (painting
+  the active trail in a `pointerEvents="none"` overlay instead of reordering
+  SVG nodes, and reading dot state via context so Recharts does not remount
+  dots on hover), leaving the plot or clicking empty plot space or pressing
+  `Escape` resets hover and selection cleanly, `selectTrailStep` no longer
+  pins the hover tooltip and calls `onSelect` before `onSelectTrailPoint`, and
+  data/trail-length changes clear stale hover and trail state.
 - `TimeSeriesChart` now renders the first pane's legend in a horizontal wrapping
   strip above the plot canvas (rather than stacked vertically over the top-left
   gridlines and curves) and lays out lower panes' legends horizontally so
