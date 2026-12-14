@@ -1370,6 +1370,7 @@ export const data: Page = {
         "ScatterChartCard",
         "type ScatterPoint",
         "type ScatterTrailStep",
+        "type ScatterTrailSelection",
         "type ScatterDetail",
         "type ScatterQuadrants",
       ],
@@ -1452,6 +1453,13 @@ export const data: Page = {
           default: "—",
           purpose:
             "The ringed point, matched by key. A tap, Enter or Space selects; a second one, Escape or a tap on the plot clears.",
+        },
+        {
+          name: "onSelectTrailPoint",
+          type: "(selection: ScatterTrailSelection<T> | null) => void",
+          default: "—",
+          purpose:
+            "Gets a tapped historical stop along a point's trail ({ point, step, index }), or null when cleared; hovering any trail dot also surfaces its label and coordinates in a tooltip.",
         },
         {
           name: "title, description, action, footer",

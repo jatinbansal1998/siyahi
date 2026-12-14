@@ -7,12 +7,14 @@
   visible-range percentage change in the legend using `signed()`, updating live
   on `rangeToggle` switches, zoom, pan, and data updates.
 - `ScatterChartCard` supports multi-period trajectories via `ScatterPoint.trail`
-  (connected lines with progressive trail dots leading into each head dot, and
-  hover/selection dimming of other trails) and subtle contrast-checked quadrant
-  surface washes via `ScatterQuadrants.tones` (which also colour dots and trails
-  by their head's quadrant). Label placement adds clamped side-edge fallbacks
-  and a 2px separation buffer so full-name labels stay overlap-free across
-  laptop and phone widths.
+  (connected lines with progressive trail dots leading into each head dot,
+  hovering or clicking individual trail stops to inspect each stop's `label` and
+  coordinates via tooltip and `onSelectTrailPoint`, and hover/selection dimming
+  of other trails) and subtle contrast-checked quadrant surface washes via
+  `ScatterQuadrants.tones` (which also colour dots and trails by their head's
+  quadrant). Label placement adds clamped side-edge fallbacks and a 2px
+  separation buffer so full-name labels stay overlap-free across laptop and
+  phone widths.
 - `ChangeGrid` accepts per-row `status` (`{ label, tone? }`, rendered as
   `StatusBadge` or outline `Badge` in a dedicated column headed by
   `statusLabel`), untinted top reference rows via `headerRows` (pinned above

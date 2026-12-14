@@ -35,6 +35,7 @@ import {
   quadrantRects,
   quadrantSplit,
   trailSteps,
+  type Box,
   type LabelType,
   type ScatterQuadrants,
   type ScatterTrailStep,
@@ -69,6 +70,14 @@ export type { ScatterQuadrants, ScatterTrailStep };
 
 /** One tooltip row: a label and its figure, such as ["Sales", "₹9.8L"]. */
 export type ScatterDetail = readonly [label: string, value: string];
+
+/** A specific historical stop along a point's `trail`, returned by `onSelectTrailPoint`. */
+export interface ScatterTrailSelection<T extends ScatterPoint = ScatterPoint> {
+  point: T;
+  step: ScatterTrailStep;
+  /** Zero-based index along the point's resolved trail (0 = oldest). */
+  index: number;
+}
 
 export interface ScatterChartCardProps<T extends ScatterPoint> {
   title: ReactNode;
@@ -106,6 +115,8 @@ export interface ScatterChartCardProps<T extends ScatterPoint> {
   selected?: T | null | undefined;
   /** Gets a tapped or keyed point, and null on a second tap, Escape or a tap on the plot. */
   onSelect?: ((point: T | null) => void) | undefined;
+  /** Gets a tapped historical stop along a point's `trail` (`{ point, step, index }`), or null when cleared. */
+  onSelectTrailPoint?: ((selection: ScatterTrailSelection<T> | null) => void) | undefined;
   /** Lines under the chart, such as a caption or how many points are not drawn. */
   footer?: ReactNode;
   /** Dashed lines at a value on each axis, splitting the plot into four, and the corners' names. */
@@ -170,6 +181,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
   details,
   selected = null,
   onSelect,
+  onSelectTrailPoint,
   footer,
   quadrants,
   sizeLabel = "Size",
@@ -180,6 +192,15 @@ export function ScatterChartCard<T extends ScatterPoint>({
   const height = fixedHeight ?? fittedChartHeight(plotWidth);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [hoveredTrail, setHoveredTrail] = useState<{
+    point: T;
+    step: ScatterTrailStep;
+    index: number;
+    cx: number;
+    cy: number;
+    plot: Box;
+  } | null>(null);
+  const [selectedTrail, setSelectedTrail] = useState<{ key: string; index: number } | null>(null);
   // The dot the keyboard is on. Recharts swaps the dots' elements when the chart re-renders, which drops focus, so
   // it goes back to this dot after each render until focus leaves the chart.
   const keyed = useRef<string | null>(null);
@@ -255,7 +276,41 @@ export function ScatterChartCard<T extends ScatterPoint>({
   const endRoom = Math.max(16, lastX === undefined ? 0 : Math.ceil(textWidth(formatX(lastX)) / 2) + 4 - reach);
   const crossesZero = ys.some((y) => y < 0) && ys.some((y) => y > 0);
   const selectedKey = selected ? keyOf(selected) : null;
-  const activeKey = hoveredKey ?? selectedKey;
+  const activeKey = hoveredTrail
+    ? keyOf(hoveredTrail.point)
+    : (hoveredKey ?? selectedKey ?? selectedTrail?.key ?? null);
+  const clearSelection = () => {
+    setSelectedTrail(null);
+    setHoveredTrail(null);
+    onSelectTrailPoint?.(null);
+    onSelect?.(null);
+  };
+  const selectHead = (point: T | null) => {
+    setSelectedTrail(null);
+    onSelectTrailPoint?.(null);
+    onSelect?.(point);
+  };
+  const selectTrailStep = (selection: {
+    point: T;
+    step: ScatterTrailStep;
+    index: number;
+    cx: number;
+    cy: number;
+    plot: Box;
+  }) => {
+    const key = keyOf(selection.point);
+    const same = selectedTrail?.key === key && selectedTrail.index === selection.index;
+    if (same) {
+      setSelectedTrail(null);
+      setHoveredTrail(null);
+      onSelectTrailPoint?.(null);
+      return;
+    }
+    setSelectedTrail({ key, index: selection.index });
+    setHoveredTrail(selection);
+    onSelectTrailPoint?.({ point: selection.point, step: selection.step, index: selection.index });
+    onSelect?.(selection.point);
+  };
   const rows =
     details ??
     ((p: T): ScatterDetail[] => {
@@ -291,9 +346,9 @@ export function ScatterChartCard<T extends ScatterPoint>({
     const to = steps[event.key];
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      onSelect(key === selectedKey ? null : point);
+      selectHead(key === selectedKey ? null : point);
     } else if (event.key === "Escape") {
-      onSelect(null);
+      clearSelection();
     } else if (to !== undefined) {
       event.preventDefault();
       const next = order[Math.max(0, Math.min(order.length - 1, to))];
@@ -320,9 +375,10 @@ export function ScatterChartCard<T extends ScatterPoint>({
         <div
           ref={plotRef}
           data-slot="scatter-chart"
-          role={onSelect ? "group" : "img"}
+          role={onSelect || onSelectTrailPoint ? "group" : "img"}
           aria-label={`${xLabel} against ${yLabel}`}
-          onClick={() => onSelect?.(null)}
+          className="relative"
+          onClick={clearSelection}
           onBlur={onBlur}
         >
           <ChartContainer config={{}} className="aspect-auto w-full" style={{ height }}>
@@ -382,8 +438,28 @@ export function ScatterChartCard<T extends ScatterPoint>({
               ) : (
                 crossesZero && <ReferenceLine y={0} stroke="var(--border)" />
               )}
-              {hasTrails && <PointTrails points={drawn} trails={trails} split={split} activeKey={activeKey} />}
-              <Tooltip cursor={false} isAnimationActive={false} content={<PointTooltip details={rows} />} />
+              {hasTrails && (
+                <PointTrails
+                  points={drawn}
+                  trails={trails}
+                  split={split}
+                  activeKey={activeKey}
+                  activeTrail={
+                    hoveredTrail ? { key: keyOf(hoveredTrail.point), index: hoveredTrail.index } : selectedTrail
+                  }
+                  xLabel={xLabel}
+                  yLabel={yLabel}
+                  formatX={formatX}
+                  formatY={formatY}
+                  onHoverStep={setHoveredTrail}
+                  onSelectStep={selectTrailStep}
+                />
+              )}
+              <Tooltip
+                cursor={false}
+                isAnimationActive={false}
+                content={hoveredTrail ? () => null : <PointTooltip details={rows} />}
+              />
               <Scatter
                 data={painted}
                 fill="var(--chart-1)"
@@ -394,8 +470,15 @@ export function ScatterChartCard<T extends ScatterPoint>({
                     activeKey={hasTrails ? activeKey : null}
                     focusKey={onSelect ? focusKey : null}
                     describe={(p: T) => [p.name, ...rows(p).map(([label, value]) => `${label} ${value}`)].join(", ")}
-                    onSelect={onSelect}
-                    onHover={hasTrails ? setHoveredKey : undefined}
+                    onSelect={onSelect ? selectHead : undefined}
+                    onHover={
+                      hasTrails
+                        ? (key) => {
+                            if (key !== null) setHoveredTrail(null);
+                            setHoveredKey(key);
+                          }
+                        : undefined
+                    }
                     onKeyDown={onKeyDown}
                     radiusOf={radiusOf}
                     colorOf={(p: T) => pointColor(p, split)}
@@ -406,6 +489,20 @@ export function ScatterChartCard<T extends ScatterPoint>({
               <PointLabels points={drawn} limit={labels} radiusOf={radiusOf} quadrants={split} />
             </ScatterChart>
           </ChartContainer>
+          {hoveredTrail && (
+            <TrailStepTooltip
+              point={hoveredTrail.point}
+              step={hoveredTrail.step}
+              index={hoveredTrail.index}
+              cx={hoveredTrail.cx}
+              cy={hoveredTrail.cy}
+              plot={hoveredTrail.plot}
+              xLabel={xLabel}
+              yLabel={yLabel}
+              formatX={formatX}
+              formatY={formatY}
+            />
+          )}
         </div>
       </CardContent>
       {footer && <CardFooter className="flex-col items-start gap-2 text-sm">{footer}</CardFooter>}
@@ -593,33 +690,111 @@ function QuadrantWashes({ quadrants }: { quadrants: ScatterQuadrants }) {
   );
 }
 
+/** Tooltip anchored inside the plot when hovering or tapping an individual trail stop. */
+function TrailStepTooltip<T extends ScatterPoint>({
+  point,
+  step,
+  index,
+  cx,
+  cy,
+  plot,
+  xLabel,
+  yLabel,
+  formatX,
+  formatY,
+}: {
+  point: T;
+  step: ScatterTrailStep;
+  index: number;
+  cx: number;
+  cy: number;
+  plot: Box;
+  xLabel: string;
+  yLabel: string;
+  formatX: (value: number) => string;
+  formatY: (value: number) => string;
+}) {
+  const below = cy - plot.y < 88;
+  const nearLeft = cx - plot.x < 96;
+  const nearRight = plot.x + plot.width - cx < 96;
+  const translateX = nearLeft ? "0%" : nearRight ? "-100%" : "-50%";
+  const translateY = below ? "0%" : "-100%";
+  const left = nearLeft ? Math.max(plot.x + 4, cx) : nearRight ? Math.min(plot.x + plot.width - 4, cx) : cx;
+  const top = below ? cy + 12 : cy - 12;
+  const stopName = step.label ?? `Stop ${index + 1}`;
+  return (
+    <div
+      data-slot="scatter-trail-tooltip"
+      className="pointer-events-none absolute grid min-w-36 gap-1.5 border border-border bg-background px-2.5 py-1.5 text-xs"
+      style={{ left, top, transform: `translate(${translateX}, ${translateY})` }}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="font-medium">{point.name}</span>
+        <span className="text-muted-foreground">{stopName}</span>
+      </div>
+      <div className="flex justify-between gap-4">
+        <span className="text-muted-foreground">{xLabel}</span>
+        <span className="font-mono font-medium text-foreground tabular-nums">{formatX(step.x)}</span>
+      </div>
+      <div className="flex justify-between gap-4">
+        <span className="text-muted-foreground">{yLabel}</span>
+        <span className="font-mono font-medium text-foreground tabular-nums">{formatY(step.y)}</span>
+      </div>
+    </div>
+  );
+}
+
 /** Connected multi-period trajectories with progressive trail dots leading into each point's head. */
-function PointTrails({
+function PointTrails<T extends ScatterPoint>({
   points,
   trails,
   split,
   activeKey,
+  activeTrail,
+  xLabel,
+  yLabel,
+  formatX,
+  formatY,
+  onHoverStep,
+  onSelectStep,
 }: {
-  points: readonly ScatterPoint[];
+  points: readonly T[];
   trails: ReadonlyMap<string, ScatterTrailStep[]>;
   split: ScatterQuadrants | undefined;
   activeKey: string | null;
+  activeTrail: { key: string; index: number } | null;
+  xLabel: string;
+  yLabel: string;
+  formatX: (value: number) => string;
+  formatY: (value: number) => string;
+  onHoverStep: (
+    hovered: { point: T; step: ScatterTrailStep; index: number; cx: number; cy: number; plot: Box } | null,
+  ) => void;
+  onSelectStep: (selection: {
+    point: T;
+    step: ScatterTrailStep;
+    index: number;
+    cx: number;
+    cy: number;
+    plot: Box;
+  }) => void;
 }) {
   const x = useXAxisScale();
   const y = useYAxisScale();
-  if (!x || !y) return null;
+  const plot = usePlotArea();
+  if (!x || !y || !plot) return null;
   // Draw the active trail last so it sits cleanly above dimmed trails.
   const ordered = activeKey
     ? [...points.filter((p) => keyOf(p) !== activeKey), ...points.filter((p) => keyOf(p) === activeKey)]
     : points;
   return (
     <ZIndexLayer zIndex={DefaultZIndexes.scatter - 10}>
-      <g data-slot="scatter-trails" pointerEvents="none">
+      <g data-slot="scatter-trails">
         {ordered.map((point) => {
           const key = keyOf(point);
           const steps = trails.get(key);
           if (!steps || steps.length < 2) return null;
-          const coords = steps.map((step) => ({ cx: Number(x(step.x)), cy: Number(y(step.y)) }));
+          const coords = steps.map((step) => ({ step, cx: Number(x(step.x)), cy: Number(y(step.y)) }));
           if (coords.some(({ cx, cy }) => !Number.isFinite(cx) || !Number.isFinite(cy))) return null;
           const color = pointColor(point, split);
           const focused = activeKey === key;
@@ -634,6 +809,7 @@ function PointTrails({
               opacity={dimmed ? 0.18 : 1}
             >
               <polyline
+                pointerEvents="none"
                 fill="none"
                 stroke={color}
                 strokeWidth={focused ? 2.25 : 1.5}
@@ -642,22 +818,46 @@ function PointTrails({
                 strokeLinejoin="round"
                 points={coords.map(({ cx, cy }) => `${cx},${cy}`).join(" ")}
               />
-              {prior.map((coord, index) => {
+              {prior.map(({ step, cx, cy }, index) => {
                 const progress = (index + 1) / (prior.length + 1);
+                const baseR = 1.75 + progress * 1.5;
+                const isActiveStep = activeTrail?.key === key && activeTrail.index === index;
+                const stopName = step.label ?? `Stop ${index + 1}`;
+                const target = { point, step, index, cx, cy, plot };
                 return (
-                  <circle
+                  <g
                     // Step index within one point's chronological trail is stable.
                     // oxlint-disable-next-line react/no-array-index-key
                     key={index}
-                    data-slot="scatter-trail-dot"
-                    cx={coord.cx}
-                    cy={coord.cy}
-                    r={1.75 + progress * 1.5}
-                    fill={color}
-                    fillOpacity={focused ? 0.5 + progress * 0.45 : 0.35 + progress * 0.45}
-                    stroke="var(--card)"
-                    strokeWidth={0.75}
-                  />
+                    data-slot="scatter-trail-stop"
+                    data-key={key}
+                    data-step={index}
+                    role="button"
+                    tabIndex={-1}
+                    aria-label={`${point.name}, ${stopName}, ${xLabel} ${formatX(step.x)}, ${yLabel} ${formatY(step.y)}`}
+                    className="cursor-pointer"
+                    onMouseEnter={() => onHoverStep(target)}
+                    onMouseLeave={() => onHoverStep(null)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onSelectStep(target);
+                    }}
+                  >
+                    <circle cx={cx} cy={cy} r={7} fill="transparent" />
+                    <circle
+                      data-slot="scatter-trail-dot"
+                      data-key={key}
+                      data-step={index}
+                      data-active={isActiveStep || undefined}
+                      cx={cx}
+                      cy={cy}
+                      r={isActiveStep ? Math.max(4, baseR + 1.5) : baseR}
+                      fill={color}
+                      fillOpacity={isActiveStep ? 1 : focused ? 0.5 + progress * 0.45 : 0.35 + progress * 0.45}
+                      stroke={isActiveStep ? "var(--foreground)" : "var(--card)"}
+                      strokeWidth={isActiveStep ? 1.5 : 0.75}
+                    />
+                  </g>
                 );
               })}
             </g>

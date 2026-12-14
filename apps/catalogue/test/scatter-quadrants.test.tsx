@@ -158,6 +158,26 @@ describe("ScatterChartCard with trails and quadrant washes", { timeout: 60_000 }
     await healthCare.click();
     await page.mouse.move(0, 0);
     await expect.poll(() => card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(0);
+
+    // Hovering an individual trail stop surfaces its date label and coordinates in a tooltip and dims other trails.
+    const oldestStop = card.locator('[data-slot="scatter-trail-stop"][data-key="Health Care"][data-step="0"]');
+    await oldestStop.hover();
+    const trailTooltip = card.locator('[data-slot="scatter-trail-tooltip"]');
+    await expect.poll(() => trailTooltip.innerText()).toContain("13 Nov");
+    expect(await trailTooltip.innerText()).toContain("100.1");
+    expect(await trailTooltip.innerText()).toContain("100.8");
+    expect(await card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(7);
+
+    // Clicking that trail stop fires onSelectTrailPoint and shows the stop and full weekly path in the footer.
+    await oldestStop.click();
+    const readout = card.locator('[data-slot="scatter-trail-selection"]');
+    await expect.poll(() => readout.innerText()).toContain("13 Nov: ratio 100.1, momentum 100.8");
+    expect(await readout.innerText()).toContain("13 Nov (100.1, 100.8) → 20 Nov");
+
+    // Clicking the same stop again clears the stop selection.
+    await oldestStop.click();
+    await page.mouse.move(0, 0);
+    await expect.poll(() => trailTooltip.count()).toBe(0);
   });
 
   for (const width of [1280, 390]) {

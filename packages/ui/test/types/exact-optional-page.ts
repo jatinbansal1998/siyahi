@@ -99,6 +99,7 @@ export const scatterCard = {
         tones: { topRight: loss ? "positive" : undefined, bottomLeft: loss ? "negative" : undefined },
       }
     : undefined,
+  onSelectTrailPoint: loss ? () => {} : undefined,
 } satisfies ui.ScatterChartCardProps<ui.ScatterPoint>;
 
 declare const pinning: Parameters<typeof ui.DataTableRoot<{ id: string }>>[0]["onColumnPinningChange"];
