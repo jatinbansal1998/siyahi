@@ -133,5 +133,59 @@ export const layout: Page = {
         },
       ],
     },
+    {
+      id: "floating-bar",
+      title: "Floating bar",
+      lead: "FloatingBar keeps a page's shared scope or timeframe selector in reach as the reader scrolls, then settles at the end of the page without covering the last block.",
+      imports: ["FloatingBar", "ToggleGroup", "ToggleGroupItem"],
+      props: [
+        {
+          name: "aria-label",
+          type: "string",
+          purpose: 'Names the toolbar for assistive technology, such as "Dashboard timeframe".',
+        },
+        {
+          name: "label",
+          type: "ReactNode",
+          default: "—",
+          purpose:
+            'Optional scope or index label shown before the controls, such as "Nifty 50", set in small mono capitals.',
+        },
+        {
+          name: "aria-controls",
+          type: "string",
+          default: "—",
+          purpose: "Optional id of the page region the toolbar updates.",
+        },
+        {
+          name: "children",
+          type: "ReactNode",
+          purpose:
+            "Controls inside the bar: a ToggleGroup, or a Select and ToggleGroup parted by a vertical Separator.",
+        },
+        {
+          name: "className",
+          type: "string",
+          default: "—",
+          purpose: "Layout only, such as bottom-6 or fixed inset-x-4 bottom-4.",
+        },
+      ],
+      rules: [
+        "Place FloatingBar at the end of the page or scroll container: sticky bottom positioning keeps it 16px above the viewport's foot while scrolling, centred in the content column, and lets it rest below the last block at the bottom.",
+        "Use a ToggleGroup with its default variant (no outline) and spacing={0} inside the bar, so the bar's own 1px hairline frames the group without double borders.",
+        "On narrow screens or touch devices the inner strip scrolls sideways with a scroll-driven edge fade and no visible scrollbar; siyahi-shots checks text inside the bar without flagging page text scrolling behind it.",
+      ],
+      examples: [
+        {
+          name: "floating-bar",
+          caption: "A scrollable dashboard pane with a Nifty 50 label and a 1D–3Y timeframe selector in FloatingBar.",
+        },
+        {
+          name: "floating-bar-scope",
+          caption:
+            "An index Select and timeframe ToggleGroup composed inside FloatingBar, parted by a vertical Separator.",
+        },
+      ],
+    },
   ],
 };

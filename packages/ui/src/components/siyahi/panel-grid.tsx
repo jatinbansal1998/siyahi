@@ -26,7 +26,7 @@ export interface PanelGridProps {
 
 /**
  * Data blocks side by side: chart cards, tables, a MetricStrip. Space parts the blocks, 24px across and 32px down,
- * with no box and no rule. The theme numbers each block's card title 01, 02.
+ * with no box and no rule.
  */
 export function PanelGrid({ columns = 2, children, className }: PanelGridProps) {
   // toArray drops a block a page left out with `cond && <Card />`, which count would still count.

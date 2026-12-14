@@ -316,6 +316,15 @@
       ]
     },
     {
+      "need": "A shared scope or timeframe selector (such as 1D–3Y) that stays in reach while scrolling a long dashboard",
+      "guidance": "`FloatingBar` at the end of the page, with an optional `label` and a `ToggleGroup` (`size=\"sm\" spacing={0}`) or `Select` inside",
+      "components": [
+        "FloatingBar",
+        "ToggleGroup",
+        "Select"
+      ]
+    },
+    {
       "need": "Label and value pairs, such as a record's fields",
       "guidance": "`DataList` and `DataListItem`",
       "components": [
@@ -1198,6 +1207,44 @@
         "Textarea",
         "ToggleGroup",
         "ToggleGroupItem"
+      ]
+    },
+    {
+      "file": "agents/examples/floating-bar-scope.tsx",
+      "components": [
+        "Delta",
+        "FloatingBar",
+        "Select",
+        "SelectContent",
+        "SelectGroup",
+        "SelectItem",
+        "SelectLabel",
+        "SelectTrigger",
+        "SelectValue",
+        "Separator",
+        "ToggleGroup",
+        "ToggleGroupItem",
+        "useFormat"
+      ]
+    },
+    {
+      "file": "agents/examples/floating-bar.tsx",
+      "components": [
+        "Card",
+        "CardContent",
+        "CardDescription",
+        "CardHeader",
+        "CardTitle",
+        "DataList",
+        "DataListItem",
+        "Delta",
+        "FloatingBar",
+        "MetricStrip",
+        "PageSection",
+        "PanelGrid",
+        "ToggleGroup",
+        "ToggleGroupItem",
+        "useFormat"
       ]
     },
     {

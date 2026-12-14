@@ -42,23 +42,11 @@ describe("the look", { timeout: 60_000 }, () => {
     expect(right).toBe(0);
   });
 
-  it("numbers the blocks of a PanelGrid 01 and 02 before their titles", async () => {
-    // The number is ::before content, which only the accessibility tree reads back as text.
-    const cdp = await page.context().newCDPSession(page);
-    const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as {
-      nodes: { role?: { value?: string }; name?: { value?: string } }[];
-    };
-    const numbers = nodes
-      .filter((node) => node.role?.value === "StaticText" && /^\d\d$/.test(node.name?.value ?? ""))
-      .map((node) => node.name?.value);
-    expect(numbers).toEqual(["01", "02"]);
-    const title = example().locator('[data-slot="panel"] [data-slot="card-title"]').first();
-    const before = await title.evaluate((el) => {
-      const pseudo = getComputedStyle(el, "::before");
-      return { font: pseudo.fontFamily, color: pseudo.color };
-    });
-    expect(before.font).toMatch(/^"JetBrains Mono/);
-    expect(before.color).toBe(await token("--link"));
+  it("draws no counter numbers before PanelGrid card titles", async () => {
+    const titles = example().locator('[data-slot="panel"] [data-slot="card-title"]');
+    expect(await titles.count()).toBeGreaterThan(0);
+    const contents = await titles.evaluateAll((els) => els.map((el) => getComputedStyle(el, "::before").content));
+    expect(contents.every((content) => content === "none")).toBe(true);
   });
 
   it("fills the selected toggle with the text colour, so the reader sees which one is on", async () => {

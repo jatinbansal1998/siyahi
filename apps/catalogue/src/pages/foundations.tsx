@@ -104,7 +104,7 @@ export const foundations: Page = {
       title: "Colours",
       lead: "shadcn's neutral greys in both schemes; the scheme follows the device.",
       rules: [
-        "Terminal amber is placed, not spread: links, the eyebrow and panel numbers, and the selected sidebar item. Charts keep their own palette.",
+        "Terminal amber is placed, not spread: links, the eyebrow, and the selected sidebar item. Charts keep their own palette.",
       ],
       body: (
         <div className={grid}>
@@ -228,7 +228,6 @@ export const foundations: Page = {
       rules: [
         "A card drops its fill, ring and padding, so a block's content sits level with the page's text and space parts it from the next: 16px across and 12px down in a PanelGrid. No box cuts off against the page and no rule parts the blocks.",
         "What a block's marks mix into, a forecast's halo, a bar's tint or an exception's wash, is the page colour: --card is set to it.",
-        "Every PanelGrid numbers its blocks' titles 01, 02 in the mono face and the link colour.",
       ],
       examples: [
         {

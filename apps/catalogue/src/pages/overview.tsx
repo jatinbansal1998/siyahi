@@ -11,7 +11,7 @@ const RULES = [
   "Charts are AreaChartCard, BarChartCard or LineChartCard: chart tokens only; the card draws a solid hairline grid and the tooltip, names lines at their ends (a legend below on a phone or for bars), draws bars as tints inside full-colour edges; a range or mode toggle goes top right as its action. Height follows the width unless the page fixes it. Ranked categories are BarList.",
   "Tables are the registry data table, inside a Card: compact rows, number columns right-aligned, a total row in the footer.",
   "Views switch with Tabs; secondary actions are outline buttons with an icon.",
-  "Terminal amber is placed, not spread: links, the eyebrow and panel numbers, and the selected sidebar item. Three meaning colours, positive, negative and a yellow warning, carry gains, losses and caution. Buttons, badges and toggles stay black and white.",
+  "Terminal amber is placed, not spread: links, the eyebrow, and the selected sidebar item. Three meaning colours, positive, negative and a yellow warning, carry gains, losses and caution. Buttons, badges and toggles stay black and white.",
   "Notices are StatusAlert in a tone: information, a warning, an error or a success, the whole card washed in its colour; states are StatusBadge. Never a single coloured edge on any box.",
   "Sizes from the base-nova style, tables denser: open panels parted by space, table rows sized to their content. A terminal: JetBrains Mono, drawn narrow, for the page, tabular figures and small capital labels over data; Geist for sentences.",
   "Indian grouping, compact rupees, IST with zone, signs beside colour, scheme follows the device, reduced motion honoured.",

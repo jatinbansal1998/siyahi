@@ -28,7 +28,10 @@
 // width), no text or control cut off at the side by a box that hides its
 // overflow (a card does; the document scroll check cannot see what it cuts),
 // no two pieces of visible text over each other (the page's, an SVG chart's,
-// and the words a canvas chart draws), and --font as the loaded body font.
+// and the words a canvas chart draws; opaque sticky/floating chrome such as
+// FloatingBar, PageToc and --chrome sit on their own overlay layer so page text
+// scrolling behind them does not count, while text inside the same layer is
+// still checked), and --font as the loaded body font.
 // Exempt from the gutter: content
 // inside a box that scrolls sideways, and anything inside --chrome, which by
 // default is only the shadcn sidebar, flush to the edge by design. The font
@@ -325,6 +328,10 @@ const PROBE = `((chrome) => {
     if (box) texts.push({ el: canvas, text, box });
   }
   // Two lines of one paragraph may touch; text over text needs a third of the shorter one's height and 2px across.
+  // Sticky/floating page chrome (FloatingBar, PageToc and --chrome) sits on its own opaque layer above the scrolling
+  // page: text inside one does not collide with page text behind it, while text inside the same layer still does.
+  const overlay = [chrome, '[data-slot="floating-bar"]', '[data-slot="page-toc"]'].filter(Boolean).join(",");
+  const layerOf = (el) => el.closest(overlay);
   const overlaps = [];
   texts.sort((p, q) => p.box.top - q.box.top);
   for (let i = 0; i < texts.length; i++) {
@@ -333,6 +340,7 @@ const PROBE = `((chrome) => {
       const q = texts[j];
       if (p.el === q.el && p.el.tagName !== "CANVAS") continue;
       if (p.el !== q.el && (p.el.contains(q.el) || q.el.contains(p.el))) continue;
+      if (layerOf(p.el) !== layerOf(q.el)) continue;
       const across = Math.min(p.box.right, q.box.right) - Math.max(p.box.left, q.box.left);
       const down = Math.min(p.box.bottom, q.box.bottom) - Math.max(p.box.top, q.box.top);
       const shorter = Math.min(p.box.bottom - p.box.top, q.box.bottom - q.box.top);

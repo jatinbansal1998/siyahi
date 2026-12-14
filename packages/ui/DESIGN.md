@@ -10,8 +10,8 @@ component; this file says how to use them.
 Colour is placed, not spread. A page is neutral greys plus colour that carries
 a meaning:
 
-- **Terminal amber** is the accent: links, the page's eyebrow and panel
-  numbers, the selected sidebar item and an `accent` `Callout`. Buttons,
+- **Terminal amber** is the accent: links, the page's eyebrow,
+  the selected sidebar item and an `accent` `Callout`. Buttons,
   badges, toggles and focus stay monochrome. Charts keep their own five-hue
   palette, indigo first.
 - **Green and red** mean good news and bad. A signed figure is `Delta`: the figure in the text colour with its
@@ -109,9 +109,6 @@ the page, not bigger type.
   a grid's gaps, a card's title), where the eye reads; more space around the
   rules only floats a block between two lines.
 
-Every `PanelGrid` numbers its blocks 01, 02 before their card title, in the
-mono face and the link colour, so the text can point to one.
-
 ## Shape
 
 - **The look is shadcn's, set by tokens.** Siyahi sets colours, fonts,
@@ -123,7 +120,10 @@ mono face and the link colour, so the text can point to one.
   the theme is square. A part shadcn rounds fully (a dot, a pill, a switch)
   stays round. Never add a `rounded-*` class to a box.
 - **Floating surfaces lie flat.** Nothing casts a drop shadow: every shadow
-  size is transparent.
+  size is transparent. A page-wide control bar (`FloatingBar`) sits on the
+  `--popover` surface inside a 1px `--border` hairline with square corners,
+  sticks near the foot of the viewport as the reader scrolls, and settles at
+  the end of the page without covering the last block.
 - Badges stay boxed (an outline), the primary button and the pressed toggle
   black (white in dark).
 
@@ -136,7 +136,7 @@ download, and Geist is drawn to sit close to it. Figures take tabular digits,
 so they line up in columns. Tables set it at 14px, the page's own size.
 Labels over data (a `MetricStrip` figure's label, a table's column heads, a
 sidebar group's label, a group's label in a menu) are small capitals, muted,
-in JetBrains Mono, as are a `PanelGrid`'s block numbers, the masthead's
+in JetBrains Mono, as are the masthead's
 eyebrow, a chart's notes, a price chart's axes and code: the mono marks what
 labels the data, not the data itself. Other chart axes take the page face,
 which is the face their ticks are measured in. The theme sets every face, so a page writes no
@@ -242,8 +242,8 @@ from the catalogue.
   words: "Export CSV", "Copy order number". A busy button keeps its label as
   "Saving"; a finished one says so briefly, "Copied". An icon-only button names
   its action in `aria-label`: "Refresh". A toggle names its options in words
-  ("Cumulative growth", "Last year"); only a range toggle in a card's header
-  shortens them, to 1M, 6M, 1Y and All. A control disabled for a reason the
+  ("Cumulative growth", "Last year"); only a range toggle in a card's header or
+  a `FloatingBar` shortens them, such as 1D, 1W, 1M, 3M, YTD, 1Y, 3Y and All. A control disabled for a reason the
   page does not show says why beside it, as a chart's Log button does.
 - **Empty, loading and error states say what happened and what to do.** Empty
   names what is missing and why: "No holding matches the search." Loading is

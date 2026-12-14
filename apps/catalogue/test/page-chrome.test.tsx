@@ -78,7 +78,7 @@ describe("page chrome", { timeout: 60_000 }, () => {
     if (route === "inputs/toggle-group") await page.locator('main [data-slot="toggle-group-item"]').first().focus();
     const { lifted, loose } = await page.evaluate((rootSlot) => {
       const main = document.querySelector("main main") ?? document.querySelector("main");
-      const chrome = '[data-slot="page-toc"], header';
+      const chrome = '[data-slot="page-toc"], [data-slot="floating-bar"], header';
       // The slot of the nearest isolated ancestor, or "nothing".
       const isolatedBy = (el: Element): string => {
         for (let node = el.parentElement; node && node !== main; node = node.parentElement) {
