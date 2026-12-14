@@ -234,9 +234,13 @@ export interface TimeSeriesChartProps {
   "aria-label"?: string | undefined;
 }
 
-// The time axis is held at a fixed height and the library divides panes by 1px, so each legend's top is known.
+// The time axis is held at a fixed height and the library divides panes by 1px, so each lower pane's legend top is known.
 const LEGEND_ROW = 16;
 const LEGEND_GAP = 4;
+/** Height of the first pane's horizontal legend strip plus its bottom gap (16px row + 8px mb-2), used to size placeholders. */
+const TOP_LEGEND_STRIP = LEGEND_ROW + 8;
+/** Small top inset inside the first pane's canvas for notes and divider labels now that its legend sits above the plot. */
+const FIRST_PANE_TOP = 4;
 const TIME_AXIS = 28;
 const DIVIDER = 1;
 const LATER_PANE = 120;
@@ -267,8 +271,13 @@ type Kind = keyof typeof SERIES;
 type Events = TimeSeriesChartProps["events"];
 type Dividers = TimeSeriesChartProps["dividers"];
 
-// One legend line per series, as TradingView stacks them, so a phone never wraps one over the lines.
-const legendHeight = (series: TimeSeriesChartSeries[]) => 2 * LEGEND_GAP + series.length * LEGEND_ROW;
+// Pane 0's legend sits above the plot canvas in document flow, so it needs only a tiny top inset inside the canvas.
+// Lower panes keep a compact horizontal wrapping legend inside their top margin (1 row wide, wrapping on phones).
+function paneLegendReserve(p: number, series: TimeSeriesChartSeries[], width: number): number {
+  if (p === 0) return FIRST_PANE_TOP;
+  const rows = width > 0 && width < NARROW ? series.length : Math.ceil(series.length / 4);
+  return 2 * LEGEND_GAP + rows * LEGEND_ROW;
+}
 
 const paneHeights = (panes: TimeSeriesChartPane[], width: number) =>
   panes.map(
@@ -464,6 +473,8 @@ class Drawing {
   private hidden: ReadonlySet<string> = EMPTY_HIDDEN;
   private range: TimeSeriesChartView = "All";
   private spaceAfter = 0;
+  /** The chart's last laid-out width, used to reserve room for lower panes' horizontal legends. */
+  private width = 0;
   /** The plot is too narrow for a candlestick's four prices in its legend. */
   private narrow = false;
   /** When the reader last dragged, pinched or turned the wheel over the plot, to tell their zoom from the chart's own. */
@@ -645,6 +656,7 @@ class Drawing {
 
   layout(panes: TimeSeriesChartPane[], width: number, scale: AxisScale) {
     if (this.removed) return;
+    this.width = width;
     if (this.narrow !== width < NARROW) {
       this.narrow = width < NARROW;
       this.onValues(this.read());
@@ -655,11 +667,12 @@ class Drawing {
       const series = panes[p]?.series;
       if (!height || !series) return;
       pane.setStretchFactor(height);
-      const legend = legendHeight(series);
       // Volume bars stand on the pane's floor, as a bar's length is its value.
       const bars = series.some(({ type }) => type === "histogram");
+      // Pane 0's legend sits above the canvas so its series keep a light 8% top margin instead of losing height to labels.
+      const top = p === 0 ? 0.08 : paneLegendReserve(p, series, width) / height;
       pane.priceScale("right").applyOptions({
-        scaleMargins: { top: legend / height, bottom: bars ? 0 : 0.1 },
+        scaleMargins: { top, bottom: bars ? 0 : 0.1 },
         mode: p === 0 && scale === "log" ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal,
       });
     });
@@ -686,7 +699,8 @@ class Drawing {
         this.lines[p]?.[s]?.applyOptions(seriesColors(item, color));
         this.marks[p]?.[s]?.setMarkers(this.hidden.has(item.label) ? [] : marks(item, color));
       });
-      this.notes[p]?.set(notes(this.panes, this.events, p), muted, legendHeight(series));
+      const reserve = paneLegendReserve(p, series, this.width);
+      this.notes[p]?.set(notes(this.panes, this.events, p), muted, reserve);
       this.trendLines[p]?.set(
         trendLines.map(({ from, to, extend = false }) => ({
           from: { time: chartTime(from.time), value: from.value },
@@ -696,11 +710,11 @@ class Drawing {
         muted,
       );
       this.sessions[p]?.set(this.dayStarts, color("--border"));
-      this.dividers[p]?.set(dividers, halo, legendHeight(series), p === 0);
+      this.dividers[p]?.set(dividers, halo, reserve, p === 0);
       this.periods[p]?.set(
         periods(pane),
         { fill: color("--muted"), edge: color("--border"), text: muted, halo },
-        legendHeight(series),
+        reserve,
       );
       // Drawn afresh each time on the first visible series: the library measures a level's label once, and hides
       // price lines on a series whose visibility is false.
@@ -902,6 +916,49 @@ export function TimeSeriesChart({
   const tops = heights.map((_, p) => heights.slice(0, p).reduce((top, height) => top + height + DIVIDER, 0));
   const height = heights.reduce((sum, paneHeight) => sum + paneHeight + DIVIDER, -DIVIDER) + TIME_AXIS;
   const dates = timeLabels(locale, typeof panes[0]?.series[0]?.data[0]?.time === "number");
+  const legendItems = (pane: TimeSeriesChartPane, p: number) => {
+    const interactive = toggleSeries && pane.series.length > 1;
+    return pane.series.map((series, s) => {
+      const visible = !hiddenLabels.has(series.label);
+      const dot = visible ? swatch(series) : hollowSwatch(series);
+      const value = visible ? values[p]?.[s] : "—";
+      const rangeChange = visible ? rangeChanges[p]?.[s] : null;
+      return (
+        <li key={series.label} className="flex h-4 items-center gap-1.5 whitespace-nowrap">
+          {interactive ? (
+            <button
+              type="button"
+              aria-pressed={visible}
+              onClick={() => toggle(series.label)}
+              className="pointer-events-auto flex h-4 cursor-pointer items-center gap-1.5 text-left whitespace-nowrap"
+            >
+              <span className="size-2 shrink-0" style={dot} />
+              <span className={visible ? "text-muted-foreground" : "text-muted-foreground line-through"}>
+                {series.label}
+              </span>
+              <span className={visible ? "tabular-nums" : "text-muted-foreground tabular-nums"}>{value}</span>
+              {rangeChange && (
+                <span data-slot="time-series-chart-range-change" className="text-muted-foreground tabular-nums">
+                  {rangeChange}
+                </span>
+              )}
+            </button>
+          ) : (
+            <>
+              <span className="size-2 shrink-0" style={dot} />
+              <span className="text-muted-foreground">{series.label}</span>
+              <span className="tabular-nums">{value}</span>
+              {rangeChange && (
+                <span data-slot="time-series-chart-range-change" className="text-muted-foreground tabular-nums">
+                  {rangeChange}
+                </span>
+              )}
+            </>
+          )}
+        </li>
+      );
+    });
+  };
   return (
     <>
       <div
@@ -909,78 +966,40 @@ export function TimeSeriesChart({
         data-slot="time-series-chart"
         role={label ? "figure" : undefined}
         aria-label={label}
-        className="relative w-full font-mono text-xs"
-        style={{ height }}
+        className="w-full font-mono text-xs"
       >
         {placeholder ? (
-          <div data-slot="chart-placeholder" className="flex h-full items-center justify-center">
+          <div
+            data-slot="chart-placeholder"
+            className="flex items-center justify-center"
+            style={{ height: height + (panes[0] ? TOP_LEGEND_STRIP : 0) }}
+          >
             {placeholder}
           </div>
         ) : (
           <>
-            <div ref={setPlot} className="absolute inset-0" />
-            {panes.map((pane, p) => {
-              const interactive = toggleSeries && pane.series.length > 1;
-              return (
-                <ul
-                  // Panes are told apart by place: two may hold series of the same names.
-                  // oxlint-disable-next-line react/no-array-index-key
-                  key={p}
-                  data-slot="time-series-chart-legend"
-                  className="pointer-events-none absolute left-1 z-10"
-                  style={{ top: (tops[p] ?? 0) + LEGEND_GAP }}
-                >
-                  {pane.series.map((series, s) => {
-                    const visible = !hiddenLabels.has(series.label);
-                    const dot = visible ? swatch(series) : hollowSwatch(series);
-                    const value = visible ? values[p]?.[s] : "—";
-                    const rangeChange = visible ? rangeChanges[p]?.[s] : null;
-                    return (
-                      <li key={series.label} className="flex h-4 items-center gap-1.5 whitespace-nowrap">
-                        {interactive ? (
-                          <button
-                            type="button"
-                            aria-pressed={visible}
-                            onClick={() => toggle(series.label)}
-                            className="pointer-events-auto flex h-4 cursor-pointer items-center gap-1.5 text-left whitespace-nowrap"
-                          >
-                            <span className="size-2 shrink-0" style={dot} />
-                            <span className={visible ? "text-muted-foreground" : "text-muted-foreground line-through"}>
-                              {series.label}
-                            </span>
-                            <span className={visible ? "tabular-nums" : "text-muted-foreground tabular-nums"}>
-                              {value}
-                            </span>
-                            {rangeChange && (
-                              <span
-                                data-slot="time-series-chart-range-change"
-                                className="text-muted-foreground tabular-nums"
-                              >
-                                {rangeChange}
-                              </span>
-                            )}
-                          </button>
-                        ) : (
-                          <>
-                            <span className="size-2 shrink-0" style={dot} />
-                            <span className="text-muted-foreground">{series.label}</span>
-                            <span className="tabular-nums">{value}</span>
-                            {rangeChange && (
-                              <span
-                                data-slot="time-series-chart-range-change"
-                                className="text-muted-foreground tabular-nums"
-                              >
-                                {rangeChange}
-                              </span>
-                            )}
-                          </>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              );
-            })}
+            {panes[0] && (
+              <ul data-slot="time-series-chart-legend" className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                {legendItems(panes[0], 0)}
+              </ul>
+            )}
+            <div className="relative w-full" style={{ height }}>
+              <div ref={setPlot} className="absolute inset-0" />
+              {panes.slice(1).map((pane, offset) => {
+                const p = offset + 1;
+                return (
+                  <ul
+                    // Panes are told apart by place: two may hold series of the same names.
+                    key={p}
+                    data-slot="time-series-chart-legend"
+                    className="pointer-events-none absolute right-16 left-1 z-10 flex flex-wrap items-center gap-x-4 gap-y-0.5"
+                    style={{ top: (tops[p] ?? 0) + LEGEND_GAP }}
+                  >
+                    {legendItems(pane, p)}
+                  </ul>
+                );
+              })}
+            </div>
           </>
         )}
       </div>

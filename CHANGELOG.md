@@ -2,6 +2,10 @@
 
 ## 0.1.9
 
+- `TimeSeriesChart` now renders the first pane's legend in a horizontal wrapping
+  strip above the plot canvas (rather than stacked vertically over the top-left
+  gridlines and curves) and lays out lower panes' legends horizontally so
+  multi-series charts keep their full plot height without overlap.
 - `TimeSeriesChart` and `TimeSeriesChartCard` accept `showRangeChange` (on the
   chart/card or per pane) to compute and display each positive series'
   visible-range percentage change in the legend using `signed()`, updating live

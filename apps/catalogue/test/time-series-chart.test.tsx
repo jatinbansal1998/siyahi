@@ -193,11 +193,13 @@ async function paneDrawing(index: number, texts: string[]) {
         }),
     );
     const legend = root.querySelector<HTMLElement>('[data-slot="time-series-chart-legend"]');
+    const cellRect = cell.getBoundingClientRect();
+    const legendRect = legend?.getBoundingClientRect();
     return {
       texts: [...written.values()],
       lines: strokes.filter(inPane).map(({ points }) => points.map(([x, y]): Point => [css(x), css(y)])),
       width: cell.clientWidth,
-      legendBottom: (legend?.offsetTop ?? 0) + (legend?.offsetHeight ?? 0),
+      legendBottom: legendRect ? Math.max(0, legendRect.bottom - cellRect.top) : 0,
     };
   }, texts);
 }
@@ -281,7 +283,7 @@ const rangeChanges = (index: number) =>
   plot(index).locator('[data-slot="time-series-chart-range-change"]').allInnerTexts();
 
 describe("TimeSeriesChart", { timeout: 60_000 }, () => {
-  it("draws each pane at the height the page gives it, over one time axis, with its legend at its top", async () => {
+  it("draws each pane at the height the page gives it, over one time axis, with pane 0's legend above the plot and lower panes' at their top", async () => {
     // The library lays out a table: a row per pane, a 1px divider between them, and the time axis last.
     await expect
       .poll(() =>
@@ -290,9 +292,13 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
           .evaluateAll((rows) => rows.map((row) => row.clientHeight)),
       )
       .toEqual([180, 1, 120, 1, 120, 28]);
-    expect(await legends().evaluateAll((lists) => lists.map((list) => (list as HTMLElement).offsetTop))).toEqual([
-      4, 185, 306,
-    ]);
+    // Pane 0's legend sits cleanly above the chart canvas (never over its lines); lower panes sit at their top.
+    const topLegend = await legends().first().boundingBox();
+    const canvasTop = (await chart().locator("table").boundingBox())!.y;
+    expect(topLegend!.y + topLegend!.height).toBeLessThanOrEqual(canvasTop);
+    expect(
+      await legends().evaluateAll((lists) => lists.slice(1).map((list) => (list as HTMLElement).offsetTop)),
+    ).toEqual([185, 306]);
   });
 
   it("gives every line's latest value, the hovered date's in every pane, and the latest again off the chart", async () => {
