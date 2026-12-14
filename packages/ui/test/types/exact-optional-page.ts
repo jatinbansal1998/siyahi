@@ -111,3 +111,11 @@ export const timeSeriesCard = {
   yScaleToggle: loss ? true : undefined,
   stale: loss ? "3 Nov" : undefined,
 } satisfies ui.TimeSeriesChartCardProps;
+
+export const floatingBar = {
+  "aria-label": "Timeframe",
+  "aria-controls": label,
+  label,
+  className: label,
+  children: null,
+} satisfies ui.FloatingBarProps;

@@ -291,6 +291,30 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     expect(run.output).toContain('text "entries allowed" overlaps "out"');
   });
 
+  it("ignores page text behind a floating bar, while still failing overlapping text inside the bar", async () => {
+    const clean = await shoot(
+      `<main style="padding:16px"><h1>Dashboard</h1>
+        ${Array.from({ length: 40 }, (_, i) => `<p style="margin:16px 0">Section ${i + 1} figure for the period</p>`).join("")}
+        <div role="toolbar" data-slot="floating-bar" style="position:sticky;bottom:16px;margin:0 auto;width:fit-content;background:#fff;border:1px solid #000;padding:4px 8px">
+          <span>Nifty 50</span> <button>1D</button> <button>1Y</button>
+        </div></main>`,
+      PAGE_FONT,
+      ["--widths", "390"],
+    );
+    expect(clean.status, clean.output).toBe(0);
+    const broken = await shoot(
+      `<main style="padding:16px"><h1>Dashboard</h1>
+        <div role="toolbar" data-slot="floating-bar" style="position:relative;height:40px">
+          <span style="position:absolute;left:8px;top:8px">Nifty 50</span>
+          <span style="position:absolute;left:20px;top:10px">1Y</span>
+        </div></main>`,
+      PAGE_FONT,
+      ["--widths", "390"],
+    );
+    expect(broken.status, broken.output).toBe(1);
+    expect(broken.output).toContain('text "Nifty 50" overlaps "1Y"');
+  });
+
   it("fails words a canvas draws over each other, and forgets those a later fill covered", async () => {
     const overlapping = await shoot(canvasPage(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);`), PAGE_FONT, [
       "--widths",

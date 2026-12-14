@@ -1,0 +1,61 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { FloatingBar } from "../src/components/siyahi/floating-bar";
+import { ToggleGroup, ToggleGroupItem } from "../src/components/ui/toggle-group";
+import { mount } from "./render";
+
+describe("FloatingBar", () => {
+  it("renders a labelled horizontal toolbar with an optional scope label and vertical separator", async () => {
+    await mount(
+      <FloatingBar aria-label="Dashboard timeframe" aria-controls="dashboard-body" label="Nifty 50">
+        <ToggleGroup defaultValue={["1Y"]} size="sm" spacing={0} aria-label="Timeframe">
+          <ToggleGroupItem value="1D">1D</ToggleGroupItem>
+          <ToggleGroupItem value="1Y">1Y</ToggleGroupItem>
+        </ToggleGroup>
+      </FloatingBar>,
+    );
+    const toolbar = document.querySelector('[role="toolbar"]') as HTMLElement | null;
+    expect(toolbar).not.toBeNull();
+    expect(toolbar?.getAttribute("data-slot")).toBe("floating-bar");
+    expect(toolbar?.getAttribute("aria-label")).toBe("Dashboard timeframe");
+    expect(toolbar?.getAttribute("aria-controls")).toBe("dashboard-body");
+    expect(toolbar?.getAttribute("aria-orientation")).toBe("horizontal");
+    expect(toolbar?.querySelector('[data-slot="floating-bar-label"]')?.textContent).toBe("Nifty 50");
+    const separator = toolbar?.querySelector('[role="separator"]');
+    expect(separator?.getAttribute("aria-orientation")).toBe("vertical");
+  });
+
+  it("omits the label and separator when no label is given", async () => {
+    await mount(
+      <FloatingBar aria-label="Timeframe">
+        <ToggleGroup defaultValue={["1M"]} size="sm" spacing={0} aria-label="Timeframe">
+          <ToggleGroupItem value="1M">1M</ToggleGroupItem>
+        </ToggleGroup>
+      </FloatingBar>,
+    );
+    expect(document.querySelector('[data-slot="floating-bar-label"]')).toBeNull();
+    expect(document.querySelector('[data-slot="floating-bar-separator"]')).toBeNull();
+  });
+
+  it("keeps one roving tab stop across a ToggleGroup and notifies changes on click", async () => {
+    const onChange = vi.fn();
+    await mount(
+      <FloatingBar aria-label="Timeframe" label="Nifty 50">
+        <ToggleGroup value={["1M"]} onValueChange={([next]) => next && onChange(next)} size="sm" spacing={0}>
+          <ToggleGroupItem value="1D">1D</ToggleGroupItem>
+          <ToggleGroupItem value="1M">1M</ToggleGroupItem>
+          <ToggleGroupItem value="1Y">1Y</ToggleGroupItem>
+        </ToggleGroup>
+      </FloatingBar>,
+    );
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-slot="toggle-group-item"]')];
+    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+    // Base UI Toolbar + ToggleGroup shares one roving tab stop: exactly one item has tabIndex 0.
+    expect(buttons.filter((b) => b.tabIndex === 0)).toHaveLength(1);
+    await act(async () => {
+      buttons[2]!.click();
+    });
+    expect(onChange).toHaveBeenCalledWith("1Y");
+  });
+});

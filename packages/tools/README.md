@@ -213,8 +213,10 @@ page never scrolls sideways in that case, so the scroll check cannot see it. It
 also fails when one piece of visible text sits over another, such as a chart
 label over a legend: lines of page text, SVG text, and the words a canvas chart
 draws (TimeSeriesChart's labels) all count. It names both and where they meet,
-`text "entries allowed" overlaps "out" at 312,540`. Text cut off by its box, and
-lines of one paragraph that only touch, do not count. A page that names its font
+`text "entries allowed" overlaps "out" at 312,540`. Text cut off by its box,
+lines of one paragraph that only touch, and page text scrolling behind opaque
+floating chrome (`FloatingBar`, `PageToc` and `--chrome`) do not count; text
+inside the same floating bar is still checked against itself. A page that names its font
 and loads none fails. Content that
 scrolls sideways inside its own box is exempt from the gutter, and so is
 anything inside `--chrome` (by default the shadcn sidebar, which sits flush to

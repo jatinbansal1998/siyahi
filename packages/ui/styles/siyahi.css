@@ -2,7 +2,7 @@
  * Siyahi theme: the only file in the package that holds colour values.
  * The Apple system face (Geist where there is none) with mono labels over data, shadcn/ui `neutral` greys for both
  * schemes, and
- * terminal amber placed, not spread: links, the eyebrow and panel numbers and
+ * terminal amber placed, not spread: links, the eyebrow and
  * the selected sidebar item's text. Buttons, badges, toggles and focus stay
  * monochrome, where black and white read strongest. Plus three meaning
  * colours and a five-hue chart palette. `packages/tools/contrast.mjs` checks every value
@@ -59,7 +59,7 @@
     -apple-system, BlinkMacSystemFont, "Geist Variable", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
   /*
    * JetBrains Mono, drawn at 92.3% of the font size (jetbrains-mono.css), so a character is 0.554em wide: 6.65px at
-   * 12px. Labels over data, panel numbers, chart notes, a price chart's axes and code take it. Its rupee sign is Geist Mono's, as JetBrains
+   * 12px. Labels over data, chart notes, a price chart's axes and code take it. Its rupee sign is Geist Mono's, as JetBrains
    * Mono has none. 55KB for every weight.
    */
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono Fallback", ui-monospace, monospace;
@@ -722,28 +722,6 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
 }
 
 /*
- * Panels in a PanelGrid are numbered 01, 02 before their title, in the mono
- * face and the link colour, so the text can point to one. A panel without a
- * card title, such as a MetricStrip with none, takes no number. The panel
- * counts, not the title: a card header is a size container, whose style
- * containment would keep each title's count to itself.
- */
-[data-slot="panel-grid"] {
-  counter-reset: panel;
-}
-[data-slot="panel"]:has(> [data-slot="card"] > [data-slot="card-header"] > [data-slot="card-title"]) {
-  counter-increment: panel;
-}
-[data-slot="panel"] > [data-slot="card"] > [data-slot="card-header"] > [data-slot="card-title"]::before {
-  content: counter(panel, decimal-leading-zero);
-  @apply font-mono text-2xs font-medium text-link;
-  letter-spacing: 0.04em;
-  margin-inline-end: 0.7em;
-  position: relative;
-  top: -0.12em;
-}
-
-/*
  * The opaque fill a data table's sticky header and pinned cells paint, so rows scrolling under them stay hidden: the
  * page, which a card does not cover.
  */
@@ -903,10 +881,26 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
 }
 
 /*
- * A table, or a page's section strip, that scrolls sideways fades at the edge
+ * A FloatingBar sits 16px above the viewport's foot (more on phones with a home indicator), scrolls its controls
+ * sideways without a visible scrollbar when they exceed a narrow screen, and centres any vertical Separator placed
+ * between controls.
+ */
+[data-slot="floating-bar"] {
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+[data-slot="floating-bar-content"] {
+  scrollbar-width: none;
+}
+[data-slot="floating-bar-content"] > [data-slot="separator"][data-orientation="vertical"] {
+  height: 1rem;
+  align-self: center;
+}
+
+/*
+ * A table, a page's section strip, or a floating bar that scrolls sideways fades at the edge
  * with more behind it,
  * so a phone reader sees there is more without a visible scrollbar. The fade
- * follows the scroll position; a table that fits has no timeline and no fade.
+ * follows the scroll position; one that fits has no timeline and no fade.
  */
 @property --table-fade-start {
   syntax: "<length>";
@@ -934,7 +928,7 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
   }
 }
 @layer base {
-  :is([data-slot="table-container"], [data-slot="page-toc"] > div) {
+  :is([data-slot="table-container"], [data-slot="page-toc"] > div, [data-slot="floating-bar-content"]) {
     mask-image: linear-gradient(
       to right,
       rgb(0 0 0 / 0.2),
@@ -947,7 +941,7 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
   }
   /* Scroll position, not motion: the reduced-motion reset above must not collapse it. */
   @media (prefers-reduced-motion: reduce) {
-    :is([data-slot="table-container"], [data-slot="page-toc"] > div) {
+    :is([data-slot="table-container"], [data-slot="page-toc"] > div, [data-slot="floating-bar-content"]) {
       animation-duration: auto !important;
     }
   }
