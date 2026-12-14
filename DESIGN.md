@@ -297,6 +297,12 @@ from the catalogue.
   whose ticks sit on the bucket edges they name, never in a bucket's middle.
   Each is named beside its line, on the side where the name stays on the
   plot and crosses no other mark, and its value is written under the chart.
+- **Trajectories and quadrant washes on `ScatterChartCard`.** Points moving
+  over periods (such as a Relative Rotation Graph) take a `trail` ordered
+  oldest to newest into the head dot, with progressive trail dots; hovering or
+  selecting one point dims the other trails. Quadrants with distinct meanings
+  may take `tones` for a faint `--wash` per quadrant (matching the contrast bar
+  in light and dark) that also colours dots and trails inside each quadrant.
 - **Forecast and today.** `forecastFrom` dashes every line from that point,
   hatches the stretch faintly behind lines on card-coloured halos, labels it
   FORECAST and hollows the end dots (a stack keeps solid edges and no hatching:
@@ -340,7 +346,10 @@ from the catalogue.
   "accent"` for a single standout seam, muted by default). When a chart
   compares several strategies or benchmarks across panes, `toggleSeries` turns
   each multi-series legend row into a button that hides or shows matching
-  series across panes while keeping zoom. A strategy's profit and how far it sits
+  series across panes while keeping zoom. On positive series (prices, Base=100
+  indices, equity curves), `showRangeChange` prints each series' visible-range
+  percentage change in the legend using `signed()`, updated live as the reader
+  switches range, zooms or pans. A strategy's profit and how far it sits
   below its best go in two panes of one chart, the fall from `drawdowns()`
   in points as a baseline from zero. Months, categories, bars,
   stacks and forecasts stay with the other chart cards.

@@ -134,6 +134,19 @@ const PAIRS = [
     { fg: "muted-foreground", bg: wash, min: TEXT },
     { fg: "positive", bg: wash, min: MARK },
     { fg: "negative", bg: wash, min: MARK },
+    { fg: "warning", bg: wash, min: MARK },
+    { fg: "link", bg: wash, min: MARK },
+    { fg: "chart-1", bg: wash, min: MARK },
+  ]),
+  // ScatterChartCard quadrant washes (positive, accent/link, neutral via muted@40, plus negative and warning above):
+  // text labels, muted corner names, and tone-coloured dots and trails all read over every quadrant wash.
+  ...["positive@wash", "link@wash", "muted@40"].flatMap((wash) => [
+    { fg: "foreground", bg: wash, min: TEXT },
+    { fg: "muted-foreground", bg: wash, min: TEXT },
+    { fg: "positive", bg: wash, min: MARK },
+    { fg: "negative", bg: wash, min: MARK },
+    { fg: "warning", bg: wash, min: MARK },
+    { fg: "link", bg: wash, min: MARK },
     { fg: "chart-1", bg: wash, min: MARK },
   ]),
   ...["negative", "warning"].map((tone) => ({

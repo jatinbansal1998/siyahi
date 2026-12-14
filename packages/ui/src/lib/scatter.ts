@@ -1,4 +1,5 @@
 import type { AxisScale } from "@siyahi/ui/lib/ticks";
+import type { Tone } from "@siyahi/ui/lib/tone";
 
 export interface Box {
   x: number;
@@ -31,19 +32,31 @@ export interface LabelType {
   measure: (text: string) => number;
 }
 
+/** One historical position along a point's trajectory, ordered oldest to newest. */
+export interface ScatterTrailStep {
+  x: number;
+  y: number;
+  /** Optional period label for this step, such as "Q1" or "4 wk ago". */
+  label?: string | undefined;
+}
+
+export type ScatterQuadrant = "topLeft" | "topRight" | "bottomLeft" | "bottomRight";
+
 // Chromium lays a line of Geist in a box 4/3 of its size, from the size above the baseline to a third of it below.
 // A label's box is that line, a little wider than its text for the halo around it.
 const HALO = 2;
 const GAP = 4;
+// Keep a 2px margin between neighbouring label boxes so tiny canvas-vs-SVG glyph width differences never overlap.
+const LABEL_PAD = 2;
 
-const overlaps = (a: Box, b: Box) =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const overlaps = (a: Box, b: Box, pad = 0) =>
+  a.x < b.x + b.width + pad && b.x < a.x + a.width + pad && a.y < b.y + b.height + pad && b.y < a.y + a.height + pad;
 
 /**
  * Names beside dots, in the candidates' order, up to `limit`: each tries the right of its dot, then the left, above,
- * below and the four corners, and takes the first spot inside the plot that covers no other label, no other dot and
- * nothing `reserved` (such as a quadrant's name). A name that finds no spot is left to the tooltip, so labels never sit
- * on top of each other.
+ * below, the four corners, and clamped above/below for long names near the plot's side edges, taking the first spot
+ * inside the plot that covers no other label, no other dot and nothing `reserved` (such as a quadrant's name). A name
+ * that finds no spot is left to the tooltip, so labels never sit on top of each other.
  */
 export function placeLabels(
   candidates: readonly LabelCandidate[],
@@ -62,15 +75,23 @@ export function placeLabels(
   for (const { key, text, cx, cy, r: radius } of candidates) {
     if (placed.length >= limit) break;
     const width = measure(text) + HALO * 2;
+    const centeredX = cx - width / 2;
+    const clampedX = Math.max(plot.x, Math.min(plot.x + plot.width - width, centeredX));
     const spots: Box[] = [
       { x: cx + radius + GAP, y: cy - line / 2, width, height: line },
       { x: cx - radius - GAP - width, y: cy - line / 2, width, height: line },
-      { x: cx - width / 2, y: cy - radius - GAP - line, width, height: line },
-      { x: cx - width / 2, y: cy + radius + GAP, width, height: line },
+      { x: centeredX, y: cy - radius - GAP - line, width, height: line },
+      { x: centeredX, y: cy + radius + GAP, width, height: line },
       { x: cx + radius, y: cy - radius - line, width, height: line },
       { x: cx - radius - width, y: cy - radius - line, width, height: line },
       { x: cx + radius, y: cy + radius, width, height: line },
       { x: cx - radius - width, y: cy + radius, width, height: line },
+      ...(width <= plot.width && clampedX !== centeredX
+        ? [
+            { x: clampedX, y: cy - radius - GAP - line, width, height: line },
+            { x: clampedX, y: cy + radius + GAP, width, height: line },
+          ]
+        : []),
     ];
     const spot = spots.find(
       (box) =>
@@ -78,7 +99,7 @@ export function placeLabels(
         box.y >= plot.y &&
         box.x + box.width <= plot.x + plot.width &&
         box.y + box.height <= plot.y + plot.height &&
-        !taken.some((other) => overlaps(box, other)) &&
+        !taken.some((other) => overlaps(box, other, LABEL_PAD)) &&
         !dots.some((dot) => dot.key !== key && overlaps(box, dot.box)),
     );
     if (!spot) continue;
@@ -89,8 +110,9 @@ export function placeLabels(
 }
 
 /**
- * Splits the plot into four at a value on each axis, such as zero, with an optional name in each corner. On a log
- * axis that value must be above zero, or no split is drawn. A name that does not fit its quadrant in two lines is left out.
+ * Splits the plot into four at a value on each axis, such as zero, with an optional name and surface wash tone in each
+ * corner. On a log axis that value must be above zero, or no split is drawn. A name that does not fit its quadrant in
+ * two lines is left out.
  */
 export interface ScatterQuadrants {
   x: number;
@@ -103,9 +125,22 @@ export interface ScatterQuadrants {
         bottomRight?: string | undefined;
       }
     | undefined;
+  /**
+   * Subtle surface wash per quadrant matching DESIGN.md contrast rules, and colours each point and its trail by the
+   * quadrant its head sits in.
+   */
+  tones?:
+    | {
+        topLeft?: Tone | undefined;
+        topRight?: Tone | undefined;
+        bottomLeft?: Tone | undefined;
+        bottomRight?: Tone | undefined;
+      }
+    | undefined;
 }
 
 export type QuadrantLabels = ScatterQuadrants["labels"];
+export type QuadrantTones = ScatterQuadrants["tones"];
 
 const fits = (scale: AxisScale, at: number) => scale === "linear" || at > 0;
 
@@ -117,6 +152,55 @@ export function quadrantSplit(
 ): ScatterQuadrants | undefined {
   if (!quadrants || !Number.isFinite(quadrants.x) || !Number.isFinite(quadrants.y)) return undefined;
   return fits(xScale, quadrants.x) && fits(yScale, quadrants.y) ? quadrants : undefined;
+}
+
+/** Which quadrant a point sits in relative to `split`. Values on the split line belong to the top / right side. */
+export function quadrantOf(point: { x: number; y: number }, split: { x: number; y: number }): ScatterQuadrant {
+  const right = point.x >= split.x;
+  const top = point.y >= split.y;
+  if (top) return right ? "topRight" : "topLeft";
+  return right ? "bottomRight" : "bottomLeft";
+}
+
+export interface QuadrantRect extends Box {
+  quadrant: ScatterQuadrant;
+  tone: Tone;
+}
+
+/** Pixel rectangles for each quadrant that sets a tone, clamped inside `plot`. */
+export function quadrantRects(plot: Box, split: { x: number; y: number } | null, tones: QuadrantTones): QuadrantRect[] {
+  if (!split || !tones) return [];
+  const sx = Math.max(plot.x, Math.min(plot.x + plot.width, split.x));
+  const sy = Math.max(plot.y, Math.min(plot.y + plot.height, split.y));
+  const boxes: readonly [ScatterQuadrant, Box][] = [
+    ["topLeft", { x: plot.x, y: plot.y, width: sx - plot.x, height: sy - plot.y }],
+    ["topRight", { x: sx, y: plot.y, width: plot.x + plot.width - sx, height: sy - plot.y }],
+    ["bottomLeft", { x: plot.x, y: sy, width: sx - plot.x, height: plot.y + plot.height - sy }],
+    ["bottomRight", { x: sx, y: sy, width: plot.x + plot.width - sx, height: plot.y + plot.height - sy }],
+  ];
+  return boxes.flatMap(([quadrant, box]) => {
+    const tone = tones[quadrant];
+    if (!tone || box.width <= 0 || box.height <= 0) return [];
+    return [{ quadrant, tone, ...box }];
+  });
+}
+
+/**
+ * Valid trajectory steps ordered oldest to newest, always ending at `(point.x, point.y)`. Returns an empty list when
+ * the point has no multi-step trail to connect.
+ */
+export function trailSteps(point: {
+  x: number;
+  y: number | null;
+  trail?: readonly ScatterTrailStep[] | undefined;
+}): ScatterTrailStep[] {
+  if (point.y === null || !point.trail?.length) return [];
+  const valid = point.trail.filter((step) => Number.isFinite(step.x) && Number.isFinite(step.y));
+  if (valid.length === 0) return [];
+  const last = valid.at(-1)!;
+  const endsAtHead = Math.abs(last.x - point.x) <= 1e-9 && Math.abs(last.y - point.y) <= 1e-9;
+  const path = endsAtHead ? valid : [...valid, { x: point.x, y: point.y }];
+  return path.length >= 2 ? path : [];
 }
 
 /** The largest sized dot; the smallest stays big enough to see and to tap. */

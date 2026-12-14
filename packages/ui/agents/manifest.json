@@ -93,6 +93,14 @@
       ]
     },
     {
+      "need": "A multi-horizon performance heatmap with a benchmark row at the top, quadrant or regime status badges and sortable horizon columns",
+      "guidance": "`ChangeGrid` in a `Card` with untinted `headerRows`, per-row `status: { label, tone? }`, `statusLabel` and `sortable`",
+      "components": [
+        "ChangeGrid",
+        "Card"
+      ]
+    },
+    {
       "need": "Each item's value at two points or against a benchmark, such as share of sales last year and this, or our mix against the market's",
       "guidance": "`SlopeChart` in a `Card`, with the few lines that matter `highlighted`",
       "components": [
@@ -225,6 +233,13 @@
       ]
     },
     {
+      "need": "Comparing indexed prices or equity curves with live visible-range percentage change in the legend as the reader switches range, zooms or pans",
+      "guidance": "`TimeSeriesChartCard` with `showRangeChange` (on the card or per pane) and `rangeToggle`",
+      "components": [
+        "TimeSeriesChartCard"
+      ]
+    },
+    {
       "need": "An app shell with multiple titled navigation sections in the sidebar",
       "guidance": "`AppSidebar` with `navGroups` inside `SidebarProvider`",
       "components": [
@@ -249,6 +264,13 @@
     {
       "need": "Items sorted into four groups by two signed changes, weighted by size, such as products by price change and sales change, sized by revenue",
       "guidance": "`ScatterChartCard` with `quadrants` and each point's `size`",
+      "components": [
+        "ScatterChartCard"
+      ]
+    },
+    {
+      "need": "Multi-period trajectories across four named and tinted quadrants, such as a Relative Rotation Graph of sectors",
+      "guidance": "`ScatterChartCard` with each point's `trail` (oldest to newest) and `quadrants={{ x, y, labels, tones }}`",
       "components": [
         "ScatterChartCard"
       ]
@@ -741,6 +763,17 @@
     },
     {
       "file": "agents/examples/change-grid-costs.tsx",
+      "components": [
+        "Card",
+        "CardContent",
+        "CardDescription",
+        "CardHeader",
+        "CardTitle",
+        "ChangeGrid"
+      ]
+    },
+    {
+      "file": "agents/examples/change-grid-heatmap.tsx",
       "components": [
         "Card",
         "CardContent",
@@ -1656,6 +1689,13 @@
       ]
     },
     {
+      "file": "agents/examples/scatter-chart-trails.tsx",
+      "components": [
+        "ScatterChartCard",
+        "useFormat"
+      ]
+    },
+    {
       "file": "agents/examples/scatter-chart.tsx",
       "components": [
         "Badge",
@@ -1832,6 +1872,13 @@
     },
     {
       "file": "agents/examples/time-series-chart-price.tsx",
+      "components": [
+        "TimeSeriesChartCard",
+        "useFormat"
+      ]
+    },
+    {
+      "file": "agents/examples/time-series-chart-range-change.tsx",
       "components": [
         "TimeSeriesChartCard",
         "useFormat"

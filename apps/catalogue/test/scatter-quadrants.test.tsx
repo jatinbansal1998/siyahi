@@ -118,3 +118,87 @@ describe("ScatterChartCard with size and quadrants", { timeout: 60_000 }, () => 
     }
   });
 });
+
+const trailsCard = () => page.locator('[data-slot="card"]', { hasText: "Sector rotation against Nifty 50" });
+
+describe("ScatterChartCard with trails and quadrant washes", { timeout: 60_000 }, () => {
+  it("draws four toned quadrant washes, connected trails with progressive dots, and dims other trails on selection", async () => {
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    const card = trailsCard();
+    await card.scrollIntoViewIfNeeded();
+    await chartDrawn(card, '[data-slot="scatter-labels"] text');
+
+    const washes = await card
+      .locator('[data-slot="scatter-quadrant-wash"]')
+      .evaluateAll((els) => els.map((el) => [el.getAttribute("data-quadrant"), el.getAttribute("data-tone")]));
+    expect(washes).toEqual([
+      ["topLeft", "accent"],
+      ["topRight", "positive"],
+      ["bottomLeft", "negative"],
+      ["bottomRight", "warning"],
+    ]);
+
+    expect(await card.locator('[data-slot="scatter-trail"]').count()).toBe(8);
+    expect(await card.locator('[data-slot="scatter-trail-dot"]').count()).toBe(32);
+
+    // Hovering Health Care dims the other seven trails; moving off restores them.
+    const healthCare = card.locator('[data-slot="scatter-point"][data-key="Health Care"]');
+    await healthCare.hover();
+    await expect.poll(() => card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(7);
+    expect(
+      await card.locator('[data-slot="scatter-trail"][data-key="Health Care"]').getAttribute("data-dimmed"),
+    ).toBeNull();
+    await page.mouse.move(0, 0);
+    await expect.poll(() => card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(0);
+
+    // Selecting Health Care keeps other trails dimmed even after the pointer leaves; a second click clears it.
+    await healthCare.click();
+    await page.mouse.move(0, 0);
+    await expect.poll(() => card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(7);
+    await healthCare.click();
+    await page.mouse.move(0, 0);
+    await expect.poll(() => card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(0);
+
+    // Hovering an individual trail stop surfaces its date label and coordinates in a tooltip and dims other trails.
+    const oldestStop = card.locator('[data-slot="scatter-trail-stop"][data-key="Health Care"][data-step="0"]');
+    await oldestStop.hover();
+    const trailTooltip = card.locator('[data-slot="scatter-trail-tooltip"]');
+    await expect.poll(() => trailTooltip.innerText()).toContain("13 Nov");
+    expect(await trailTooltip.innerText()).toContain("100.1");
+    expect(await trailTooltip.innerText()).toContain("100.8");
+    expect(await card.locator('[data-slot="scatter-trail"][data-dimmed="true"]').count()).toBe(7);
+
+    // Clicking that trail stop fires onSelectTrailPoint and shows the stop and full weekly path in the footer.
+    await oldestStop.click();
+    const readout = card.locator('[data-slot="scatter-trail-selection"]');
+    await expect.poll(() => readout.innerText()).toContain("13 Nov: ratio 100.1, momentum 100.8");
+    expect(await readout.innerText()).toContain("13 Nov (100.1, 100.8) → 20 Nov");
+
+    // Clicking the same stop again clears the stop selection.
+    await oldestStop.click();
+    await page.mouse.move(0, 0);
+    await expect.poll(() => trailTooltip.count()).toBe(0);
+  });
+
+  for (const width of [1280, 390]) {
+    it(`places full-name labels without overlapping each other or corner names at ${width}px`, async () => {
+      await page.setViewportSize({ width, height: 1000 });
+      const card = trailsCard();
+      await card.scrollIntoViewIfNeeded();
+      await chartDrawn(card, '[data-slot="scatter-labels"] text');
+      const { corners, names } = await card.evaluate((el) => {
+        const of = (selector: string) =>
+          [...el.querySelectorAll(selector)].map((node) => node.getBoundingClientRect().toJSON() as DOMRect);
+        return {
+          corners: of('[data-slot="scatter-quadrant-names"] text'),
+          names: of('[data-slot="scatter-labels"] text'),
+        };
+      });
+      expect(corners).toHaveLength(4);
+      expect(names.length).toBeGreaterThanOrEqual(4);
+      const all = [...corners, ...names];
+      const clashes = all.flatMap((a, i) => all.slice(i + 1).filter((b) => overlap(a, b)));
+      expect(clashes).toEqual([]);
+    });
+  }
+});
