@@ -2,6 +2,17 @@
 
 ## 0.1.9
 
+- Removed `PanelGrid` CSS counter numbers (`01`, `02` before card titles, which
+  rendered `00` on every card in Safari) from the theme, `DESIGN.md`, and the
+  catalogue.
+- Added `FloatingBar` (`@base-ui/react/toolbar`), a sticky bottom control bar on
+  the flat `--popover` surface with square corners, a 1px `--border` hairline,
+  an optional small-caps mono `label`, and horizontal scroll with scroll-driven
+  edge fade on narrow screens.
+- `siyahi-shots` treats opaque floating chrome (`[data-slot="floating-bar"]`,
+  `[data-slot="page-toc"]`, and `--chrome`) as its own overlay layer in the
+  text-overlap check so page text scrolling behind a floating bar does not
+  false-fail while intra-bar overlaps still fail.
 - `AppSidebar` accepts `navGroups` (`AppSidebarNavGroup[]`) for multiple titled
   navigation sections (while keeping `navMain` and `navLabel` backwards-compatible).
   When collapsed to icons, a hairline `SidebarSeparator` parts the groups and
