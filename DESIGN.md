@@ -321,8 +321,10 @@ from the catalogue.
   motion shows them at once.
 - **Dates and times a reader explores go on `TimeSeriesChartCard`**: a long
   daily series, a price, anything intraday. It pans, zooms and gives every
-  series' value at the crosshair, so its series are named in a legend at the
-  top of each pane with those values, not at the line ends, and it draws at
+  series' value at the crosshair, so its first pane's series sit in a horizontal
+  wrapping legend strip above the plot (never over the gridlines or curves),
+  with lower panes taking a compact horizontal legend at the top of each pane,
+  not at the line ends, and it draws at
   once, with no draw-in. One measure per pane. Its volume bars and
   candlesticks are a few pixels wide, all edge, so they draw solid. A
   baseline and candlesticks take green and red, so they are for a gain and a
