@@ -528,11 +528,14 @@ export function ScatterChartCard<T extends ScatterPoint>({
         event.preventDefault();
         const next = order[Math.max(0, Math.min(order.length - 1, to))];
         if (!next) return;
-        keyed.current = keyOf(next);
-        setFocusedKey(keyOf(next));
+        const nextKey = keyOf(next);
+        keyed.current = nextKey;
+        setFocusedKey(nextKey);
+        // Move focus synchronously so keyboard navigation does not lag a frame behind the keypress.
+        plotRef.current?.querySelector<SVGElement>(`[data-key="${CSS.escape(nextKey)}"]`)?.focus();
       }
     },
-    [onSelect, order, selectHead, selectedKey],
+    [onSelect, order, plotRef, selectHead, selectedKey],
   );
   const dotContext = useMemo<DotContextValue>(
     () => ({
