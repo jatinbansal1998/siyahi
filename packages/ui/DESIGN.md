@@ -73,10 +73,11 @@ a meaning:
 A data block sits open on the page: a `Card` has no fill, no ring and no
 padding, so its content sits level with the page's text. Space, not a box or a
 rule, parts the blocks: 24px across and 32px down in a `PanelGrid`, and 24px
-between `MetricStrip` figures. Inside a card, `CardTitle` is set semibold with
-tight tracking, and `CardHeader` draws a 1px `--border` hairline underneath
-(12px below the header, 16px above the content) so each block's heading stands
-apart on the open page. A lighter box on the canvas cuts off abruptly
+between `MetricStrip` figures. Inside a card, `CardHeader` opens with a 1px
+`--border` hairline across its top (`12px` above the title, never under the
+text where a rule can read as a link) and sets `CardTitle` at 17px semibold
+with tight tracking in the foreground colour, 16px above the content, so each
+block's heading stands apart on the open page. A lighter box on the canvas cuts off abruptly
 and spends room on its own padding, so data sits on the page. `--card` is the
 page colour, so what a block's marks mix into is what lies under them. The
 page colour is fixed: never tint the canvas.
