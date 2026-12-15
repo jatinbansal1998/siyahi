@@ -264,8 +264,10 @@ function levelLabel(
 interface EventNotesProps<T extends object> {
   data: readonly T[];
   xKey: keyof T;
-  /** The values a row's marks reach on the value axis: a note keeps above all of them. */
+  /** The values a row's marks reach on the left value axis: a note keeps above all of them. */
   extent: (row: T) => number[];
+  /** The values a row's marks reach on the right value axis, if one is drawn. */
+  rightExtent?: ((row: T) => number[]) | undefined;
   referenceLines: readonly ChartReferenceLine[];
   /** The places in referenceLines of the notes left with no room, as "1,3", each time they change. */
   onCrowded: (indexes: string) => void;
@@ -275,17 +277,25 @@ interface EventNotesProps<T extends object> {
  * The notes of the page's events ({ x } lines without a fixed labelPosition), placed by placeNotes beside their
  * rules, over the marks, on a card-coloured halo.
  */
-export function EventNotes<T extends object>({ data, xKey, extent, referenceLines, onCrowded }: EventNotesProps<T>) {
+export function EventNotes<T extends object>({
+  data,
+  xKey,
+  extent,
+  rightExtent,
+  referenceLines,
+  onCrowded,
+}: EventNotesProps<T>) {
   const xScale = useXAxisScale();
   const yScale = useYAxisScale();
+  const rightYScale = useYAxisScale("right");
   const plot = usePlotArea();
   const at = (x: unknown) => xScale?.(x, { position: "middle" }) ?? Number.NaN;
   const notes: EventNote[] = [];
   const rules: number[] = [];
   const taken: Box[] = [];
-  referenceLines.forEach(({ x, y, label, labelPosition }, index) => {
+  referenceLines.forEach(({ x, y, yAxis, label, labelPosition }, index) => {
     if (y !== undefined && plot) {
-      const level = yScale?.(y);
+      const level = (yAxis === "right" ? rightYScale : yScale)?.(y);
       if (level === undefined || !Number.isFinite(level)) return;
       taken.push({ left: plot.x, right: plot.x + plot.width, top: level - 1, bottom: level + 1 });
       if (label !== undefined) taken.push(levelLabel(label, labelPosition ?? "insideTopLeft", level, plot));
@@ -294,7 +304,7 @@ export function EventNotes<T extends object>({ data, xKey, extent, referenceLine
     rules.push(at(x));
     if (label !== undefined && labelPosition === undefined) notes.push({ index, x: at(x), text: label });
   });
-  // Each row's highest mark, left to right.
+  // Each row's highest mark across both value axes, left to right.
   const tops = data
     .map((row) => ({
       x: at(row[xKey]),
@@ -302,6 +312,11 @@ export function EventNotes<T extends object>({ data, xKey, extent, referenceLine
         ...extent(row)
           .map((value) => yScale?.(value) ?? Number.NaN)
           .filter(Number.isFinite),
+        ...(rightExtent && rightYScale
+          ? rightExtent(row)
+              .map((value) => rightYScale(value) ?? Number.NaN)
+              .filter(Number.isFinite)
+          : []),
       ),
     }))
     .filter(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))

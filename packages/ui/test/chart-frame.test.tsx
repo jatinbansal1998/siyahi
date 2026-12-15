@@ -26,6 +26,33 @@ describe("seriesRow", () => {
     expect(renderToStaticMarkup(withLine(5, "avg", { dataKey: "avg" }))).toContain('data-slot="line-swatch"');
     expect(renderToStaticMarkup(withLine(5, "value", { dataKey: "value" }))).not.toContain("line-swatch");
   });
+
+  it("formats right-axis series with the right formatter and names negative bars with negativeLabel", () => {
+    const dual = seriesRow<{ flow: number; close: number }>(
+      [
+        {
+          key: "flow",
+          label: "Net buying",
+          negativeLabel: "Net selling",
+          color: "var(--positive)",
+          negativeColor: "var(--negative)",
+        },
+      ],
+      (value) => `₹${value} Cr`,
+      [{ key: "close", label: "Nifty 50", color: "var(--chart-1)", yAxis: "right" }],
+      (value) => `${value} pts`,
+    );
+    const negHtml = renderToStaticMarkup(dual(-500, "flow", { dataKey: "flow" }));
+    expect(negHtml).toContain("Net selling");
+    expect(negHtml).toContain("var(--negative)");
+    expect(negHtml).toContain("₹-500 Cr");
+    const posHtml = renderToStaticMarkup(dual(250, "flow", { dataKey: "flow" }));
+    expect(posHtml).toContain("Net buying");
+    expect(posHtml).toContain("var(--positive)");
+    const rightHtml = renderToStaticMarkup(dual(25932, "close", { dataKey: "close" }));
+    expect(rightHtml).toContain("25932 pts");
+    expect(rightHtml).toContain('data-slot="line-swatch"');
+  });
 });
 
 describe("seriesFill", () => {

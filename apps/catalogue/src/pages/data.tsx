@@ -36,7 +36,8 @@ const SERIES_PROPS: PropRow[] = [
   {
     name: "series",
     type: "ChartSeries<T>",
-    purpose: "{ key, label, color, negativeColor? } per series; color is a --chart-N slot or a meaning colour.",
+    purpose:
+      '{ key, label, color, negativeColor?, negativeLabel?, yAxis? } per series; color is a --chart-N slot or a meaning colour. Set negativeLabel to name the below-zero chip in the legend and tooltip; set yAxis: "right" to plot a series on the right axis.',
   },
   { name: "title", type: "ReactNode", purpose: "The card's title." },
   { name: "description", type: "ReactNode", default: "—", purpose: "A muted line under the title." },
@@ -117,7 +118,7 @@ const SERIES_PROPS: PropRow[] = [
     type: "ChartReferenceLine[]",
     default: "—",
     purpose:
-      "Limits ({ y }, dashed) and events ({ x }, solid), each with label?, emphasis? and labelPosition?. The chart places an event's note clear of the marks, limits and other notes.",
+      "Limits ({ y, yAxis? }, dashed) and events ({ x }, solid), each with label?, emphasis? and labelPosition?. The chart places an event's note clear of the marks, limits and other notes.",
   },
   {
     name: "placeholder",
@@ -157,6 +158,13 @@ const CURVE: PropRow = {
   default: '"monotone"',
   purpose: "linear joins measured samples with straight segments; monotone smooths them.",
 };
+const RIGHT_AXIS: PropRow = {
+  name: "rightAxis",
+  type: "ChartRightAxis",
+  default: "—",
+  purpose:
+    'Configures the right value axis drawn when any series or line sets yAxis: "right": { label?, valueFormatter?, tickFormatter?, domain?, ticks? }.',
+};
 
 export const data: Page = {
   id: "data",
@@ -183,6 +191,7 @@ export const data: Page = {
         },
         CURVE,
         ...VALUE_SCALE_PROPS,
+        RIGHT_AXIS,
       ],
       rules: [
         "The card draws the axes, a solid hairline grid, mono ticks, and a tooltip with each series' formatted value at the hovered point.",
@@ -241,17 +250,19 @@ export const data: Page = {
           type: "ChartSeries<T>",
           default: "[]",
           purpose:
-            "Series drawn as lines over the bars, unstacked, such as each series' moving average; a null value breaks a line.",
+            'Series drawn as lines over the bars, unstacked, such as a moving average on the left axis or an index on the right (yAxis: "right"); a null value breaks a line.',
         },
+        CURVE,
+        RIGHT_AXIS,
       ],
       rules: [
         "Use it when the axis has an order of its own: quarters, hours of day, size buckets. A ranked list (name, bar, figure, largest first) is a BarList.",
         'Series take --chart-1 to --chart-5 in order and never skip a slot: each reaches 3:1 against the card and its neighbours, and slots two apart share a lightness and differ by hue. Past five, fold the rest into "Other" in --muted-foreground.',
-        "A gain and a loss take var(--positive) and var(--negative): give the series color and negativeColor, and each bar takes the one its sign calls for.",
+        "A gain and a loss take var(--positive) and var(--negative): give the series color and negativeColor, and each bar takes the one its sign calls for. Add negativeLabel to name both directions in the legend and tooltip without splitting one signed field into two columns.",
         "The value axis always includes zero, so a series of losses runs down from it.",
         "Every bar is a half tint of its colour inside a 1px full-colour edge, square, so a thin stacked segment keeps its colour. Bars fade in rather than grow.",
         "The page owns the pick: hold selected in its state and set it from onSelect.",
-        "A trend over noisy bars is a line in lines, in its bars' colour: the data brings the figures, such as a 3-month average, and the chart only draws them. A selection fades the bars, never the lines.",
+        'A trend over noisy bars is a line in lines, in its bars\' colour: the data brings the figures, such as a 3-month average, and the chart only draws them. A second measure with its own unit or scale (such as an index over stacked contracts) takes yAxis: "right" on the line and rightAxis on the card; its axis fits the line without forcing zero. A selection fades the bars, never the lines.',
       ],
       examples: [
         { name: "chart-bar", caption: "Five series grouped by quarter, with a toggle that stacks them." },
@@ -277,6 +288,11 @@ export const data: Page = {
           name: "chart-bar-average",
           caption: "Two series of monthly orders, each with its 3-month average drawn as a line over its bars.",
         },
+        {
+          name: "chart-bar-dual-axis",
+          caption:
+            "Stacked index futures open interest on the left with Nifty 50 close on the right, synced to daily net cash flows below whose signed series names both buying and selling in the legend.",
+        },
       ],
     },
     {
@@ -284,7 +300,7 @@ export const data: Page = {
       title: "Line chart",
       lead: "LineChartCard draws values over an ordered axis as lines, for comparing series such as a store against its category.",
       imports: ["LineChartCard", "type ChartSeries"],
-      props: [...SERIES_PROPS, ...LINE_MARKS_PROPS, X_DOMAIN, CURVE, ...VALUE_SCALE_PROPS],
+      props: [...SERIES_PROPS, ...LINE_MARKS_PROPS, X_DOMAIN, CURVE, ...VALUE_SCALE_PROPS, RIGHT_AXIS],
       rules: [
         ...LINE_RULES,
         "A zero line draws by itself whenever a value goes below zero.",
@@ -1131,7 +1147,7 @@ export const data: Page = {
           name: "panes",
           type: "TimeSeriesChartPane[]",
           purpose:
-            "Top to bottom: { height?, minHeight?, series, levels?, trendLines?, periods?, format?, tickFormat?, showRangeChange? } per pane. New data in the same panes updates the chart in place and keeps the reader's zoom.",
+            "Top to bottom: { height?, minHeight?, series, levels?, trendLines?, periods?, format?, tickFormat?, leftFormat?, leftTickFormat?, showRangeChange? } per pane. New data in the same panes updates the chart in place and keeps the reader's zoom.",
         },
         {
           name: "panes[].height, panes[].minHeight",
@@ -1141,11 +1157,11 @@ export const data: Page = {
             "A pane's height in pixels, legend included. Left out, the first pane follows the width (45% of it, 240 to 420) and a later one takes 120; minHeight raises that floor, 360 for a page's leading price chart.",
         },
         {
-          name: "panes[].format, panes[].tickFormat",
+          name: "panes[].format, panes[].tickFormat, panes[].leftFormat, panes[].leftTickFormat",
           type: "(value: number) => string",
           default: "two decimals, format",
           purpose:
-            "format writes the legend values and the latest value's tag; tickFormat the axis ticks, such as whole rupees on the axis and paise in the legend.",
+            'format writes the right-axis legend values and latest-value tag; tickFormat its axis ticks. leftFormat and leftTickFormat do the same for series with yAxis: "left".',
         },
         {
           name: "panes[].periods",
@@ -1160,6 +1176,13 @@ export const data: Page = {
           default: '"line"',
           purpose:
             "A line, a line over a fading fill, a bar per point from zero (volume), a line in the gain colour above its base and the loss colour below, or open, high, low and close bars.",
+        },
+        {
+          name: "series[].yAxis",
+          type: '"left" | "right"',
+          default: '"right"',
+          purpose:
+            'Which price axis plots this series. Give a second measure in the same pane yAxis: "left" (with leftFormat / leftTickFormat) when comparing two scales directly.',
         },
         {
           name: "series[].curve",
@@ -1232,7 +1255,7 @@ export const data: Page = {
         "Use it when the x axis is dates or times and the reader gains from zooming or reading exact values: long daily series, prices, anything intraday. Months or categories, bars, stacks and forecasts stay with the chart cards above.",
         "Dragging pans and a pinch zooms. The wheel scrolls the page until the reader clicks into the chart; then it zooms, until the pointer leaves. The All button shows everything again.",
         "Panning, zoom and the crosshair move every pane together. Each pane's legend names its series and gives their values at the crosshair's time, or the latest when the pointer is off the chart.",
-        "One measure per pane: series in a pane share its axis, so put measures in different units in panes of their own.",
+        'One measure per pane by default: put unrelated measures in panes of their own, or pair two directly compared scales on one pane with yAxis: "left" and leftFormat.',
         "A pane's format writes its legend values, and its axis ticks unless it has a tickFormat, so give a signed pane a format that writes + and −.",
         "Keep a note to a few lowercase words: on a phone, notes with no room on the plot are written out under the chart.",
         "Levels are dashed lines in the muted colour, such as zero for a net position or 50% for a share; gridlines stay solid.",
@@ -1293,6 +1316,11 @@ export const data: Page = {
           name: "time-series-chart-range-change",
           caption:
             "Base=100 indexed sector indices with showRangeChange: each legend row shows the percentage change across the visible range and updates live on 1M, 6M, 1Y, All, zoom or pan.",
+        },
+        {
+          name: "time-series-chart-dual-axis",
+          caption:
+            "Nifty 50 close on the right axis against India VIX on the left axis in one pane, with a left-axis volatility level and range toggle.",
         },
       ],
     },

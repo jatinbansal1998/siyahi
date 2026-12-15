@@ -51,6 +51,7 @@ export function createThemedChart(
     },
     // A tick at a pane's edge would be cut in half by the pane above or below.
     rightPriceScale: { borderVisible: false, entireTextOnly: true },
+    leftPriceScale: { visible: false, borderVisible: false, entireTextOnly: true },
     // A card that resizes keeps the dates it showed, rather than the same bar width over other dates.
     // Panning stops at the first and last points, and the library then slides the date labels there in from the
     // plot's edges, which would cut them: "ec" for Dec.
@@ -60,10 +61,13 @@ export function createThemedChart(
     handleScale: { mouseWheel: false },
   });
   // The wheel scrolls the page past a chart until the reader clicks into it; then it zooms, until the pointer leaves.
-  // A finger dragged up or down the plot scrolls the page as well, but on the price axis it stretches the scale, as
+  // A finger dragged up or down the plot scrolls the page as well, but on a price axis it stretches the scale, as
   // a mouse does there. The library has one option for both, read as the finger first moves, so each press sets it.
   const pressed = ({ clientX }: PointerEvent) => {
-    const onPriceAxis = clientX >= element.getBoundingClientRect().right - chart.priceScale("right").width();
+    const rect = element.getBoundingClientRect();
+    const onPriceAxis =
+      clientX >= rect.right - chart.priceScale("right").width() ||
+      clientX <= rect.left + chart.priceScale("left").width();
     chart.applyOptions({ handleScale: { mouseWheel: true }, handleScroll: { vertTouchDrag: onPriceAxis } });
   };
   const wheelOff = () => chart.applyOptions({ handleScale: { mouseWheel: false } });

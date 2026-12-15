@@ -12,6 +12,18 @@
     "guidance": "`BarChartCard` with `lines`, each in its bars' colour; the data brings the averages"
   },
   {
+    "need": "Stacked or grouped bars paired with a line on a different scale or unit, such as index futures open interest with the Nifty 50 close",
+    "guidance": "`BarChartCard` with `stacked`, `lines` using `yAxis: \"right\"`, `rightAxis` for the right axis label and formatters, and `curve=\"linear\"` for measured daily closes; use the same `syncId` on a paired chart below so both plots align"
+  },
+  {
+    "need": "Two line or area series with different units or scales on one chart",
+    "guidance": "`LineChartCard` or `AreaChartCard` with `yAxis: \"right\"` on the secondary series and `rightAxis` on the card"
+  },
+  {
+    "need": "Two zoomable daily or intraday series with different scales on one pane, such as an index close against volatility",
+    "guidance": "`TimeSeriesChartCard` with `yAxis: \"left\"` on the secondary series and `leftFormat` / `leftTickFormat` on the pane"
+  },
+  {
     "need": "A running level, such as revenue against its target",
     "guidance": "`AreaChartCard`"
   },
@@ -29,7 +41,7 @@
   },
   {
     "need": "A gain above zero and a loss below it",
-    "guidance": "a series with `color` and `negativeColor`"
+    "guidance": "a series with `color` and `negativeColor`; add `negativeLabel` when both positive and negative directions belong in the legend and tooltip"
   },
   {
     "need": "A total built up or bridged step by step, such as a year's profit month by month or revenue from last year to this by store",

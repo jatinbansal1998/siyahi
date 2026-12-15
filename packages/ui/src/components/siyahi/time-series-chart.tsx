@@ -65,6 +65,8 @@ export interface TimeSeriesChartLevel {
   tone?: "positive" | "negative" | "warning" | undefined;
   /** Dashed by default. */
   stroke?: TimeSeriesChartStroke | undefined;
+  /** Which price axis this level sits on: "right" by default, or "left" for a dual-axis pane. */
+  yAxis?: "left" | "right" | undefined;
 }
 
 /** A straight line through two points of a pane, such as a triangle's side; drawn hairline and dotted, muted. */
@@ -126,7 +128,11 @@ export interface TimeSeriesChartDivider {
   stroke?: TimeSeriesChartStroke | undefined;
 }
 
-export type TimeSeriesChartSeries = { label: string } & (
+export type TimeSeriesChartSeries = {
+  label: string;
+  /** Which price axis plots this series: "right" by default, or "left" for a second measure on the same pane. */
+  yAxis?: "left" | "right" | undefined;
+} & (
   | {
       /** A line by default; "area" fades a fill under it; "histogram" draws a bar per point from zero, as for volume. */
       type?: "line" | "area" | "histogram" | undefined;
@@ -175,6 +181,10 @@ export interface TimeSeriesChartPane {
   format?: ((value: number) => string) | undefined;
   /** Writes the pane's axis ticks, where round values need less than a reading does: ₹2,600 on the axis, ₹2,418.65 in the legend. */
   tickFormat?: ((value: number) => string) | undefined;
+  /** Writes left-axis legend values and value tags when any series in this pane sets `yAxis: "left"`. Defaults to `format`. */
+  leftFormat?: ((value: number) => string) | undefined;
+  /** Writes left-axis ticks when any series in this pane sets `yAxis: "left"`. Defaults to `leftFormat` (then `tickFormat`). */
+  leftTickFormat?: ((value: number) => string) | undefined;
   /**
    * Shows each positive series' percentage change from the first visible bar to the last visible bar in this pane's
    * legend (e.g. prices, Base=100 indices, equity curves). Updates live on range switches, zooms and pans.
@@ -452,6 +462,8 @@ class Drawing {
   private readonly themed: ThemedChart;
   /** The library's series, by pane then by place in the pane. */
   private readonly lines: ISeriesApi<SeriesType>[][];
+  /** Each series' price scale side ("left" or "right"), parallel to `lines`. */
+  private readonly sides: ("left" | "right")[][];
   private readonly rules: [ISeriesApi<SeriesType>, IPriceLine][][];
   /** Each line's labelled points, by pane then by place in the pane. */
   private readonly marks: ISeriesMarkersPluginApi<Time>[][];
@@ -498,15 +510,23 @@ class Drawing {
     this.themed = createThemedChart(element, credit, (color) => this.paint(color));
     const { chart } = this.themed;
     chart.applyOptions({ timeScale: { minimumHeight: TIME_AXIS } });
-    this.lines = structure.split("|").map((kinds, p) =>
-      kinds.split(",").map((kind) =>
+    const parsed = structure.split("|").map((kinds) =>
+      kinds.split(",").map((entry) => {
+        const [kind, side = "right"] = entry.split(":");
+        return { kind: kind as Kind, side: side === "left" ? ("left" as const) : ("right" as const) };
+      }),
+    );
+    this.sides = parsed.map((pane) => pane.map(({ side }) => side));
+    this.lines = parsed.map((pane, p) =>
+      pane.map(({ kind, side }) =>
         chart.addSeries(
-          SERIES[kind as Kind] as SeriesDefinition<SeriesType>,
+          SERIES[kind] as SeriesDefinition<SeriesType>,
           {
+            priceScaleId: side,
             priceLineVisible: false,
             lineWidth: 2,
-            // The pane's levels stay in view even if the first series is toggled off.
-            autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => this.withLevels(p, original()),
+            // Each axis' levels stay in view even if its first series is toggled off.
+            autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => this.withLevels(p, side, original()),
           },
           p,
         ),
@@ -560,11 +580,14 @@ class Drawing {
     });
   }
 
-  private withLevels(p: number, info: AutoscaleInfo | null): AutoscaleInfo | null {
+  private withLevels(p: number, side: "left" | "right", info: AutoscaleInfo | null): AutoscaleInfo | null {
     const pane = this.panes[p];
+    const firstSide = this.sides[p]?.[0] ?? "right";
     const values = [
-      ...(pane?.levels ?? []).map(({ value }) => value),
-      ...(pane?.periods ?? []).flatMap(({ low, high }) => (low === undefined || high === undefined ? [] : [low, high])),
+      ...(pane?.levels ?? []).filter((level) => (level.yAxis ?? "right") === side).map(({ value }) => value),
+      ...(side === firstSide
+        ? (pane?.periods ?? []).flatMap(({ low, high }) => (low === undefined || high === undefined ? [] : [low, high]))
+        : []),
     ];
     if (!info?.priceRange || !values.length) return info;
     const { minValue, maxValue } = info.priceRange;
@@ -608,15 +631,18 @@ class Drawing {
     // A held view is put back after new data: at the first point, where panning stops, the library would move it on
     // by the new points.
     const view = timeScale.getVisibleLogicalRange();
-    panes.forEach(({ series, format: write = twoDecimals, tickFormat = write }, p) => {
+    panes.forEach(({ series, format: write = twoDecimals, tickFormat = write, leftFormat, leftTickFormat }, p) => {
       series.forEach((item, s) => {
+        const side = item.yAxis ?? "right";
+        const seriesWrite = side === "left" ? (leftFormat ?? write) : write;
+        const seriesTickWrite = side === "left" ? (leftTickFormat ?? leftFormat ?? tickFormat) : tickFormat;
         const line = this.lines[p]?.[s];
         line?.applyOptions({
           visible: !this.hidden.has(item.label),
           priceFormat: {
             type: "custom",
-            formatter: write,
-            tickmarksFormatter: (prices: BarPrice[]) => this.ticks(p, prices, tickFormat),
+            formatter: seriesWrite,
+            tickmarksFormatter: (prices: BarPrice[]) => this.ticks(p, side, prices, seriesTickWrite),
           },
           ...(item.type === "baseline" && { baseValue: { type: "price", price: item.base ?? 0 } }),
           ...(item.type !== "candlestick" &&
@@ -668,12 +694,23 @@ class Drawing {
       if (!height || !series) return;
       pane.setStretchFactor(height);
       // Volume bars stand on the pane's floor, as a bar's length is its value.
-      const bars = series.some(({ type }) => type === "histogram");
+      const hasRight = series.some(({ yAxis }) => yAxis !== "left");
+      const hasLeft = series.some(({ yAxis }) => yAxis === "left");
+      const rightBars = series.some(({ type, yAxis }) => yAxis !== "left" && type === "histogram");
+      const leftBars = series.some(({ type, yAxis }) => yAxis === "left" && type === "histogram");
       // Pane 0's legend sits above the canvas so its series keep a light 8% top margin instead of losing height to labels.
       const top = p === 0 ? 0.08 : paneLegendReserve(p, series, width) / height;
       pane.priceScale("right").applyOptions({
-        scaleMargins: { top, bottom: bars ? 0 : 0.1 },
+        visible: hasRight,
+        scaleMargins: { top, bottom: rightBars ? 0 : 0.1 },
         mode: p === 0 && scale === "log" ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal,
+      });
+      pane.priceScale("left").applyOptions({
+        visible: hasLeft,
+        borderVisible: false,
+        entireTextOnly: true,
+        scaleMargins: { top, bottom: leftBars ? 0 : 0.1 },
+        mode: PriceScaleMode.Normal,
       });
     });
   }
@@ -716,31 +753,35 @@ class Drawing {
         { fill: color("--muted"), edge: color("--border"), text: muted, halo },
         reserve,
       );
-      // Drawn afresh each time on the first visible series: the library measures a level's label once, and hides
-      // price lines on a series whose visibility is false.
+      // Drawn afresh each time on the first visible series on each level's axis: the library measures a level's label
+      // once, and hides price lines on a series whose visibility is false.
       this.rules[p]?.forEach(([owner, rule]) => owner.removePriceLine(rule));
-      const host = this.lines[p]?.find((line) => line.options().visible !== false);
-      this.rules[p] = host
-        ? levels.map(({ value, label: title = "", tone, stroke = "dashed" }): [ISeriesApi<SeriesType>, IPriceLine] => [
-            host,
-            host.createPriceLine({
-              price: value,
-              title,
-              color: tone ? color(`--${tone}`) : muted,
-              lineStyle: STROKES[stroke],
-              lineWidth: 1,
-            }),
-          ])
-        : [];
+      const hostFor = (side: "left" | "right") =>
+        this.lines[p]?.find((line, s) => this.sides[p]?.[s] === side && line.options().visible !== false);
+      this.rules[p] = levels.flatMap(({ value, label: title = "", tone, stroke = "dashed", yAxis = "right" }) => {
+        const host = hostFor(yAxis);
+        if (!host) return [];
+        const pair: [ISeriesApi<SeriesType>, IPriceLine] = [
+          host,
+          host.createPriceLine({
+            price: value,
+            title,
+            color: tone ? color(`--${tone}`) : muted,
+            lineStyle: STROKES[stroke],
+            lineWidth: 1,
+          }),
+        ];
+        return [pair];
+      });
     });
   }
 
   /**
-   * A pane's axis ticks, less any that a value tag covers: the library draws each series' latest value and each
-   * level as an opaque tag over the ticks, which would leave half a number showing.
+   * A pane's axis ticks, less any that a value tag on the same side covers: the library draws each series' latest
+   * value and each level as an opaque tag over the ticks, which would leave half a number showing.
    */
-  private ticks(p: number, prices: BarPrice[], write: (value: number) => string): string[] {
-    const lines = this.lines[p] ?? [];
+  private ticks(p: number, side: "left" | "right", prices: BarPrice[], write: (value: number) => string): string[] {
+    const lines = (this.lines[p] ?? []).filter((_, s) => this.sides[p]?.[s] === side);
     const active = lines.find((line) => line.options().visible !== false) ?? lines[0];
     const fontSize = this.themed.chart.options().layout.fontSize;
     // A tag is the font's height and the library's 2.5px above and below per 12px of font; a tick, the font's height.
@@ -751,7 +792,7 @@ class Drawing {
         const last = line.lastValueData(false);
         return last.noData ? [] : [last.price];
       }),
-      ...(this.panes[p]?.levels ?? []).map(({ value }) => value),
+      ...(this.panes[p]?.levels ?? []).filter((level) => (level.yAxis ?? "right") === side).map(({ value }) => value),
     ].flatMap((price) => active?.priceToCoordinate(price) ?? []);
     return prices.map((price) => {
       const y = active?.priceToCoordinate(price) ?? null;
@@ -874,7 +915,9 @@ export function TimeSeriesChart({
       return next;
     });
   const zoomed = useRef(onZoom);
-  const structure = panes.map(({ series }) => series.map(({ type = "line" }) => type).join()).join("|");
+  const structure = panes
+    .map(({ series }) => series.map(({ type = "line", yAxis = "right" }) => `${type}:${yAxis}`).join())
+    .join("|");
 
   useEffect(() => {
     zoomed.current = onZoom;
@@ -987,12 +1030,13 @@ export function TimeSeriesChart({
               <div ref={setPlot} className="absolute inset-0" />
               {panes.slice(1).map((pane, offset) => {
                 const p = offset + 1;
+                const hasLeft = pane.series.some(({ yAxis }) => yAxis === "left");
                 return (
                   <ul
                     // Panes are told apart by place: two may hold series of the same names.
                     key={p}
                     data-slot="time-series-chart-legend"
-                    className="pointer-events-none absolute right-16 left-1 z-10 flex flex-wrap items-center gap-x-4 gap-y-0.5"
+                    className={`pointer-events-none absolute right-16 ${hasLeft ? "left-16" : "left-1"} z-10 flex flex-wrap items-center gap-x-4 gap-y-0.5`}
                     style={{ top: (tops[p] ?? 0) + LEGEND_GAP }}
                   >
                     {legendItems(pane, p)}

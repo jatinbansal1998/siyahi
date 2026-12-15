@@ -667,6 +667,23 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     await expect.poll(() => rangeChanges(12)).toEqual(all);
   });
 
+  it("draws both left and right price axes on a dual-axis pane with separate formatters", async () => {
+    await box(13);
+    const values = await legendValues(13);
+    expect(values).toHaveLength(1);
+    expect(values[0]).toEqual([
+      ["Nifty 50 close (right)", expect.stringMatching(/^\d{2},\d{3}$/)],
+      ["India VIX (left)", expect.stringMatching(/^\d+\.\d$/)],
+    ]);
+    // Both left and right price-axis cells have non-zero widths (left axis visible alongside right axis).
+    const axisWidths = await plot(13).evaluate((root) => {
+      const cells = [...(root.querySelector("table tr")?.children ?? [])];
+      return { left: cells[0]?.clientWidth ?? 0, right: cells.at(-1)?.clientWidth ?? 0 };
+    });
+    expect(axisWidths.left).toBeGreaterThan(20);
+    expect(axisWidths.right).toBeGreaterThan(20);
+  });
+
   it("credits TradingView under a card's chart, not with a logo over its lines", async () => {
     expect(await card(0).getByRole("link", { name: "TradingView Lightweight Charts" }).isVisible()).toBe(true);
     expect(await card(0).locator("#tv-attr-logo").count()).toBe(0);

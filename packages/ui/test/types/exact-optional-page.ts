@@ -35,12 +35,43 @@ export const chart = {
   data: [{ day: "Mon", value: 1 }],
   xKey: "day",
   series: [
-    { key: "value", label: "Value", color: "var(--chart-1)", negativeColor: loss ? "var(--negative)" : undefined },
+    {
+      key: "value",
+      label: "Value",
+      color: "var(--chart-1)",
+      negativeColor: loss ? "var(--negative)" : undefined,
+      negativeLabel: label,
+      yAxis: loss ? "right" : undefined,
+    },
   ],
+  rightAxis: loss
+    ? {
+        label,
+        valueFormatter: loss ? String : undefined,
+        tickFormatter: loss ? (v) => String(v) : undefined,
+        domain: loss ? [0, 100] : undefined,
+        ticks: loss ? [0, 50, 100] : undefined,
+      }
+    : undefined,
+  referenceLines: loss ? [{ y: 50, yAxis: loss ? "right" : undefined, label }] : undefined,
   stale: label,
   today: loss ? "Mon" : undefined,
   yScaleToggle: loss ? true : undefined,
 } satisfies ui.LineChartCardProps<{ day: string; value: number }, "day">;
+
+export const dualAxisBarChart = {
+  title: "Positioning",
+  data: [{ day: "Mon", long: 10, short: 20, close: 25000 }],
+  xKey: "day",
+  series: [
+    { key: "long", label: "Long", color: "var(--positive)" },
+    { key: "short", label: "Short", color: "var(--negative)" },
+  ],
+  lines: [{ key: "close", label: "Close", color: "var(--chart-1)", yAxis: loss ? "right" : undefined }],
+  stacked: loss ? true : undefined,
+  curve: loss ? "linear" : undefined,
+  rightAxis: chart.rightAxis,
+} satisfies ui.BarChartCardProps<{ day: string; long: number; short: number; close: number }, "day">;
 
 // Settings and options a component inherits from elsewhere take undefined too.
 export const provider = {
@@ -110,17 +141,35 @@ export const root = {
   onColumnPinningChange: loss ? pinning : undefined,
 } satisfies Parameters<typeof ui.DataTableRoot<{ id: string }>>[0];
 
+export const dualAxisAreaChart = {
+  title: "Allocation",
+  data: [{ day: "Mon", equity: 60, debt: 40, index: 25000 }],
+  xKey: "day",
+  series: [
+    { key: "equity", label: "Equity", color: "var(--chart-1)" },
+    { key: "index", label: "Index", color: "var(--chart-2)", yAxis: loss ? "right" : undefined },
+  ],
+  rightAxis: chart.rightAxis,
+} satisfies ui.AreaChartCardProps<{ day: string; equity: number; debt: number; index: number }, "day">;
+
 export const timeSeries = {
   panes: [
     {
       height: loss ? 120 : undefined,
       series: [
-        { label: "Net contracts", color: "var(--chart-2)", data: [{ time: "2026-11-02", value: -1 }] },
+        {
+          label: "Net contracts",
+          color: "var(--chart-2)",
+          yAxis: loss ? "left" : undefined,
+          data: [{ time: "2026-11-02", value: -1 }],
+        },
         { type: loss ? "area" : undefined, label: "Close", color: "var(--chart-1)", data: [] },
         { type: "baseline", label: "Gain", base: loss ? 100 : undefined, data: [{ time: "2026-11-02", value: null }] },
       ],
-      levels: [{ value: 0, label }],
+      levels: [{ value: 0, label, yAxis: loss ? "left" : undefined }],
       format: loss ? String : undefined,
+      leftFormat: loss ? String : undefined,
+      leftTickFormat: loss ? String : undefined,
       showRangeChange: loss ? true : undefined,
     },
   ],

@@ -37,20 +37,28 @@
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
 // Siyahi edit: `lines` draws series as lines over the bars, such as each bar
-// series' moving average. They stay in a BarChart, not a ComposedChart, whose
-// hover cursor is a hairline instead of the band behind the category. Each line
-// sits on a card-coloured halo so it stays traceable across the bars.
-// They draw in on the first draw only (lib/chart-frame's useDrawIn).
+// series' moving average or a second measure on the right value axis (`yAxis:
+// "right"` with `rightAxis` and `curve`). They stay in a BarChart, not a
+// ComposedChart, whose hover cursor is a hairline instead of the band behind
+// the category. Each line sits on a card-coloured halo so it stays traceable
+// across the bars. They draw in on the first draw only (lib/chart-frame's
+// useDrawIn).
 "use client"
 
 import { Fragment } from "react"
 import { Bar, BarChart, Cell, Line } from "recharts"
 
 import { ChartFrame, barFill, seriesFill, useDrawIn } from "@siyahi/ui/lib/chart-frame"
-import type { ChartSeries, SeriesChartProps } from "@siyahi/ui/lib/chart-series"
+import type {
+  ChartCurve,
+  ChartSeries,
+  RightAxisProps,
+  SeriesChartProps,
+} from "@siyahi/ui/lib/chart-series"
 
 export interface BarChartCardProps<T extends object, K extends keyof T>
-  extends SeriesChartProps<T, K> {
+  extends SeriesChartProps<T, K>,
+    RightAxisProps {
   /** Stack the series in one bar per point instead of side by side. */
   stacked?: boolean | undefined
   /** Bars run sideways, categories down the left: for long names, such as product categories. */
@@ -60,10 +68,12 @@ export interface BarChartCardProps<T extends object, K extends keyof T>
   /** Called with a clicked category's x value, or null when the picked one is clicked again. */
   onSelect?: ((value: T[K] | null) => void) | undefined
   /**
-   * Series drawn as lines over the bars, unstacked, such as each bar series' 3-month average. A selection fades the
-   * bars, never the lines; a null value breaks a line.
+   * Series drawn as lines over the bars, unstacked, such as each bar series' 3-month average or an index on the
+   * right axis (`yAxis: "right"`). A selection fades the bars, never the lines; a null value breaks a line.
    */
   lines?: ChartSeries<NoInfer<T>> | undefined
+  /** How `lines` join their points: "monotone" by default, or "linear" for measured daily readings. */
+  curve?: ChartCurve | undefined
 }
 
 /** Values over an ordered axis as bars: one series, or several grouped or stacked. */
@@ -72,6 +82,7 @@ export function BarChartCard<T extends object, K extends keyof T>({
   selected = null,
   onSelect,
   lines,
+  curve = "monotone",
   ...props
 }: BarChartCardProps<T, K>) {
   const { motion } = useDrawIn()
@@ -79,6 +90,7 @@ export function BarChartCard<T extends object, K extends keyof T>({
     <ChartFrame
       chart={BarChart}
       lines={lines}
+      curve={curve}
       {...props}
       stackOffset={stacked ? "sign" : undefined}
       onClick={
@@ -92,16 +104,18 @@ export function BarChartCard<T extends object, K extends keyof T>({
       }
     >
       {props.series.map((item) => {
-        const { key, label, color, negativeColor } = item
+        const { key, label, color, negativeColor, yAxis } = item
+        const yAxisId = !props.horizontal && yAxis === "right" ? "right" : undefined
         return (
           // The Bar's own fill is the full colour, which its legend chip shows; each bar draws as a tint in a Cell.
           <Bar
             key={key}
             dataKey={key}
             name={label}
+            yAxisId={yAxisId}
             fill={seriesFill(item, props.data)}
             maxBarSize={props.horizontal ? 24 : undefined}
-            stackId={stacked ? "stack" : undefined}
+            stackId={stacked ? (yAxisId ? `stack-${yAxisId}` : "stack") : undefined}
             isAnimationActive={false}
           >
             {props.data.map((row, i) => {
@@ -115,30 +129,35 @@ export function BarChartCard<T extends object, K extends keyof T>({
           </Bar>
         )
       })}
-      {lines?.map(({ key, label, color }) => (
-        <Fragment key={`line-${key}`}>
-          <Line
-            dataKey={key}
-            type="monotone"
-            stroke="var(--card)"
-            strokeWidth={5}
-            dot={false}
-            activeDot={false}
-            tooltipType="none"
-            legendType="none"
-            {...motion}
-          />
-          <Line
-            dataKey={key}
-            name={label}
-            type="monotone"
-            stroke={color}
-            strokeWidth={2}
-            dot={false}
-            {...motion}
-          />
-        </Fragment>
-      ))}
+      {lines?.map(({ key, label, color, yAxis }) => {
+        const yAxisId = !props.horizontal && yAxis === "right" ? "right" : undefined
+        return (
+          <Fragment key={`line-${key}`}>
+            <Line
+              dataKey={key}
+              yAxisId={yAxisId}
+              type={curve}
+              stroke="var(--card)"
+              strokeWidth={5}
+              dot={false}
+              activeDot={false}
+              tooltipType="none"
+              legendType="none"
+              {...motion}
+            />
+            <Line
+              dataKey={key}
+              name={label}
+              yAxisId={yAxisId}
+              type={curve}
+              stroke={color}
+              strokeWidth={2}
+              dot={false}
+              {...motion}
+            />
+          </Fragment>
+        )
+      })}
     </ChartFrame>
   )
 }

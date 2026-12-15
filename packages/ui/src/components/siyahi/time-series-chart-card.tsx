@@ -55,11 +55,13 @@ export function TimeSeriesChartCard({
   ...chart
 }: TimeSeriesChartCardProps) {
   const [range, setRange] = useState<TimeSeriesChartView | undefined>(firstRange);
-  const prices = (chart.panes[0]?.series ?? []).flatMap((series) =>
-    series.type === "candlestick"
-      ? series.data.map(({ low }) => low)
-      : series.data.flatMap(({ value }) => (value === null ? [] : [value])),
-  );
+  const prices = (chart.panes[0]?.series ?? [])
+    .filter(({ yAxis }) => yAxis !== "left")
+    .flatMap((series) =>
+      series.type === "candlestick"
+        ? series.data.map(({ low }) => low)
+        : series.data.flatMap(({ value }) => (value === null ? [] : [value])),
+    );
   const valueAxis = useAxisScale({
     initial: yScale,
     toggle: yScaleToggle,

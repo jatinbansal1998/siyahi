@@ -285,6 +285,22 @@ from the catalogue.
   10,000s), a stack's totals for a stack. Bars and stacks reach zero, since
   their length is the value; lines and overlapping areas need not, so a
   revenue line from ₹38L to ₹45L fills the plot rather than its top fifth.
+- **Dual axes when two measures share a plot.** On `BarChartCard` (such as
+  stacked contracts with an index line over them), `LineChartCard` and
+  `AreaChartCard`, a second measure with its own unit or scale takes
+  `yAxis: "right"` on its series and `rightAxis` on the card. The right axis
+  fits its own lines without forcing zero, names its series in the legend
+  below (since the right axis takes the right gutter), and counts in the
+  shared right edge when `syncId` pairs the chart with a single-axis chart
+  below it. On `TimeSeriesChart`, a pane's primary axis is on the right, so a
+  second measure on the same pane takes `yAxis: "left"` with `leftFormat` and
+  `leftTickFormat`. Name each axis' side in the series labels ("left",
+  "right") so the reader never has to guess.
+- **Named gain and loss on one signed bar series.** Give a diverging bar
+  series `negativeColor` and `negativeLabel` (such as "Net cash buying" and
+  "Net cash selling") so both directions appear in the legend and the tooltip
+  names the active side, without splitting one signed field into two sparse
+  columns.
 - **A bridge may cut its axis, and then draws no total as a bar.** Where a
   waterfall's changes are small beside its totals (₹24L on a ₹1 Cr
   portfolio, 103 points on an index at 24,415), the page starts its value
@@ -325,7 +341,8 @@ from the catalogue.
   wrapping legend strip above the plot (never over the gridlines or curves),
   with lower panes taking a compact horizontal legend at the top of each pane,
   not at the line ends, and it draws at
-  once, with no draw-in. One measure per pane. Its volume bars and
+  once, with no draw-in. One measure per pane by default, or two directly
+  compared measures on one pane with `yAxis: "left"` and `leftFormat`. Its volume bars and
   candlesticks are a few pixels wide, all edge, so they draw solid. A
   baseline and candlesticks take green and red, so they are for a gain and a
   loss only. Its axis ticks drop what a round value does not need: a price's

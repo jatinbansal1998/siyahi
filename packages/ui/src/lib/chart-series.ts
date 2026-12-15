@@ -25,6 +25,16 @@ export interface ChartSeriesItem<T> {
   color: ChartColor;
   /** A bar below zero takes this colour instead, such as var(--negative) for a loss beside var(--positive). */
   negativeColor?: ChartColor | undefined;
+  /**
+   * Legend and tooltip label for bars below zero when `negativeColor` is set, such as "Net cash selling" beside
+   * "Net cash buying". Left out, the legend shows one chip for the series.
+   */
+  negativeLabel?: string | undefined;
+  /**
+   * Which value axis plots this series: "left" by default, or "right" for a second measure with its own unit or scale.
+   * Ignored on horizontal bars and stacked areas.
+   */
+  yAxis?: "left" | "right" | undefined;
 }
 
 /**
@@ -39,8 +49,13 @@ export type ChartSeries<T> = readonly ChartSeriesItem<T>[];
  * as an event. A level is dashed, an event solid.
  */
 export type ChartReferenceLine = (
-  | { y: number; x?: never | undefined }
-  | { x: number | string; y?: never | undefined }
+  | {
+      y: number;
+      x?: never | undefined;
+      /** Which value axis this level sits on; "left" by default. */
+      yAxis?: "left" | "right" | undefined;
+    }
+  | { x: number | string; y?: never | undefined; yAxis?: never | undefined }
 ) & {
   label?: string | undefined;
   /** "strong" draws it in the text colour, for the line that matters most; "muted" by default. */
@@ -147,6 +162,29 @@ export interface ValueScaleProps {
   yScale?: AxisScale | undefined;
   /** Linear and Log buttons for the value axis in the header, after the action, so a reader can switch. */
   yScaleToggle?: boolean | undefined;
+}
+
+/** Settings for the right value axis drawn when any series (or bar-chart line) sets `yAxis: "right"`. */
+export interface ChartRightAxis {
+  /** A title beside the right value axis, read top to bottom, such as "Nifty 50". */
+  label?: string | undefined;
+  /** Writes right-axis values in the tooltip, and right ticks unless `tickFormatter` is set. Defaults to locale numbers. */
+  valueFormatter?: ((value: number) => string) | undefined;
+  /**
+   * Shorter right-axis ticks than the tooltip's figures, such as `countCompact` against `fixed`. It gets the right
+   * axis' largest tick as `scale`, so compact formatters write every tick in one unit.
+   */
+  tickFormatter?: ((value: number, scale: number) => string) | undefined;
+  /** Fixed range for the right value axis; by default round ticks just cover the right-axis series. */
+  domain?: [number, number] | undefined;
+  /** Explicit tick positions on the right value axis. */
+  ticks?: readonly number[] | undefined;
+}
+
+/** A secondary value axis on the right side of the plot, for a second measure with its own unit or scale. */
+export interface RightAxisProps {
+  /** Configures the right value axis drawn when any series (or bar-chart line) sets `yAxis: "right"`. */
+  rightAxis?: ChartRightAxis | undefined;
 }
 
 /**

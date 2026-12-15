@@ -336,4 +336,58 @@ describe("chart cards", { timeout: 60_000 }, () => {
       }),
     ).toBe(true);
   });
+
+  it("draws stacked bars with a right-axis line, names negative bars in the legend, and aligns synced plot edges", async () => {
+    await show("bar-chart");
+    const top = card("Nifty 50 climbed as foreign index futures shorts unwound");
+    const bottom = card("Foreign cash equity flows turned positive across November");
+    await top.scrollIntoViewIfNeeded();
+    await settled(top.locator(".recharts-bar-rectangle"));
+    await settled(top.locator("path.recharts-line-curve"));
+    await settled(bottom.locator(".recharts-bar-rectangle"));
+
+    // Two value axes: left contracts from 0, right Nifty 50 fitted closely around its range (not forced to zero).
+    const yTickGroups = top.locator(".recharts-yAxis-tick-labels");
+    expect(await yTickGroups.count()).toBe(2);
+    const leftTicks = await yTickGroups.nth(0).locator(".recharts-cartesian-axis-tick-value").allTextContents();
+    const rightTicks = await yTickGroups.nth(1).locator(".recharts-cartesian-axis-tick-value").allTextContents();
+    expect(leftTicks[0]).toBe("0");
+    expect(Number(rightTicks[0]?.replaceAll(",", ""))).toBeGreaterThan(20_000);
+
+    // curve="linear" draws straight line segments (M/L), not monotone cubic curves (C).
+    const linePath = await top
+      .locator('.recharts-line .recharts-line-curve:not([stroke="var(--card)"])')
+      .getAttribute("d");
+    expect(linePath).toMatch(/^M[\d.,\sL-]+$/);
+
+    // Tooltip formats left bars as counts and the right-axis line with the right axis's formatter.
+    const firstBar = top.locator(".recharts-bar").first().locator(".recharts-bar-rectangle").first();
+    const { x, y } = await center(firstBar);
+    expect(await tooltipAt(top, x, y, "15 Oct 2026")).toEqual([
+      "15 Oct 2026",
+      "Index futures long (left)",
+      "42,000",
+      "Index futures short (left)",
+      "2,74,000",
+      "Nifty 50 close (right)",
+      "23,180",
+    ]);
+
+    // The signed flow chart below shows both buying and selling chips in its legend and labels a negative day as selling.
+    const bottomLegend = await bottom.locator(".recharts-legend-wrapper > div > div").allTextContents();
+    expect(bottomLegend).toEqual(["Net cash buying", "Net cash selling"]);
+    const firstNegBar = bottom.locator(".recharts-bar-rectangle").first();
+    const negCenter = await center(firstNegBar);
+    expect(await tooltipAt(bottom, negCenter.x, negCenter.y, "15 Oct 2026")).toEqual([
+      "15 Oct 2026",
+      "Net cash selling",
+      "−₹680 Cr",
+    ]);
+
+    // Both charts share syncId, so their plots align on both left and right edges despite only the top having a right axis.
+    const topGrid = (await top.locator(".recharts-cartesian-grid").boundingBox())!;
+    const bottomGrid = (await bottom.locator(".recharts-cartesian-grid").boundingBox())!;
+    expect(Math.abs(topGrid.x - bottomGrid.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(topGrid.x + topGrid.width - (bottomGrid.x + bottomGrid.width))).toBeLessThanOrEqual(2);
+  });
 });
