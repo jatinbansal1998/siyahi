@@ -23,8 +23,21 @@ export interface ChartSeriesItem<T> {
   key: NumericKey<T>;
   label: string;
   color: ChartColor;
-  /** A bar below zero takes this colour instead, such as var(--negative) for a loss beside var(--positive). */
+  /**
+   * Colour for bars below zero, for any two-direction series: `var(--negative)` beside `var(--positive)` for gain/loss,
+   * or neutral slots such as `var(--chart-2)` beside `var(--chart-1)` for opposing flows (inflows vs outflows, imports vs exports).
+   */
   negativeColor?: ChartColor | undefined;
+  /**
+   * Legend and tooltip label for bars below zero when `negativeColor` is set, such as "Net cash selling" beside
+   * "Net cash buying" or "Outflows" beside "Inflows". Left out, the legend shows one chip for the series.
+   */
+  negativeLabel?: string | undefined;
+  /**
+   * Which value axis plots this series: "left" by default, or "right" for a second measure with its own unit or scale.
+   * Ignored on horizontal bars and stacked areas.
+   */
+  yAxis?: "left" | "right" | undefined;
 }
 
 /**
@@ -39,8 +52,13 @@ export type ChartSeries<T> = readonly ChartSeriesItem<T>[];
  * as an event. A level is dashed, an event solid.
  */
 export type ChartReferenceLine = (
-  | { y: number; x?: never | undefined }
-  | { x: number | string; y?: never | undefined }
+  | {
+      y: number;
+      x?: never | undefined;
+      /** Which value axis this level sits on; "left" by default. */
+      yAxis?: "left" | "right" | undefined;
+    }
+  | { x: number | string; y?: never | undefined; yAxis?: never | undefined }
 ) & {
   label?: string | undefined;
   /** "strong" draws it in the text colour, for the line that matters most; "muted" by default. */
@@ -52,6 +70,30 @@ export type ChartReferenceLine = (
    */
   labelPosition?: "insideTopLeft" | "insideTopRight" | "insideBottomLeft" | "insideBottomRight" | undefined;
 };
+
+/** A shaded stretch along the x axis behind the marks, such as a rally or an outage window. */
+export interface ChartPeriod<X = number | string> {
+  /** Start x value (inclusive). */
+  from: X;
+  /** End x value (inclusive); defaults to the last row's x value. */
+  to?: X | undefined;
+  /** A few lowercase words drawn at the shaded stretch's top-right edge, such as "short-covering rally". */
+  label?: string | undefined;
+}
+
+/** A compact callout pointing to one data point without drawing a full vertical rule. */
+export interface ChartAnnotation<X = number | string> {
+  /** The row's x value. */
+  x: X;
+  /** Value on `yAxis` to anchor the callout dot at. Left out, anchors above the row's highest mark on `yAxis`. */
+  y?: number | undefined;
+  /** Which value axis `y` sits on; "left" by default. */
+  yAxis?: "left" | "right" | undefined;
+  /** Short callout text, such as "3.2L shorts" or "Nifty 25,932". */
+  label: string;
+  /** Accent colour for the anchor dot and leader; defaults to muted ink. */
+  color?: ChartColor | undefined;
+}
 
 /** What BarChartCard, AreaChartCard and LineChartCard all take. */
 export interface SeriesChartProps<T extends object, K extends keyof T> {
@@ -101,6 +143,15 @@ export interface SeriesChartProps<T extends object, K extends keyof T> {
    * keeps clear of the marks and the other notes, so keep it to a few words.
    */
   referenceLines?: readonly ChartReferenceLine[] | undefined;
+  /** Shaded x-axis stretches behind the marks, such as a rally or a policy window. */
+  periods?: readonly ChartPeriod<NoInfer<T[K]>>[] | undefined;
+  /** Compact callouts pointing to individual data points without drawing full vertical rules. */
+  annotations?: readonly ChartAnnotation<NoInfer<T[K]>>[] | undefined;
+  /**
+   * Where the legend sits: "bottom" by default (under the plot), or "top" for a compact horizontal strip above the
+   * plot matching TimeSeriesChart. Setting "top" on a line chart uses the strip instead of right-gutter end labels.
+   */
+  legendPosition?: "top" | "bottom" | undefined;
   /** Shown in the plot's place, at its height, such as a `Skeleton` while the data loads and a `BlockState` when there is none or it failed to load. */
   placeholder?: ReactNode;
   /** Lines under the chart, such as a caption or a takeaway, in the card's footer. */
@@ -147,6 +198,29 @@ export interface ValueScaleProps {
   yScale?: AxisScale | undefined;
   /** Linear and Log buttons for the value axis in the header, after the action, so a reader can switch. */
   yScaleToggle?: boolean | undefined;
+}
+
+/** Settings for the right value axis drawn when any series (or bar-chart line) sets `yAxis: "right"`. */
+export interface ChartRightAxis {
+  /** A title beside the right value axis, read top to bottom, such as "Nifty 50". */
+  label?: string | undefined;
+  /** Writes right-axis values in the tooltip, and right ticks unless `tickFormatter` is set. Defaults to locale numbers. */
+  valueFormatter?: ((value: number) => string) | undefined;
+  /**
+   * Shorter right-axis ticks than the tooltip's figures, such as `countCompact` against `fixed`. It gets the right
+   * axis' largest tick as `scale`, so compact formatters write every tick in one unit.
+   */
+  tickFormatter?: ((value: number, scale: number) => string) | undefined;
+  /** Fixed range for the right value axis; by default round ticks just cover the right-axis series. */
+  domain?: [number, number] | undefined;
+  /** Explicit tick positions on the right value axis. */
+  ticks?: readonly number[] | undefined;
+}
+
+/** A secondary value axis on the right side of the plot, for a second measure with its own unit or scale. */
+export interface RightAxisProps {
+  /** Configures the right value axis drawn when any series (or bar-chart line) sets `yAxis: "right"`. */
+  rightAxis?: ChartRightAxis | undefined;
 }
 
 /**

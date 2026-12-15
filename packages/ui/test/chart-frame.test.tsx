@@ -1,6 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
-import { QuietLegend, axisValues, linearValueAxis, logValueAxis, seriesFill, seriesRow } from "../src/lib/chart-frame";
+import {
+  QuietLegend,
+  axisValues,
+  linearValueAxis,
+  logValueAxis,
+  normalizePercentStack,
+  seriesFill,
+  seriesRow,
+} from "../src/lib/chart-frame";
 import { fittedChartHeight } from "../src/lib/chart-series";
 
 const row = seriesRow<{ month: string; value: number | null }>(
@@ -25,6 +33,33 @@ describe("seriesRow", () => {
     );
     expect(renderToStaticMarkup(withLine(5, "avg", { dataKey: "avg" }))).toContain('data-slot="line-swatch"');
     expect(renderToStaticMarkup(withLine(5, "value", { dataKey: "value" }))).not.toContain("line-swatch");
+  });
+
+  it("formats right-axis series with the right formatter and names negative bars with negativeLabel", () => {
+    const dual = seriesRow<{ flow: number; close: number }>(
+      [
+        {
+          key: "flow",
+          label: "Net buying",
+          negativeLabel: "Net selling",
+          color: "var(--positive)",
+          negativeColor: "var(--negative)",
+        },
+      ],
+      (value) => `₹${value} Cr`,
+      [{ key: "close", label: "Nifty 50", color: "var(--chart-1)", yAxis: "right" }],
+      (value) => `${value} pts`,
+    );
+    const negHtml = renderToStaticMarkup(dual(-500, "flow", { dataKey: "flow" }));
+    expect(negHtml).toContain("Net selling");
+    expect(negHtml).toContain("var(--negative)");
+    expect(negHtml).toContain("₹-500 Cr");
+    const posHtml = renderToStaticMarkup(dual(250, "flow", { dataKey: "flow" }));
+    expect(posHtml).toContain("Net buying");
+    expect(posHtml).toContain("var(--positive)");
+    const rightHtml = renderToStaticMarkup(dual(25932, "close", { dataKey: "close" }));
+    expect(rightHtml).toContain("25932 pts");
+    expect(rightHtml).toContain('data-slot="line-swatch"');
   });
 });
 
@@ -133,5 +168,25 @@ describe("logValueAxis", () => {
 describe("fittedChartHeight", () => {
   it("is 45% of the width, from 240px on a phone to 420px on a wide screen", () => {
     expect([0, 358, 700, 1500, 3000].map(fittedChartHeight)).toEqual([240, 240, 315, 420, 420]);
+  });
+});
+
+describe("normalizePercentStack", () => {
+  it("normalizes stacked series to 0–1 shares while preserving raw rows and right-axis fields", () => {
+    const rows = [
+      { day: "Mon", a: 25, b: 75, index: 25_000 },
+      { day: "Tue", a: 0, b: 0, index: 25_100 },
+    ];
+    const series = [
+      { key: "a" as const, label: "A", color: "var(--chart-1)" as const },
+      { key: "b" as const, label: "B", color: "var(--chart-2)" as const },
+    ];
+    const { data, rawOf, hasNegative } = normalizePercentStack(rows, series);
+    expect(hasNegative).toBe(false);
+    expect(data).toEqual([
+      { day: "Mon", a: 0.25, b: 0.75, index: 25_000 },
+      { day: "Tue", a: 0, b: 0, index: 25_100 },
+    ]);
+    expect(rawOf.get(data[0]!)).toBe(rows[0]);
   });
 });

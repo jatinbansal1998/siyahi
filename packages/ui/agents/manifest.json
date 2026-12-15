@@ -24,7 +24,7 @@
     },
     {
       "need": "Counts or amounts per period, one series or several",
-      "guidance": "`BarChartCard`; `stacked` when the series add up to a total",
+      "guidance": "`BarChartCard`; `stacked` when the series add up to a total, or `stacked=\"percent\"` for 0–100% shares of each category",
       "components": [
         "BarChartCard"
       ]
@@ -34,6 +34,45 @@
       "guidance": "`BarChartCard` with `lines`, each in its bars' colour; the data brings the averages",
       "components": [
         "BarChartCard"
+      ]
+    },
+    {
+      "need": "Stacked or grouped bars paired with a line on a different scale or unit, such as index futures open interest with the Nifty 50 close",
+      "guidance": "`BarChartCard` with `stacked`, `lines` using `yAxis: \"right\"`, `rightAxis` for the right axis label and formatters, `curve=\"linear\"`, `periods`, `annotations` and `legendPosition=\"top\"`; use the same `syncId` on a paired chart below so both plots align",
+      "components": [
+        "BarChartCard"
+      ]
+    },
+    {
+      "need": "Shaded time spans or compact point callouts without vertical rules on a bar, line or area chart",
+      "guidance": "`BarChartCard`, `LineChartCard` or `AreaChartCard` with `periods` for shaded stretches and `annotations` for dot-and-leader callouts",
+      "components": [
+        "BarChartCard",
+        "LineChartCard",
+        "AreaChartCard"
+      ]
+    },
+    {
+      "need": "Two line or area series with different units or scales on one chart",
+      "guidance": "`LineChartCard` or `AreaChartCard` with `yAxis: \"right\"` on the secondary series and `rightAxis` on the card",
+      "components": [
+        "LineChartCard",
+        "AreaChartCard"
+      ]
+    },
+    {
+      "need": "Two zoomable daily or intraday series with different scales on one pane, such as an index close against volatility or stacked open interest",
+      "guidance": "`TimeSeriesChartCard` with `yAxis: \"left\"` on the secondary series (including `type: \"stacked-bars\"`) and `leftFormat` / `leftTickFormat` on the pane",
+      "components": [
+        "TimeSeriesChartCard"
+      ]
+    },
+    {
+      "need": "A one-off custom chart or visualization not covered by the built-in cards",
+      "guidance": "Wrap custom Recharts marks in `ChartFrame` (with `barFill`, `haloLine`, `linearAxis`, `seriesRow`), use `TimeSeriesChart`'s `onChartReady` escape hatch for TradingView plugins, or bootstrap a custom canvas chart with `createThemedChart`",
+      "components": [
+        "ChartFrame",
+        "TimeSeriesChart"
       ]
     },
     {
@@ -65,8 +104,8 @@
       ]
     },
     {
-      "need": "A gain above zero and a loss below it",
-      "guidance": "a series with `color` and `negativeColor`",
+      "need": "A two-direction series above and below zero (gain vs loss, or neutral opposing flows such as inflows vs outflows)",
+      "guidance": "a series with `color` and `negativeColor` (`var(--positive)` / `var(--negative)` for gain/loss, or neutral `var(--chart-1)` / `var(--chart-2)` for opposing flows); add `negativeLabel` when both directions belong in the legend and tooltip",
       "components": []
     },
     {
@@ -827,6 +866,16 @@
       "file": "agents/examples/chart-bar-average.tsx",
       "components": [
         "BarChartCard"
+      ]
+    },
+    {
+      "file": "agents/examples/chart-bar-dual-axis.tsx",
+      "components": [
+        "BarChartCard",
+        "ToggleGroup",
+        "ToggleGroupItem",
+        "signed",
+        "useFormat"
       ]
     },
     {
@@ -1846,6 +1895,14 @@
       "file": "agents/examples/time-series-chart-candles.tsx",
       "components": [
         "TimeSeriesChartCard",
+        "useFormat"
+      ]
+    },
+    {
+      "file": "agents/examples/time-series-chart-dual-axis.tsx",
+      "components": [
+        "TimeSeriesChartCard",
+        "signed",
         "useFormat"
       ]
     },

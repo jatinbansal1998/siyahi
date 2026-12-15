@@ -26,7 +26,7 @@ export interface TimeSeriesChartCardProps
   extends
     Pick<
       TimeSeriesChartProps,
-      "panes" | "events" | "dividers" | "toggleSeries" | "showRangeChange" | "credit" | "spaceAfter"
+      "panes" | "events" | "dividers" | "toggleSeries" | "showRangeChange" | "credit" | "spaceAfter" | "onChartReady"
     >,
     Pick<SeriesChartProps<object, never>, "title" | "description" | "action" | "placeholder" | "footer" | "stale">,
     ValueScaleProps {
@@ -55,11 +55,14 @@ export function TimeSeriesChartCard({
   ...chart
 }: TimeSeriesChartCardProps) {
   const [range, setRange] = useState<TimeSeriesChartView | undefined>(firstRange);
-  const prices = (chart.panes[0]?.series ?? []).flatMap((series) =>
-    series.type === "candlestick"
-      ? series.data.map(({ low }) => low)
-      : series.data.flatMap(({ value }) => (value === null ? [] : [value])),
-  );
+  const prices = (chart.panes[0]?.series ?? [])
+    .filter(({ yAxis }) => yAxis !== "left")
+    .flatMap((series) => {
+      if (series.type === "stacked-bars") return [];
+      return series.type === "candlestick"
+        ? series.data.map(({ low }) => low)
+        : series.data.flatMap(({ value }) => (value === null ? [] : [value]));
+    });
   const valueAxis = useAxisScale({
     initial: yScale,
     toggle: yScaleToggle,

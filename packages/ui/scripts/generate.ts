@@ -340,6 +340,13 @@ function barrel(): string {
     ),
     ...filesUnder("src/components/siyahi"),
     "src/lib/chart-series.ts",
+    "src/lib/chart-frame.tsx",
+    "src/lib/lightweight-chart.ts",
+    "src/lib/chart-stacked-bars.ts",
+    "src/lib/ticks.ts",
+    "src/lib/tone.ts",
+    "src/lib/heat.ts",
+    "src/lib/use-element-width.ts",
     "src/lib/format.ts",
     "src/lib/locale.ts",
     // cn, so a component a page carries itself merges classes as the package's do.

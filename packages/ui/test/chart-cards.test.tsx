@@ -27,6 +27,26 @@ describe("chart cards", () => {
     expect(html).toMatch(/data-slot="chart-placeholder"[^>]*style="height:200px"><p>Loading the index…<\/p>/);
     expect(html).not.toContain('data-slot="chart"');
   });
+
+  it("keeps Log enabled on the left axis when only a right-axis series has negative values", () => {
+    const html = renderToStaticMarkup(
+      <LineChartCard
+        title="Price and net flow"
+        data={[
+          { day: "Mon", price: 100, flow: -50 },
+          { day: "Tue", price: 200, flow: 25 },
+        ]}
+        xKey="day"
+        series={[
+          { key: "price", label: "Price (left)", color: "var(--chart-1)" },
+          { key: "flow", label: "Flow (right)", color: "var(--chart-2)", yAxis: "right" },
+        ]}
+        yScaleToggle
+        height={200}
+      />,
+    );
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Log<\/button>/);
+  });
 });
 
 describe("value axis scale", () => {

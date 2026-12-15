@@ -24,6 +24,8 @@
 // Charts ship only in shadcn's new-york-v4 style; nothing here is styled by it.
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
+// Siyahi edit: `rightAxis` and per-series `yAxis: "right"` add a secondary value
+// axis on the right for comparing two measures with different units or scales.
 "use client"
 
 import { Fragment } from "react"
@@ -35,6 +37,7 @@ import type {
   ChartCurve,
   LineMarksProps,
   NumericXProps,
+  RightAxisProps,
   SeriesChartProps,
   ValueScaleProps,
 } from "@siyahi/ui/lib/chart-series"
@@ -43,7 +46,8 @@ export interface LineChartCardProps<T extends object, K extends keyof T>
   extends SeriesChartProps<T, K>,
     NumericXProps,
     ValueScaleProps,
-    LineMarksProps<T, K> {
+    LineMarksProps<T, K>,
+    RightAxisProps {
   curve?: ChartCurve | undefined
 }
 
@@ -61,10 +65,11 @@ export function LineChartCard<T extends object, K extends keyof T>({
       {/* Every forecast's card-coloured halo first, under every line, so the hatching never runs beside a dashed
           line and no series' halo can erase a neighbour's. */}
       {forecast &&
-        series.map(({ key }) => (
+        series.map(({ key, yAxis }) => (
           <Line
             key={`halo-${key}`}
             dataKey={key}
+            yAxisId={yAxis === "right" ? "right" : undefined}
             type={curve}
             stroke="var(--card)"
             strokeWidth={6}
@@ -76,7 +81,8 @@ export function LineChartCard<T extends object, K extends keyof T>({
             {...motion}
           />
         ))}
-      {series.map(({ key, color }) => {
+      {series.map(({ key, color, yAxis }) => {
+        const yAxisId = yAxis === "right" ? "right" : undefined
         // A quiet series is background for the named ones: no end dot. With a forecast, the end is a forecast: only
         // the dashed copy marks it, hollow.
         const dot = color === QUIET || forecast ? false : endDot(color, count)
@@ -84,6 +90,7 @@ export function LineChartCard<T extends object, K extends keyof T>({
           <Fragment key={key}>
             <Line
               dataKey={key}
+              yAxisId={yAxisId}
               type={curve}
               stroke={color}
               strokeWidth={2}
@@ -94,6 +101,7 @@ export function LineChartCard<T extends object, K extends keyof T>({
             {forecast && (
               <Line
                 dataKey={key}
+                yAxisId={yAxisId}
                 type={curve}
                 stroke={color}
                 strokeWidth={2}
