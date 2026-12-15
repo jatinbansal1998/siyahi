@@ -873,6 +873,23 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
   --card-spacing: 0px;
   gap: calc(var(--spacing) * 4);
 }
+/*
+ * Without a box or panel counter numbers, a block's heading needs its own anchor on the open page: a 1px hairline
+ * above the header (12px over the title, matching PageSection's top-rule rhythm without reading as an underline) and
+ * a 17px semibold, tight-tracked title in the foreground colour. Compact cards (`size="sm"`) keep their 14px size.
+ */
+[data-slot="card-header"] {
+  border-top: 1px solid var(--border);
+  padding-top: calc(var(--spacing) * 3);
+}
+[data-slot="card-title"] {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+[data-slot="card"][data-size="sm"] [data-slot="card-title"] {
+  font-size: 0.875rem;
+}
 [data-slot="card-footer"] {
   background: none;
   border-top-width: 0;

@@ -121,7 +121,10 @@ or loading changes, `node packages/tools/cls.mjs https://siyahi.jatinbansal.com/
    dash PR.
 2. The Book (`~/code/transactions-analyser`): the same exact `<VER>` for both
    in `dashboard/package.json`, in its own PR.
-3. The public skill at `skills/siyahi/SKILL.md` pins no package version; its
+3. Shared standalone page projects (such as `~/.local/share/siyahi-pages`):
+   update `@siyahi/ui` and `@siyahi/tools` to `<VER>` so new Dash and artifact
+   pages pick up the release instead of reusing an older build.
+4. The public skill at `skills/siyahi/SKILL.md` pins no package version; its
    instructions read the consumer's installed manifest and examples. There
    is no stylesheet copy to refresh. Reinstall the skill
    from `jatinbansal1998/siyahi` only when the skill itself changes.
