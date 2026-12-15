@@ -36,6 +36,7 @@ export default function Flows() {
       const html = await buildPage({ page, title: "Flows <today>", project });
 
       expect(html).toContain("<title>Flows &lt;today&gt;</title>");
+      expect(html).toMatch(/<meta name="generator" content="siyahi-page @siyahi\/ui=[^"]+ @siyahi\/tools=[^"]+" \/>/);
       expect(html).toContain("flows-marker-");
       // Scripts, styles and fonts are inline: nothing for the browser to fetch.
       expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+rel="?(stylesheet|modulepreload)/);
@@ -111,12 +112,27 @@ export default function External() { return <img src={image} alt={mark} />; }
       const bin = path.join(dir, "siyahi-page");
       symlinkSync(fileURLToPath(new URL("../page.mjs", import.meta.url)), bin);
       const out = path.join(dir, "bin-page.html");
-      execFileSync(process.execPath, [bin, page, "--out", out], { cwd: project });
+      const stdout = execFileSync(process.execPath, [bin, page, "--out", out], { cwd: project, encoding: "utf8" });
+      expect(stdout).toMatch(/@siyahi\/ui [^,]+, @siyahi\/tools [^)]+/);
       expect(readFileSync(out, "utf8")).toContain("<title>bin page</title>");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 60_000);
+
+  it("fails fast when @siyahi/ui and @siyahi/tools versions do not match", async () => {
+    const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "siyahi-page-mismatch-")));
+    try {
+      const uiDir = path.join(dir, "node_modules", "@siyahi", "ui");
+      mkdirSync(uiDir, { recursive: true });
+      writeFileSync(path.join(uiDir, "package.json"), JSON.stringify({ name: "@siyahi/ui", version: "0.0.1-stale" }));
+      const page = path.join(dir, "stale.tsx");
+      writeFileSync(page, `export default function Stale() { return <h1>Stale</h1>; }\n`);
+      await expect(buildPage({ page, title: "Stale", project: dir })).rejects.toThrow(/do not match/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   it("keeps its colours, font and scheme when a Claude artifact's host wraps it", async () => {
     const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "siyahi-page-host-")));

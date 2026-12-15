@@ -13,7 +13,7 @@
 // The page may live anywhere, a scratch folder included: its packages
 // (@siyahi/ui, React, charts) resolve from the project siyahi-page runs in,
 // which has them installed. The project's own vite.config is not used.
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Buffer } from "node:buffer";
 import process from "node:process";
@@ -51,6 +51,29 @@ function isLocal(message) {
 /** @param {string} text */
 const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/** @param {string} text */
+const escapeAttr = (text) => escapeHtml(text).replace(/"/g, "&quot;");
+
+/**
+ * Reads the installed `@siyahi/ui` version in `project` and `@siyahi/tools`'s own version, rejecting a mismatch so a
+ * standalone page project never silently compiles against mismatched UI and tools releases.
+ * @param {string} project
+ * @returns {{ ui: string, tools: string }}
+ */
+function installedVersions(project) {
+  const uiPkgPath = path.join(path.resolve(project), "node_modules", "@siyahi", "ui", "package.json");
+  if (!existsSync(uiPkgPath))
+    throw new Error(`@siyahi/ui is not installed in ${project}; run siyahi-page in a project that has it`);
+  const ui = String(JSON.parse(readFileSync(uiPkgPath, "utf8")).version ?? "");
+  const tools = String(JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version ?? "");
+  if (!ui || !tools) throw new Error("Could not read installed @siyahi/ui and @siyahi/tools versions");
+  if (ui !== tools)
+    throw new Error(
+      `@siyahi/ui (${ui}) and @siyahi/tools (${tools}) versions in ${project} do not match; pin both to the same version before building`,
+    );
+  return { ui, tools };
+}
+
 /**
  * Builds the page at `page` with the packages installed in `project`, and returns the page as one HTML file.
  * @param {{ page: string, title: string, project: string }} options
@@ -59,9 +82,8 @@ const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").r
 export async function buildPage({ page, title, project }) {
   const pagePath = path.resolve(page);
   if (!existsSync(pagePath)) throw new Error(`No page at ${pagePath}`);
+  const versions = installedVersions(project);
   const modules = path.join(path.resolve(project), "node_modules");
-  if (!existsSync(path.join(modules, "@siyahi", "ui")))
-    throw new Error(`@siyahi/ui is not installed in ${project}; run siyahi-page in a project that has it`);
   // Inside node_modules so bare imports from the entry resolve to the project's packages.
   const root = mkdtempSync(path.join(modules, ".siyahi-page-"));
   const entry = path.join(root, "main.js");
@@ -78,6 +100,7 @@ export async function buildPage({ page, title, project }) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="generator" content="${escapeAttr(`siyahi-page @siyahi/ui=${versions.ui} @siyahi/tools=${versions.tools}`)}" />
     <title>${escapeHtml(title)}</title>
   </head>
   <body>
@@ -173,6 +196,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   }
   const name = path.basename(page).replace(/\.[jt]sx?$/, "");
   const out = path.resolve(values.out ?? `${name}.html`);
+  const versions = installedVersions(process.cwd());
   const html = await buildPage({
     page,
     // 2026-11-12-gold-flows reads as "gold flows".
@@ -180,5 +204,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     project: process.cwd(),
   });
   writeFileSync(out, html);
-  console.log(`${out} (${Math.round(Buffer.byteLength(html) / 1024)} KB)`);
+  console.log(
+    `${out} (${Math.round(Buffer.byteLength(html) / 1024)} KB, @siyahi/ui ${versions.ui}, @siyahi/tools ${versions.tools})`,
+  );
 }

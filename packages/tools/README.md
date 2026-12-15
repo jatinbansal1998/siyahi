@@ -128,7 +128,11 @@ rule: rebuild it and upload it again.
 
 Run it in a project that has `@siyahi/ui`, `react`, `react-dom`,
 `tailwindcss`, `@tailwindcss/vite` and `@vitejs/plugin-react` installed. The
-page itself may live anywhere, a scratch folder included: every package it
+build fails if the project's `@siyahi/ui` and `@siyahi/tools` versions do not
+match, stamps `<meta name="generator" content="siyahi-page @siyahi/ui=… @siyahi/tools=…" />`
+into the generated HTML, and prints both versions on stdout so a stale page
+project is caught immediately. The page itself may live anywhere, a scratch
+folder included: every package it
 imports resolves from that project. The project's own `vite.config` is not
 used. `--title` defaults to the file name without its date, `gold flows`.
 
@@ -185,14 +189,16 @@ counted (`moved=` against `in-view=`) and listed, but do not fail it. Run `npx p
 ## siyahi-shots
 
 ```sh
-npx siyahi-shots http://localhost:5173/#/page [more URLs or page.tsx files] [--out shots] [--gutter 16] [--font "Geist"] [--chrome '[data-slot="sidebar"]'] [--wait-for h1] [--widths 1920,390] [--script probe.mjs]
+npx siyahi-shots http://localhost:5173/#/page [more URLs or page.tsx files] [--out shots] [--gutter 16] [--font "Geist"] [--chrome '[data-slot="sidebar"]'] [--wait-for h1] [--widths 1920,440,390] [--script probe.mjs]
 ```
 
 A `.tsx` or `.jsx` argument is a page file: it is built with `siyahi-page`
 into `--out`, from the project the command runs in, and shot as that one
 file, as it will be hosted.
 
-Renders each URL in Chromium at 1920 and 390 pixels wide, light and dark, and
+Renders each URL in Chromium at 1920, 440 (large phone) and 390 (standard phone)
+pixels wide, light and dark — with touch enabled under 768px so
+`@media (pointer: coarse)` rules run as they do on real phones — and
 writes one full-page PNG per mode to `shots/`. A page taller than 16,000 pixels
 is written as equal segments, `<name>-1.png`, `<name>-2.png` and so on, which
 together cover the whole page; the run lists every file. A rerun replaces the
@@ -224,9 +230,11 @@ the edge by design). The font default, Geist, is Siyahi's page face where the de
 face; on an Apple device the system face that leads the stack passes the check. Pass another family for other
 pages. Run `npx playwright install chromium` once.
 
-Pass `--widths 320,390,768,1366,1920` to include small phones, tablets and laptops;
+Pass `--widths 320,390,440,768,1366,1920` to include small phones, tablets and laptops;
 each width runs in light and dark. The check also rejects a scrolling table whose
-frozen columns occupy more than half its available width.
+frozen columns occupy more than half its available width, and any visible heading
+or card description squeezed narrower than 160px across three or more lines inside
+a wider block.
 
 A page error or a console error, such as a failed request, fails the mode and is
 printed under it.

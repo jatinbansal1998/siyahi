@@ -131,7 +131,10 @@ The page module default-exports its React component. Keep each page's local
 sources in a folder of their own, with the project's package files above it.
 
 Run the page project's lint checks, then build complete HTML with
-`npx --no-install siyahi-page <page.tsx> --out <page.html>`. Use a stable,
+`npx --no-install siyahi-page <page.tsx> --out <page.html>`, confirming the
+printed `@siyahi/ui` and `@siyahi/tools` versions match the intended release
+(the build stamps `<meta name="generator" …>` with both versions and fails if
+they disagree). Use a stable,
 gitignored build directory in the page project. Preserve a date prefix in the
 output name when the host uses it for the page date. Check that exact HTML with
 `npx --no-install siyahi-shots file:///absolute/path/page.html` and inspect

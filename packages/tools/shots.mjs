@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // @ts-check
-// Renders pages in Playwright's Chromium at 1920 and 390 wide, light and dark,
+// Renders pages in Playwright's Chromium at 1920, 440 and 390 wide, light and
+// dark (with touch enabled under 768px so pointer: coarse rules apply),
 // checks the layout rules every Siyahi page keeps, and writes one full-page
 // PNG per page and mode. A page taller than 16,000px is written as segments
 // <name>-1.png, <name>-2.png, … of equal height, which together cover it.
 //
 //   siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font "Geist"]
 //                [--chrome '[data-slot="sidebar"]'] [--wait-for h1]
-//                [--widths 1920,390] [--script probe.mjs]
+//                [--widths 1920,440,390] [--script probe.mjs]
 //
 // --script names a module whose default export, async (page, mode) => data,
 // runs in every mode once the page is ready, at the mode's screen size: it
@@ -52,8 +53,8 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium, errors } from "playwright";
 
-/** @typedef {{ name: string, width: number, height: number, dark: boolean }} Mode */
-/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
+/** @typedef {{ name: string, width: number, height: number, dark: boolean, touch: boolean }} Mode */
+/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], crushed: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
 // How long --wait-for may take to appear before the mode fails.
 const WAIT_FOR_TIMEOUT = 15_000;
 // Tallest PNG written. Headless Chromium renders taller pages, but many image
@@ -68,13 +69,13 @@ const { values, positionals } = parseArgs({
     font: { type: "string", default: "Geist" },
     chrome: { type: "string", default: '[data-slot="sidebar"]' },
     "wait-for": { type: "string", default: "h1" },
-    widths: { type: "string", default: "1920,390" },
+    widths: { type: "string", default: "1920,440,390" },
     script: { type: "string" },
   },
 });
 if (positionals.length === 0) {
   console.error(
-    "usage: siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font 'Geist'] [--chrome <selector>] [--wait-for <selector>] [--widths 1920,390] [--script probe.mjs]",
+    "usage: siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font 'Geist'] [--chrome <selector>] [--wait-for <selector>] [--widths 1920,440,390] [--script probe.mjs]",
   );
   process.exit(2);
 }
@@ -89,8 +90,9 @@ const MODES = [...new Set(widths)].flatMap((width) =>
   [false, true].map((dark) => ({
     name: `${width}-${dark ? "dark" : "light"}`,
     width,
-    height: width < 768 ? 844 : 1080,
+    height: width < 768 ? (width >= 430 ? 956 : 844) : 1080,
     dark,
+    touch: width < 768,
   })),
 );
 const minGutter = Number(values.gutter);
@@ -263,6 +265,34 @@ const PROBE = `((chrome) => {
     .map((el) => ({ el, cut: cutOff(el) }))
     .filter(({ cut }) => cut)
     .map(({ el, cut }) => el.tagName.toLowerCase() + " " + JSON.stringify(el.textContent.trim().slice(0, 40)) + " by " + cut.px + "px is cut off by an overflow: " + cut.overflow + " box");
+  // A heading or block description squeezed into a narrow multi-line ribbon while its enclosing block has room.
+  const crushed = [];
+  for (const el of document.querySelectorAll('h1,h2,h3,h4,[data-slot="card-title"],[data-slot="card-description"],[data-slot="page-header-description"]')) {
+    if (!shown(el) || screenReaderOnly(el) || el.closest("table") || scrollsSideways(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width >= 160) continue;
+    const box = el.closest('[data-slot="card"],[data-slot="page-header"],[data-slot="page-section"],section,main');
+    if (!box) continue;
+    const boxWidth = box.getBoundingClientRect().width;
+    if (boxWidth < 260 || r.width >= boxWidth * 0.55) continue;
+    const tops = [];
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (!n.data.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const rect of range.getClientRects()) {
+        if (rect.width < 1 || rect.height < 1) continue;
+        if (!tops.some((t) => Math.abs(t - rect.top) < 4)) tops.push(rect.top);
+      }
+    }
+    if (tops.length >= 3) {
+      crushed.push(
+        el.tagName.toLowerCase() + " " + JSON.stringify(el.textContent.trim().slice(0, 40)) +
+          " is squeezed to " + Math.round(r.width) + "px (" + tops.length + " lines) inside a " + Math.round(boxWidth) + "px block",
+      );
+    }
+  }
   const lefts = visible.map((el) => el.getBoundingClientRect().left);
   const rights = visible.map((el) => de.clientWidth - el.getBoundingClientRect().right);
   const overflow = de.scrollWidth - de.clientWidth;
@@ -368,6 +398,7 @@ const PROBE = `((chrome) => {
     overflow,
     overflowWithScrollbar,
     clipped,
+    crushed,
     frozen,
     overlaps,
     font: first,
@@ -404,6 +435,7 @@ async function shoot(browser, url, mode) {
   const context = await browser.newContext({
     viewport: { width: mode.width, height: mode.height },
     colorScheme: mode.dark ? "dark" : "light",
+    hasTouch: mode.touch,
   });
   try {
     await context.addInitScript(CANVAS_TEXT);
@@ -469,8 +501,10 @@ function problemsOf(p, ready, browserErrors) {
   if (p.overflowWithScrollbar > 0)
     problems.push(`scrolls sideways by ${p.overflowWithScrollbar}px once a scrollbar takes its width`);
   for (const what of p.clipped.slice(0, 5)) problems.push(what);
-  problems.push(...p.frozen);
   if (p.clipped.length > 5) problems.push(`and ${p.clipped.length - 5} more cut off`);
+  for (const what of p.crushed.slice(0, 5)) problems.push(what);
+  if (p.crushed.length > 5) problems.push(`and ${p.crushed.length - 5} more squeezed`);
+  problems.push(...p.frozen);
   for (const what of p.overlaps.slice(0, 5)) problems.push(`text ${what}`);
   if (p.overlaps.length > 5) problems.push(`and ${p.overlaps.length - 5} more overlaps`);
   if (!p.font.startsWith(values.font)) problems.push(`body font is ${p.font}, not ${values.font}`);

@@ -12,11 +12,12 @@ description: >
 
 ## What ships where
 
-| Unit                                               | Where                                                                                                                    | How                                 |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
-| `@siyahi/ui`, `@siyahi/tools` (one shared version) | npmjs.org, dist-tags `next` and, before 1.0.0, `latest`                                                                  | `publish.yml`, manual               |
-| Both tarballs                                      | GitHub release `v<version>` (pre-release) and the rolling `next` release (`siyahi-ui-next.tgz`, `siyahi-tools-next.tgz`) | `publish.yml`, manual               |
-| Catalogue (`apps/catalogue`)                       | Cloudflare Worker `siyahi-catalogue`, https://siyahi.jatinbansal.com                                                     | `pnpm deploy:catalogue`, **manual** |
+| Unit                                               | Where                                                                                                                    | How                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| `@siyahi/ui`, `@siyahi/tools` (one shared version) | npmjs.org, dist-tags `next` and, before 1.0.0, `latest`                                                                  | `publish.yml`, manual                            |
+| Both tarballs                                      | GitHub release `v<version>` (pre-release) and the rolling `next` release (`siyahi-ui-next.tgz`, `siyahi-tools-next.tgz`) | `publish.yml`, manual                            |
+| Catalogue (`apps/catalogue`)                       | Cloudflare Worker `siyahi-catalogue`, https://siyahi.jatinbansal.com                                                     | `pnpm deploy:catalogue`, **manual**              |
+| Local standalone page projects                     | `~/.local/share/siyahi-pages`, `~/code/dash-pages` (any non-git page builder on this machine)                            | Pin `<VER>` + `npm install`, **part of release** |
 
 ## Trigger
 
@@ -92,6 +93,27 @@ pnpm install --frozen-lockfile
 `.env` holds `CLOUDFLARE_API_TOKEN`; check it is set, never print it. Wrangler
 ends with `Current Version ID: …`.
 
+Then update every local standalone (non-git) page project on this machine so
+new Dash pages and Claude artifacts immediately build against `<VER>` instead
+of silently generating HTML with the previous release:
+
+```bash
+for dir in "$HOME/.local/share/siyahi-pages" "$HOME/code/dash-pages"; do
+  [ -f "$dir/package.json" ] || continue
+  node -e '
+    const fs = require("node:fs");
+    const [file, ver] = process.argv.slice(1);
+    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+    for (const sec of ["dependencies", "devDependencies"]) {
+      if (pkg[sec]?.["@siyahi/ui"]) pkg[sec]["@siyahi/ui"] = ver;
+      if (pkg[sec]?.["@siyahi/tools"]) pkg[sec]["@siyahi/tools"] = ver;
+    }
+    fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
+  ' "$dir/package.json" "$VER"
+  (cd "$dir" && npm install)
+done
+```
+
 ## Live check
 
 Not done until each passes or fails explicitly.
@@ -108,28 +130,46 @@ curl -sI https://siyahi.jatinbansal.com | head -1               # HTTP/2 200
 js=$(curl -s https://siyahi.jatinbansal.com | grep -o '/assets/index-[^"]*\.js' | head -1)
 curl -s "https://siyahi.jatinbansal.com$js" | grep -o '<string unique to this change>' | wc -l
 # pass: more than 0 (0.1.7 used "Accordion": 17)
+
+for dir in "$HOME/.local/share/siyahi-pages" "$HOME/code/dash-pages"; do
+  [ -f "$dir/package.json" ] || continue
+  echo "$dir:" \
+    "ui=$(node -p 'require(process.argv[1]).version' "$dir/node_modules/@siyahi/ui/package.json")" \
+    "tools=$(node -p 'require(process.argv[1]).version' "$dir/node_modules/@siyahi/tools/package.json")"
+done
+# pass: both ui=<VER> and tools=<VER> for every existing standalone page project
 ```
 
 For layout changes, also `pnpm shots https://siyahi.jatinbansal.com/`; for font
 or loading changes, `node packages/tools/cls.mjs https://siyahi.jatinbansal.com/`.
 
-## After the release (separate repos, describe, don't do here)
+## After the release (separate git repos, describe, don't do here)
 
 1. dash (`~/code/dash`): its release skill's "Siyahi bump"
    (`~/code/dash/.agents/skills/release/SKILL.md`) sets `@siyahi/ui` and
    `@siyahi/tools` to the exact `<VER>`, no caret, the same for both, in a
    dash PR.
-2. The Book (`~/code/transactions-analyser`): the same exact `<VER>` for both
-   in `dashboard/package.json`, in its own PR.
-3. Shared standalone page projects (such as `~/.local/share/siyahi-pages`):
-   update `@siyahi/ui` and `@siyahi/tools` to `<VER>` so new Dash and artifact
-   pages pick up the release instead of reusing an older build.
-4. The public skill at `skills/siyahi/SKILL.md` pins no package version; its
+2. Market View (`~/code/market-view/web`, `market.jatinbansal.com`): the same
+   exact `<VER>` for both in `web/package.json`, in its own PR.
+3. Trading Desk (`~/code/trading-desk/dashboard`): the same exact `<VER>` for
+   both in `dashboard/package.json`, in its own PR.
+4. The Book (`~/code/transactions-analyser`, where present): the same exact
+   `<VER>` for both in `dashboard/package.json`, in its own PR.
+5. The public skill at `skills/siyahi/SKILL.md` pins no package version; its
    instructions read the consumer's installed manifest and examples. There
    is no stylesheet copy to refresh. Reinstall the skill
    from `jatinbansal1998/siyahi` only when the skill itself changes.
 
 ## Gotchas
+
+- **Standalone page projects sit outside git.** Leaving
+  `~/.local/share/siyahi-pages` or `~/code/dash-pages` behind after a Siyahi
+  release makes every newly generated Dash page compile against the old Siyahi
+  even after `dash` itself is bumped. Always run the standalone page project
+  bump and verify it in the Live check. `siyahi-page` also stamps
+  `<meta name="generator" content="siyahi-page @siyahi/ui=… @siyahi/tools=…" />`
+  into each built HTML file and refuses to build when `@siyahi/ui` and
+  `@siyahi/tools` versions disagree.
 
 - **npm auth is trusted publishing (OIDC), not a token.** npmjs.com trusts
   `publish.yml` in `jatinbansal1998/siyahi` for both packages, with "Allow npm

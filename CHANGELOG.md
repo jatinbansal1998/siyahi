@@ -2,6 +2,24 @@
 
 ## 0.1.9
 
+- Redesigned `CardHeader` anatomy so titles and descriptions always span the
+  full card width and interactive `CardAction` controls sit in their own
+  left-aligned toolbar row directly beneath the heading (only a lone `Badge`
+  stays top-right), removing the brittle `24rem` container-query cliff that
+  crushed headings on 412–440px phones and multi-column cards. Kept compact
+  `size="sm"` toggles visually 36px on touchscreens (`pointer: coarse`) with an
+  invisible 44px vertical tap area, and added a 288px minimum text measure
+  (`basis-72`) to `PageHeader` and `PageSection`.
+- Upgraded `siyahi-shots` to emulate real touch devices (`hasTouch: true` under
+  768px so `@media (pointer: coarse)` runs), test large-phone `440px` by default
+  alongside `1920` and `390`, and fail on headings or descriptions squeezed into
+  narrow multi-line columns inside wider blocks.
+- Hardened `siyahi-page` and the release skill: `siyahi-page` now fails when
+  installed `@siyahi/ui` and `@siyahi/tools` versions disagree, stamps
+  `<meta name="generator" …>` with both versions into every built HTML file, and
+  prints both versions; the release skill now updates and verifies local
+  standalone page projects (`~/.local/share/siyahi-pages`, `~/code/dash-pages`)
+  as part of the release rather than as a post-release handoff.
 - Styled `CardHeader` with a 1px `--border` top hairline (`12px` top padding,
   avoiding underlines that read like links) and `CardTitle` at `17px` semibold
   with tight tracking in the foreground colour so block headings stand out

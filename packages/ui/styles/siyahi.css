@@ -817,8 +817,8 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
 @media (pointer: coarse) {
   :is(
     [class~="group/button"],
-    [data-slot="toggle"],
-    [data-slot="toggle-group-item"],
+    [data-slot="toggle"]:not([data-size="sm"]),
+    [data-slot="toggle-group-item"]:not([data-size="sm"]),
     [data-slot="select-trigger"],
     [data-slot="native-select"],
     [data-slot="tabs-trigger"],
@@ -826,6 +826,23 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
   ) {
     min-height: --spacing(11);
     min-width: --spacing(11);
+  }
+  /*
+   * Compact toolbar toggles (range and scale switches) stay 36px visually on
+   * touchscreens so chart controls fit on a single compact row on phones, while
+   * an invisible hit box extends each target vertically to 44px without adding
+   * layout bloat.
+   */
+  :is([data-slot="toggle"], [data-slot="toggle-group-item"])[data-size="sm"] {
+    position: relative;
+    min-height: --spacing(9);
+    min-width: --spacing(9);
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block: min(0px, calc((var(--spacing) * 11 - 100%) / -2));
+      inset-inline: 0;
+    }
   }
   :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [data-slot="input-group-control"]) {
     min-height: --spacing(11);
@@ -839,23 +856,23 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
 }
 
 /*
- * On a narrow card a header action (a toggle, a button) drops under the title
- * and description, left-aligned. Stock CardHeader keeps the action in its own
- * column at every width, so a two-item toggle squeezes the title and runs past
- * the card's edge, where the card's overflow-hidden cuts it off. card.tsx is
- * core, so the fix lives here, unlayered to outrank its utility classes.
- * A lone Badge, the stat tile's figure, is short and stays top right: tiles in
- * a four-column row are as narrow as a phone card.
+ * A card's title and description always own the full card width so sentence-long
+ * findings and descriptions never get crushed beside controls on large phones,
+ * tablets or multi-column panels. Interactive controls in CardAction (range and
+ * scale toggles, filters, buttons) sit in their own left-aligned toolbar row
+ * directly below the heading. Only a lone Badge stays top-right beside the
+ * title. card.tsx is core, so the rule lives here, unlayered to outrank its
+ * grid-cols-[1fr_auto] utility classes.
  */
-@container card-header (width < 24rem) {
-  [data-slot="card-header"]:not(:has(> [data-slot="card-action"] > [data-slot="badge"]:only-child)) {
-    > * {
-      grid-column: 1 / -1;
-    }
-    > [data-slot="card-action"] {
-      grid-row: auto;
-      justify-self: start;
-    }
+[data-slot="card-header"]:not(:has(> [data-slot="card-action"] > [data-slot="badge"]:only-child)) {
+  > * {
+    grid-column: 1 / -1;
+  }
+  > [data-slot="card-action"] {
+    grid-row: auto;
+    justify-self: start;
+    margin-top: calc(var(--spacing) * 2);
+    max-width: 100%;
   }
 }
 
