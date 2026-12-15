@@ -824,14 +824,18 @@ class Drawing {
     const muted = color("--muted-foreground");
     const halo = color("--card");
     const dividers = resolveDividers(this.panes, this.dividerSpecs, color);
+    const timeScale = this.themed.chart.timeScale();
+    const view = timeScale.getVisibleLogicalRange();
+    let rewroteData = false;
     this.panes.forEach((pane, p) => {
       const { series, levels = [], trendLines = [] } = pane;
       series.forEach((item, s) => {
         const line = this.lines[p]?.[s];
         line?.applyOptions(seriesColors(item, color));
         // Diverging histogram bars carry per-bar colours resolved from the active light/dark scheme.
-        if (item.type === "histogram" && item.negativeColor) {
-          line?.setData(points(item, color) as Parameters<ISeriesApi<SeriesType>["setData"]>[0]);
+        if (item.type === "histogram" && item.negativeColor && line) {
+          line.setData(points(item, color) as Parameters<ISeriesApi<SeriesType>["setData"]>[0]);
+          rewroteData = true;
         }
         this.marks[p]?.[s]?.setMarkers(this.hidden.has(item.label) ? [] : marks(item, color));
       });
@@ -873,6 +877,7 @@ class Drawing {
         return [pair];
       });
     });
+    if (rewroteData && view) timeScale.setVisibleLogicalRange(view);
   }
 
   /**
@@ -887,7 +892,8 @@ class Drawing {
     const reach = (fontSize + (fontSize * 17) / 12) / 2;
     const tags = [
       ...lines.flatMap((line) => {
-        if (line.options().visible === false) return [];
+        const opts = line.options();
+        if (opts.visible === false || opts.lastValueVisible === false) return [];
         const last = line.lastValueData(false);
         return last.noData ? [] : [last.price];
       }),
