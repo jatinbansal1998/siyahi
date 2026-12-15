@@ -2,6 +2,24 @@
 
 ## 0.1.9
 
+- Added dual Y-axis support across `BarChartCard`, `LineChartCard`,
+  `AreaChartCard` (`yAxis: "right"`, `rightAxis`, `curve` on `BarChartCard`,
+  and synced left/right plot edges), and `TimeSeriesChart` /
+  `TimeSeriesChartCard` (`yAxis: "left" | "right"`, `leftFormat`,
+  `leftTickFormat`).
+- Added `periods` (shaded x-axis bands with top-layer labels), `annotations`
+  (direct point callouts with solid-bar and line-segment collision avoidance
+  and narrow-screen footnote fallback), `stacked="percent"` (0–100% normalized
+  stacks on `BarChartCard` and `AreaChartCard`), `legendPosition="top"`, and
+  generic two-direction `negativeColor` / `negativeLabel` support on
+  `BarChartCard` and `TimeSeriesChart` (`histogram` and `baseline` accept any
+  `ChartColor` pair).
+- Added zoomable multi-segment `type: "stacked-bars"` (`StackedBarsSeries`) and
+  `onChartReady` to `TimeSeriesChart` / `TimeSeriesChartCard`, exported
+  extensibility primitives (`ChartFrame`, `createThemedChart`, `barFill`,
+  `haloLine`, `linearAxis`, `ticksFor`, `seriesRow`, `TONES`, `heat`,
+  `useElementWidth`) from `@siyahi/ui`, and updated `skills/siyahi/SKILL.md`
+  with a build-in-app-first extension workflow.
 - Fixed `ScatterChartCard` hover and trail selection getting stuck dimmed
   (especially in Safari): interactive trail `<g>` nodes and head `<circle>`
   dots keep a fixed DOM order and identity across hover/selection (painting
