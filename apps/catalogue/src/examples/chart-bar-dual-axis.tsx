@@ -1,4 +1,14 @@
-import { BarChartCard, signed, useFormat, type ChartSeries } from "@siyahi/ui";
+import { useState } from "react";
+import {
+  BarChartCard,
+  ToggleGroup,
+  ToggleGroupItem,
+  signed,
+  useFormat,
+  type ChartAnnotation,
+  type ChartPeriod,
+  type ChartSeries,
+} from "@siyahi/ui";
 
 // Daily index futures open interest (contracts), Nifty 50 close and cash equity net flows (rupees) across 40 trading
 // days from mid-October to mid-December 2026: shorts unwind into a rally as cash buying turns positive. Made-up figures.
@@ -66,20 +76,41 @@ const flowSeries: ChartSeries<Row> = [
 ];
 
 const ticks = ["2026-10-15", "2026-11-04", "2026-11-24", "2026-12-14"];
-const events = [
-  { x: "2026-10-26", label: "peak shorts" },
-  { x: "2026-11-12", label: "short covering" },
+const periods: ChartPeriod<string>[] = [{ from: "2026-10-26", to: "2026-11-12", label: "short-covering rally" }];
+const annotations: ChartAnnotation<string>[] = [
+  { x: "2026-10-26", label: "3.2L total", color: "var(--negative)" },
+  { x: "2026-11-13", label: "down to 1.3L" },
+  { x: "2026-12-14", y: 25_932, yAxis: "right", label: "Nifty 25,932", color: "var(--chart-1)" },
 ];
 
 export default function ChartBarDualAxisExample() {
   const { count, countCompact, dateTime, fixed, moneyCompact } = useFormat();
+  const [mode, setMode] = useState<"contracts" | "share">("contracts");
   const shortDay = (iso: string) => dateTime(iso, { day: "numeric", month: "short", timeZone: "UTC" });
   const fullDay = (iso: string) => dateTime(iso, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   return (
     <div className="flex flex-col gap-4">
       <BarChartCard
         title="Nifty 50 climbed as foreign index futures shorts unwound"
-        description="Daily foreign institutional investor index futures open interest in contracts (left) against the Nifty 50 close (right)"
+        description={
+          mode === "contracts"
+            ? "Daily foreign institutional investor index futures open interest in contracts (left) against the Nifty 50 close (right)"
+            : "Daily long and short share of index futures open interest (left, 0–100%) against the Nifty 50 close (right)"
+        }
+        action={
+          <ToggleGroup
+            value={[mode]}
+            onValueChange={([next]) => {
+              if (next === "contracts" || next === "share") setMode(next);
+            }}
+            variant="outline"
+            size="sm"
+            aria-label="Bar scale"
+          >
+            <ToggleGroupItem value="contracts">Contracts</ToggleGroupItem>
+            <ToggleGroupItem value="share">100% share</ToggleGroupItem>
+          </ToggleGroup>
+        }
         data={rows}
         xKey="date"
         xTicks={ticks}
@@ -87,17 +118,19 @@ export default function ChartBarDualAxisExample() {
         xTooltipFormatter={fullDay}
         series={positioningSeries}
         lines={indexLine}
-        stacked
+        stacked={mode === "share" ? "percent" : true}
         curve="linear"
+        legendPosition="top"
         valueFormatter={count}
-        yTickFormatter={countCompact}
-        yLabel="Contracts"
+        yTickFormatter={mode === "contracts" ? countCompact : undefined}
+        yLabel={mode === "contracts" ? "Contracts" : "Share"}
         rightAxis={{
           label: "Nifty 50",
           valueFormatter: (value) => fixed(value, 0),
           tickFormatter: (value) => fixed(value, 0),
         }}
-        referenceLines={events}
+        periods={periods}
+        annotations={mode === "contracts" ? annotations : undefined}
         height={288}
         syncId="fii-futures-flows"
       />
@@ -110,6 +143,7 @@ export default function ChartBarDualAxisExample() {
         xFormatter={shortDay}
         xTooltipFormatter={fullDay}
         series={flowSeries}
+        legendPosition="top"
         valueFormatter={(value) => signed(value, (size) => moneyCompact(size))}
         yTickFormatter={(value, scale) => signed(value, (size) => moneyCompact(size, scale))}
         height={220}

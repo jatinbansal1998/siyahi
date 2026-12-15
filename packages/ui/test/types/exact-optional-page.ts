@@ -68,8 +68,21 @@ export const dualAxisBarChart = {
     { key: "short", label: "Short", color: "var(--negative)" },
   ],
   lines: [{ key: "close", label: "Close", color: "var(--chart-1)", yAxis: loss ? "right" : undefined }],
-  stacked: loss ? true : undefined,
+  stacked: loss ? "percent" : undefined,
   curve: loss ? "linear" : undefined,
+  legendPosition: loss ? "top" : undefined,
+  periods: loss ? [{ from: "Mon", to: loss ? "Mon" : undefined, label }] : undefined,
+  annotations: loss
+    ? [
+        {
+          x: "Mon",
+          y: loss ? 25000 : undefined,
+          yAxis: loss ? "right" : undefined,
+          label: "peak",
+          color: loss ? "var(--chart-1)" : undefined,
+        },
+      ]
+    : undefined,
   rightAxis: chart.rightAxis,
 } satisfies ui.BarChartCardProps<{ day: string; long: number; short: number; close: number }, "day">;
 
@@ -149,6 +162,8 @@ export const dualAxisAreaChart = {
     { key: "equity", label: "Equity", color: "var(--chart-1)" },
     { key: "index", label: "Index", color: "var(--chart-2)", yAxis: loss ? "right" : undefined },
   ],
+  stacked: loss ? "percent" : undefined,
+  legendPosition: loss ? "top" : undefined,
   rightAxis: chart.rightAxis,
 } satisfies ui.AreaChartCardProps<{ day: string; equity: number; debt: number; index: number }, "day">;
 
@@ -158,13 +173,29 @@ export const timeSeries = {
       height: loss ? 120 : undefined,
       series: [
         {
+          type: "histogram",
           label: "Net contracts",
-          color: "var(--chart-2)",
+          color: "var(--chart-1)",
+          negativeColor: loss ? "var(--chart-2)" : undefined,
           yAxis: loss ? "left" : undefined,
           data: [{ time: "2026-11-02", value: -1 }],
         },
+        {
+          type: "stacked-bars",
+          label: "Open interest",
+          yAxis: loss ? "left" : undefined,
+          segments: [{ key: "long", label: "Long", color: "var(--positive)" }],
+          data: [{ time: "2026-11-02", values: { long: 100 } }],
+        },
         { type: loss ? "area" : undefined, label: "Close", color: "var(--chart-1)", data: [] },
-        { type: "baseline", label: "Gain", base: loss ? 100 : undefined, data: [{ time: "2026-11-02", value: null }] },
+        {
+          type: "baseline",
+          label: "Gain",
+          base: loss ? 100 : undefined,
+          color: loss ? "var(--chart-1)" : undefined,
+          negativeColor: loss ? "var(--chart-2)" : undefined,
+          data: [{ time: "2026-11-02", value: null }],
+        },
       ],
       levels: [{ value: 0, label, yAxis: loss ? "left" : undefined }],
       format: loss ? String : undefined,
@@ -181,6 +212,7 @@ export const timeSeries = {
   showRangeChange: loss ? true : undefined,
   range: loss ? "1M" : undefined,
   onZoom: loss ? () => {} : undefined,
+  onChartReady: loss ? () => () => {} : undefined,
   scale: loss ? "log" : undefined,
   credit: loss ? false : undefined,
   "aria-label": label,

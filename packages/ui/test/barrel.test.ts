@@ -20,8 +20,22 @@ describe("@siyahi/ui exports", () => {
     expect(RAW_RECHARTS.filter((name) => name in ui)).toEqual([]);
   });
 
-  it("keeps the chart cards and the chart container", () => {
-    for (const name of ["BarChartCard", "AreaChartCard", "LineChartCard", "DistributionBar", "ChartContainer"]) {
+  it("keeps the chart cards, container and extensibility primitives", () => {
+    for (const name of [
+      "BarChartCard",
+      "AreaChartCard",
+      "LineChartCard",
+      "DistributionBar",
+      "ChartContainer",
+      "ChartFrame",
+      "barFill",
+      "createThemedChart",
+      "StackedBarsSeries",
+      "linearAxis",
+      "TONES",
+      "heat",
+      "useElementWidth",
+    ]) {
       expect(name in ui, name).toBe(true);
     }
   });

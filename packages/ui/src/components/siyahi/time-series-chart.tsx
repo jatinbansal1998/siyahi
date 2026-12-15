@@ -11,6 +11,7 @@ import {
   PriceScaleMode,
   type AutoscaleInfo,
   type BarPrice,
+  type IChartApi,
   type IPriceLine,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
@@ -24,6 +25,7 @@ import { ChartDividers, type ChartDivider } from "@siyahi/ui/lib/chart-dividers"
 import { ChartNotes, type ChartNote } from "@siyahi/ui/lib/chart-notes";
 import { ChartPeriods, type ChartPeriod } from "@siyahi/ui/lib/chart-periods";
 import { ChartSessions } from "@siyahi/ui/lib/chart-sessions";
+import { StackedBarsSeries, type StackedBarData } from "@siyahi/ui/lib/chart-stacked-bars";
 import { ChartTrendLines } from "@siyahi/ui/lib/chart-trend-lines";
 import { fittedChartHeight, type ChartColor } from "@siyahi/ui/lib/chart-series";
 import {
@@ -128,6 +130,28 @@ export interface TimeSeriesChartDivider {
   stroke?: TimeSeriesChartStroke | undefined;
 }
 
+/** One segment of a `stacked-bars` series: its key in each row's `values`, legend label and colour. */
+export interface TimeSeriesStackedSegment {
+  key: string;
+  label: string;
+  color: ChartColor;
+}
+
+/** One timestamp's stacked bar values, keyed by segment `key`. */
+export interface TimeSeriesStackedPoint {
+  time: TimeSeriesChartTime;
+  values: Readonly<Record<string, number | null | undefined>>;
+}
+
+/** Handle passed to `onChartReady` so a consumer can attach custom Lightweight Charts plugins, series or primitives. */
+export interface TimeSeriesChartContext {
+  chart: IChartApi;
+  /** Each pane's Lightweight Charts series instances, matching `panes[p].series[s]`. */
+  series: ISeriesApi<SeriesType>[][];
+  /** Resolves a Siyahi CSS token (e.g. `"var(--chart-1)"` or `"--border"`) for the active light/dark scheme. */
+  color: ThemeColor;
+}
+
 export type TimeSeriesChartSeries = {
   label: string;
   /** Which price axis plots this series: "right" by default, or "left" for a second measure on the same pane. */
@@ -137,6 +161,11 @@ export type TimeSeriesChartSeries = {
       /** A line by default; "area" fades a fill under it; "histogram" draws a bar per point from zero, as for volume. */
       type?: "line" | "area" | "histogram" | undefined;
       color: ChartColor;
+      /**
+       * Colour for histogram bars below zero, for any two-direction series (such as `var(--negative)` beside
+       * `var(--positive)`, or `var(--chart-2)` beside `var(--chart-1)` for neutral opposing flows).
+       */
+      negativeColor?: ChartColor | undefined;
       data: TimeSeriesChartPoint[];
       /** A line's or area's stroke; solid by default. */
       stroke?: TimeSeriesChartStroke | undefined;
@@ -146,10 +175,17 @@ export type TimeSeriesChartSeries = {
       curve?: TimeSeriesChartCurve | undefined;
     }
   | {
-      /** A line in the gain colour above `base` and the loss colour below it, for a measure whose sign is a gain or a loss. */
+      /**
+       * A line coloured differently above and below `base`: defaults to gain/loss (`var(--positive)` / `var(--negative)`),
+       * or pass `color` and `negativeColor` for neutral opposing measures (such as `--chart-1` / `--chart-2`).
+       */
       type: "baseline";
       /** Zero by default. */
       base?: number | undefined;
+      /** Colour above `base`; defaults to `var(--positive)`. */
+      color?: ChartColor | undefined;
+      /** Colour below `base`; defaults to `var(--negative)`. */
+      negativeColor?: ChartColor | undefined;
       data: TimeSeriesChartPoint[];
       /** Straight by default; "step" for a running total that changes only on some days, such as a trade-by-trade gain. */
       curve?: TimeSeriesChartCurve | undefined;
@@ -158,6 +194,13 @@ export type TimeSeriesChartSeries = {
       /** Open, high, low and close bars, a rise in the gain colour and a fall in the loss colour. */
       type: "candlestick";
       data: TimeSeriesChartCandle[];
+    }
+  | {
+      /** Multiple series stacked into one bar per timestamp from zero, e.g. long and short open interest over time. */
+      type: "stacked-bars";
+      /** Bottom-to-top stack segments. */
+      segments: readonly TimeSeriesStackedSegment[];
+      data: readonly TimeSeriesStackedPoint[];
     }
 );
 
@@ -240,6 +283,12 @@ export interface TimeSeriesChartProps {
    * it off on a second chart, or where the page links to TradingView itself, as the chart card's footer does.
    */
   credit?: boolean | undefined;
+  /**
+   * Escape hatch called once the Lightweight Charts instance is created (and again if pane structure changes), so a
+   * consumer can attach custom series, plugins or primitives while keeping Siyahi's theming and layout. May return a
+   * cleanup function.
+   */
+  onChartReady?: ((context: TimeSeriesChartContext) => (() => void) | void) | undefined;
   /** Names the chart for a screen reader, which reads the legends: each line's name and latest value. */
   "aria-label"?: string | undefined;
 }
@@ -277,7 +326,7 @@ const DIVIDER_TONES = {
 } as const;
 const EMPTY_HIDDEN: ReadonlySet<string> = new Set();
 
-type Kind = keyof typeof SERIES;
+type Kind = keyof typeof SERIES | "stacked-bars";
 type Events = TimeSeriesChartProps["events"];
 type Dividers = TimeSeriesChartProps["dividers"];
 
@@ -316,13 +365,28 @@ const GAP = {
  * The library's points. A null value becomes its "whitespace", a time with no value; the library would still join
  * the points either side, so the last point before a gap hides the stretch across it.
  */
-function points(series: TimeSeriesChartSeries) {
+function points(series: TimeSeriesChartSeries, color?: ThemeColor) {
   if (series.type === "candlestick") {
     return series.data.map(({ time, open, high, low, close }) => ({ time: chartTime(time), open, high, low, close }));
   }
+  if (series.type === "stacked-bars") {
+    return series.data.map(({ time, values }): StackedBarData => ({
+      time: chartTime(time),
+      values: series.segments.map(({ key }) => {
+        const v = values[key];
+        return typeof v === "number" && Number.isFinite(v) ? v : null;
+      }),
+    }));
+  }
+  const posColor = series.type === "histogram" && series.negativeColor && color ? color(series.color) : undefined;
+  const negColor =
+    series.type === "histogram" && series.negativeColor && color ? color(series.negativeColor) : undefined;
   return series.data.map(({ time: at, value }, i, data) => {
     const time = chartTime(at);
     if (value === null) return { time };
+    if (series.type === "histogram" && posColor && negColor) {
+      return { time, value, color: value < 0 ? negColor : posColor };
+    }
     return data[i + 1]?.value === null && series.type !== "histogram" ? { time, value, ...GAP } : { time, value };
   });
 }
@@ -337,15 +401,20 @@ function seriesColors(series: TimeSeriesChartSeries, color: ThemeColor) {
   switch (series.type) {
     case "candlestick":
       return { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false };
-    case "baseline":
+    case "baseline": {
+      const top = series.color ? color(series.color) : up;
+      const bottom = series.negativeColor ? color(series.negativeColor) : down;
       return {
-        topLineColor: up,
-        topFillColor1: fade(up),
+        topLineColor: top,
+        topFillColor1: fade(top),
         topFillColor2: "transparent",
-        bottomLineColor: down,
+        bottomLineColor: bottom,
         bottomFillColor1: "transparent",
-        bottomFillColor2: fade(down),
+        bottomFillColor2: fade(bottom),
       };
+    }
+    case "stacked-bars":
+      return { colors: series.segments.map((segment) => color(segment.color)) };
     case "area": {
       const line = color(series.color);
       return { lineColor: line, topColor: fade(line), bottomColor: "transparent" };
@@ -376,7 +445,7 @@ function marks(series: TimeSeriesChartSeries, theme: ThemeColor) {
       ];
     });
   }
-  if (series.type === "baseline") return [];
+  if (series.type === "baseline" || series.type === "stacked-bars") return [];
   const color = theme(series.color);
   const valued = series.data.filter((point) => point.value !== null);
   return valued.flatMap(({ time, value, label }, i) => {
@@ -399,7 +468,9 @@ function marks(series: TimeSeriesChartSeries, theme: ThemeColor) {
 
 /** A pane's events as notes on its first series, each moved back to the last point at or before its time. */
 function notes(panes: TimeSeriesChartPane[], events: Events, pane: number): ChartNote[] {
-  const data: (TimeSeriesChartPoint | TimeSeriesChartCandle)[] = panes[pane]?.series[0]?.data ?? [];
+  const firstSeries = panes[pane]?.series[0];
+  if (!firstSeries || firstSeries.type === "stacked-bars") return [];
+  const data: (TimeSeriesChartPoint | TimeSeriesChartCandle)[] = firstSeries.data;
   return (events ?? [])
     .filter((event) => (event.pane ?? 0) === pane)
     .flatMap(({ time, label }) => {
@@ -518,19 +589,22 @@ class Drawing {
     );
     this.sides = parsed.map((pane) => pane.map(({ side }) => side));
     this.lines = parsed.map((pane, p) =>
-      pane.map(({ kind, side }) =>
-        chart.addSeries(
-          SERIES[kind] as SeriesDefinition<SeriesType>,
-          {
-            priceScaleId: side,
-            priceLineVisible: false,
-            lineWidth: 2,
-            // Each axis' levels stay in view even if its first series is toggled off.
-            autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => this.withLevels(p, side, original()),
-          },
-          p,
-        ),
-      ),
+      pane.map(({ kind, side }) => {
+        const common = {
+          priceScaleId: side,
+          priceLineVisible: false,
+          // Each axis' levels stay in view even if its first series is toggled off.
+          autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => this.withLevels(p, side, original()),
+        };
+        if (kind === "stacked-bars") {
+          return chart.addCustomSeries(
+            new StackedBarsSeries(),
+            { ...common, lastValueVisible: false },
+            p,
+          ) as unknown as ISeriesApi<SeriesType>;
+        }
+        return chart.addSeries(SERIES[kind] as SeriesDefinition<SeriesType>, { ...common, lineWidth: 2 }, p);
+      }),
     );
     this.rules = this.lines.map(() => []);
     this.marks = this.lines.map((lines) => lines.map((line) => createSeriesMarkers(line, [])));
@@ -597,6 +671,15 @@ class Drawing {
     };
   }
 
+  /** Exposes the underlying chart, series instances, and live theme colour resolver for `onChartReady`. */
+  context(element: HTMLElement): TimeSeriesChartContext {
+    const color: ThemeColor = (token) =>
+      getComputedStyle(element)
+        .getPropertyValue(token.replace(/^var\((.+)\)$/, "$1"))
+        .trim();
+    return { chart: this.themed.chart, series: this.lines, color };
+  }
+
   remove() {
     this.removed = true;
     this.stopListening();
@@ -646,7 +729,8 @@ class Drawing {
           },
           ...(item.type === "baseline" && { baseValue: { type: "price", price: item.base ?? 0 } }),
           ...(item.type !== "candlestick" &&
-            item.type !== "histogram" && {
+            item.type !== "histogram" &&
+            item.type !== "stacked-bars" && {
               lineType: item.curve === "step" ? LineType.WithSteps : LineType.Simple,
             }),
           ...((item.type === undefined || item.type === "line" || item.type === "area") && {
@@ -654,7 +738,7 @@ class Drawing {
             lineWidth: item.weight ? WEIGHTS[item.weight] : 2,
           }),
         });
-        line?.setData(points(item));
+        line?.setData(points(item) as Parameters<ISeriesApi<SeriesType>["setData"]>[0]);
       });
     });
     const start = panes[0]?.series[0]?.data[0]?.time;
@@ -688,25 +772,35 @@ class Drawing {
       this.onValues(this.read());
     }
     const heights = paneHeights(panes, width);
+    // Lightweight Charts 5 expects chart-level left/right scale visibility whenever any pane uses that side, so
+    // every pane instantiates its axis widget and aligns horizontally across panes without crashing.
+    const anyLeft = panes.some(({ series }) => series.some(({ yAxis }) => yAxis === "left"));
+    const anyRight = panes.some(({ series }) => series.some(({ yAxis }) => yAxis !== "left"));
+    this.themed.chart.applyOptions({
+      leftPriceScale: { visible: anyLeft, borderVisible: false, entireTextOnly: true },
+      rightPriceScale: { visible: anyRight, borderVisible: false, entireTextOnly: true },
+    });
     this.themed.chart.panes().forEach((pane, p) => {
       const height = heights[p];
       const series = panes[p]?.series;
       if (!height || !series) return;
       pane.setStretchFactor(height);
-      // Volume bars stand on the pane's floor, as a bar's length is its value.
-      const hasRight = series.some(({ yAxis }) => yAxis !== "left");
-      const hasLeft = series.some(({ yAxis }) => yAxis === "left");
-      const rightBars = series.some(({ type, yAxis }) => yAxis !== "left" && type === "histogram");
-      const leftBars = series.some(({ type, yAxis }) => yAxis === "left" && type === "histogram");
+      // Volume and stacked bars stand on the pane's floor, as a bar's length is its value.
+      const rightBars = series.some(
+        ({ type, yAxis }) => yAxis !== "left" && (type === "histogram" || type === "stacked-bars"),
+      );
+      const leftBars = series.some(
+        ({ type, yAxis }) => yAxis === "left" && (type === "histogram" || type === "stacked-bars"),
+      );
       // Pane 0's legend sits above the canvas so its series keep a light 8% top margin instead of losing height to labels.
       const top = p === 0 ? 0.08 : paneLegendReserve(p, series, width) / height;
       pane.priceScale("right").applyOptions({
-        visible: hasRight,
+        visible: anyRight,
         scaleMargins: { top, bottom: rightBars ? 0 : 0.1 },
         mode: p === 0 && scale === "log" ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal,
       });
       pane.priceScale("left").applyOptions({
-        visible: hasLeft,
+        visible: anyLeft,
         borderVisible: false,
         entireTextOnly: true,
         scaleMargins: { top, bottom: leftBars ? 0 : 0.1 },
@@ -733,7 +827,12 @@ class Drawing {
     this.panes.forEach((pane, p) => {
       const { series, levels = [], trendLines = [] } = pane;
       series.forEach((item, s) => {
-        this.lines[p]?.[s]?.applyOptions(seriesColors(item, color));
+        const line = this.lines[p]?.[s];
+        line?.applyOptions(seriesColors(item, color));
+        // Diverging histogram bars carry per-bar colours resolved from the active light/dark scheme.
+        if (item.type === "histogram" && item.negativeColor) {
+          line?.setData(points(item, color) as Parameters<ISeriesApi<SeriesType>["setData"]>[0]);
+        }
         this.marks[p]?.[s]?.setMarkers(this.hidden.has(item.label) ? [] : marks(item, color));
       });
       const reserve = paneLegendReserve(p, series, this.width);
@@ -834,7 +933,7 @@ class Drawing {
     return this.panes.map((pane) => {
       if (!(pane.showRangeChange ?? this.showRangeChange)) return pane.series.map(() => null);
       return pane.series.map((series) => {
-        if (series.type === "histogram") return null;
+        if (series.type === "histogram" || series.type === "stacked-bars") return null;
         const change = visibleRangeChange(series.data as readonly TimedValue[], from, to);
         return change === null ? null : signed(change, write);
       });
@@ -844,33 +943,71 @@ class Drawing {
   /** Each legend's values: every series at the crosshair's time, or its latest off the plot, where it has none. */
   private read({ time, seriesData }: Partial<MouseEventParams> = {}): string[][] {
     return this.panes.map(({ series }, p) =>
-      series.map((item, s) => {
+      series.flatMap((item, s) => {
         const line = this.lines[p]?.[s];
-        if (!line) return "—";
+        if (item.type === "stacked-bars") {
+          if (!line) return item.segments.map(() => "—");
+          const write = (value: number) => line.priceFormatter().format(value);
+          const point =
+            time === undefined
+              ? item.data.findLast(({ values }) => Object.values(values).some((v) => typeof v === "number"))
+              : (seriesData?.get(line) as StackedBarData | undefined);
+          if (!point) return item.segments.map(() => "—");
+          const vals = point.values;
+          if (Array.isArray(vals)) {
+            return item.segments.map((_, idx) => {
+              const v = vals[idx] as number | null | undefined;
+              return typeof v === "number" && Number.isFinite(v) ? write(v) : "—";
+            });
+          }
+          const rec = vals as Readonly<Record<string, number | null | undefined>>;
+          return item.segments.map(({ key }) => {
+            const v = rec[key];
+            return typeof v === "number" && Number.isFinite(v) ? write(v) : "—";
+          });
+        }
+        if (!line) return ["—"];
         const write = (value: number) => line.priceFormatter().format(value);
         const latest = () =>
           item.type === "candlestick" ? item.data.at(-1) : item.data.findLast(({ value }) => value !== null);
         const point = time === undefined ? latest() : seriesData?.get(line);
-        if (!point) return "—";
+        if (!point) return ["—"];
         if ("close" in point) {
-          if (this.narrow) return `C ${write(point.close)}`;
-          return `O ${write(point.open)} H ${write(point.high)} L ${write(point.low)} C ${write(point.close)}`;
+          if (this.narrow) return [`C ${write(point.close)}`];
+          return [`O ${write(point.open)} H ${write(point.high)} L ${write(point.low)} C ${write(point.close)}`];
         }
-        return "value" in point && typeof point.value === "number" ? write(point.value) : "—";
+        return ["value" in point && typeof point.value === "number" ? write(point.value) : "—"];
       }),
     );
   }
 }
 
-/** A series' square in the legend: its colour, or the gain and loss colours side by side when it draws in both. */
-const swatch = (series: TimeSeriesChartSeries) =>
-  series.type === "candlestick" || series.type === "baseline"
-    ? { backgroundImage: "linear-gradient(90deg, var(--positive) 50%, var(--negative) 50%)" }
-    : { backgroundColor: series.color };
+/** A series' square in the legend: its colour, or two colours side by side when it draws in both directions. */
+const swatch = (series: TimeSeriesChartSeries) => {
+  if (series.type === "candlestick") {
+    return { backgroundImage: "linear-gradient(90deg, var(--positive) 50%, var(--negative) 50%)" };
+  }
+  if (series.type === "baseline") {
+    const top = series.color ?? "var(--positive)";
+    const bottom = series.negativeColor ?? "var(--negative)";
+    return { backgroundImage: `linear-gradient(90deg, ${top} 50%, ${bottom} 50%)` };
+  }
+  if (series.type === "stacked-bars") {
+    return { backgroundColor: series.segments[0]?.color ?? "var(--chart-1)" };
+  }
+  if (series.type === "histogram" && series.negativeColor) {
+    return { backgroundImage: `linear-gradient(90deg, ${series.color} 50%, ${series.negativeColor} 50%)` };
+  }
+  return { backgroundColor: series.color };
+};
 
 /** A hidden series' square: hollow, edged in the series' colour so text contrast stays full without fading. */
 const hollowSwatch = (series: TimeSeriesChartSeries) => ({
-  border: `1px solid ${series.type === "candlestick" || series.type === "baseline" ? "var(--muted-foreground)" : series.color}`,
+  border: `1px solid ${
+    series.type === "candlestick" || series.type === "baseline" || series.type === "stacked-bars"
+      ? "var(--muted-foreground)"
+      : series.color
+  }`,
 });
 
 const sameChanges = (a: (string | null)[][], b: (string | null)[][]) =>
@@ -895,6 +1032,7 @@ export function TimeSeriesChart({
   scale = "linear",
   placeholder,
   credit = true,
+  onChartReady,
   "aria-label": label,
 }: TimeSeriesChartProps) {
   const locale = useLocale();
@@ -915,6 +1053,7 @@ export function TimeSeriesChart({
       return next;
     });
   const zoomed = useRef(onZoom);
+  const readyRef = useRef(onChartReady);
   const structure = panes
     .map(({ series }) => series.map(({ type = "line", yAxis = "right" }) => `${type}:${yAxis}`).join())
     .join("|");
@@ -922,6 +1061,10 @@ export function TimeSeriesChart({
   useEffect(() => {
     zoomed.current = onZoom;
   }, [onZoom]);
+
+  useEffect(() => {
+    readyRef.current = onChartReady;
+  }, [onChartReady]);
 
   useEffect(() => {
     if (!plot || !structure) return;
@@ -935,7 +1078,11 @@ export function TimeSeriesChart({
       setCrowded,
     );
     setDrawing(made);
-    return () => made.remove();
+    const cleanup = readyRef.current?.(made.context(plot));
+    return () => {
+      cleanup?.();
+      made.remove();
+    };
   }, [plot, credit, structure]);
 
   // A view from a time is a new object on every render; it frames the chart again only when its time changes.
@@ -961,12 +1108,29 @@ export function TimeSeriesChart({
   const dates = timeLabels(locale, typeof panes[0]?.series[0]?.data[0]?.time === "number");
   const legendItems = (pane: TimeSeriesChartPane, p: number) => {
     const interactive = toggleSeries && pane.series.length > 1;
-    return pane.series.map((series, s) => {
+    let valueIndex = 0;
+    return pane.series.flatMap((series, s) => {
+      if (series.type === "stacked-bars") {
+        const visible = !hiddenLabels.has(series.label);
+        return series.segments.map((segment) => {
+          const val = visible ? values[p]?.[valueIndex] : "—";
+          valueIndex += 1;
+          return (
+            <li key={`${series.label}:${segment.key}`} className="flex h-4 items-center gap-1.5 whitespace-nowrap">
+              <span className="size-2 shrink-0" style={{ backgroundColor: segment.color }} />
+              <span className="text-muted-foreground">{segment.label}</span>
+              <span className="tabular-nums">{val}</span>
+            </li>
+          );
+        });
+      }
+      const idx = valueIndex;
+      valueIndex += 1;
       const visible = !hiddenLabels.has(series.label);
       const dot = visible ? swatch(series) : hollowSwatch(series);
-      const value = visible ? values[p]?.[s] : "—";
+      const value = visible ? values[p]?.[idx] : "—";
       const rangeChange = visible ? rangeChanges[p]?.[s] : null;
-      return (
+      return [
         <li key={series.label} className="flex h-4 items-center gap-1.5 whitespace-nowrap">
           {interactive ? (
             <button
@@ -998,8 +1162,8 @@ export function TimeSeriesChart({
               )}
             </>
           )}
-        </li>
-      );
+        </li>,
+      ];
     });
   };
   return (
@@ -1030,13 +1194,13 @@ export function TimeSeriesChart({
               <div ref={setPlot} className="absolute inset-0" />
               {panes.slice(1).map((pane, offset) => {
                 const p = offset + 1;
-                const hasLeft = pane.series.some(({ yAxis }) => yAxis === "left");
+                const anyLeft = panes.some(({ series }) => series.some(({ yAxis }) => yAxis === "left"));
                 return (
                   <ul
                     // Panes are told apart by place: two may hold series of the same names.
                     key={p}
                     data-slot="time-series-chart-legend"
-                    className={`pointer-events-none absolute right-16 ${hasLeft ? "left-16" : "left-1"} z-10 flex flex-wrap items-center gap-x-4 gap-y-0.5`}
+                    className={`pointer-events-none absolute right-16 ${anyLeft ? "left-14" : "left-1"} z-10 flex flex-wrap items-center gap-x-4 gap-y-0.5`}
                     style={{ top: (tops[p] ?? 0) + LEGEND_GAP }}
                   >
                     {legendItems(pane, p)}

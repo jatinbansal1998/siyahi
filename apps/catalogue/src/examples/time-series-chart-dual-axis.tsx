@@ -1,42 +1,62 @@
-import { TimeSeriesChartCard, useFormat, type TimeSeriesChartPane } from "@siyahi/ui";
+import { TimeSeriesChartCard, signed, useFormat, type TimeSeriesChartPane } from "@siyahi/ui";
 
-// A year of made-up trading days: Nifty 50 close (right axis) against India VIX volatility (left axis), where an
-// autumn pullback spikes VIX past 20 before settling back.
-const days = Array.from({ length: 245 }, (_, i) => {
-  const date = new Date(Date.UTC(2025, 11, 1 + Math.floor((i * 7) / 5)));
-  const shock = Math.exp(-(((i - 165) / 14) ** 2));
-  const close = Math.round(23_400 + i * 11.5 - shock * 1_850 + Math.sin(i / 11) * 260);
-  const vix = Number((13.4 + shock * 9.8 + Math.cos(i / 9) * 1.1).toFixed(2));
-  return { time: date.toISOString().slice(0, 10), close, vix };
+// 90 trading days of made-up data: stacked foreign index futures open interest (left axis) against Nifty 50 close
+// (right axis) in pane 0, and neutral two-direction net liquidity flows (indigo inflows above zero, amber outflows
+// below) in pane 1.
+const days = Array.from({ length: 90 }, (_, i) => {
+  const date = new Date(Date.UTC(2026, 7, 3 + Math.floor((i * 7) / 5)));
+  const unwind = Math.max(0, Math.min(1, (i - 35) / 22));
+  const long = Math.round(42_000 + unwind * 28_000 + Math.sin(i / 5) * 6_000);
+  const short = Math.round(280_000 - unwind * 190_000 + Math.cos(i / 6) * 14_000);
+  const close = Math.round(23_100 + unwind * 2_850 + Math.sin(i / 7) * 190);
+  const flow = Math.round(((unwind - 0.35) * 11_000 + Math.sin(i * 1.4) * 5_500) * 1e7);
+  return { time: date.toISOString().slice(0, 10), long, short, close, flow };
 });
 
 export default function TimeSeriesChartDualAxisExample() {
-  const { fixed } = useFormat();
+  const { countCompact, fixed, moneyCompact } = useFormat();
   const panes: TimeSeriesChartPane[] = [
     {
       series: [
+        {
+          type: "stacked-bars",
+          label: "Index futures open interest",
+          yAxis: "left",
+          segments: [
+            { key: "long", label: "Futures long (left)", color: "var(--positive)" },
+            { key: "short", label: "Futures short (left)", color: "var(--negative)" },
+          ],
+          data: days.map(({ time, long, short }) => ({ time, values: { long, short } })),
+        },
         {
           label: "Nifty 50 close (right)",
           color: "var(--chart-1)",
           data: days.map(({ time, close }) => ({ time, value: close })),
         },
+      ],
+      format: (value) => fixed(value, 0),
+      leftFormat: (value) => countCompact(value),
+      leftTickFormat: (value) => countCompact(value, 350_000),
+    },
+    {
+      height: 120,
+      series: [
         {
-          label: "India VIX (left)",
-          color: "var(--chart-2)",
-          yAxis: "left",
-          data: days.map(({ time, vix }) => ({ time, value: vix })),
+          type: "histogram",
+          label: "Net liquidity flow",
+          color: "var(--chart-1)",
+          negativeColor: "var(--chart-2)",
+          data: days.map(({ time, flow }) => ({ time, value: flow })),
         },
       ],
-      levels: [{ value: 20, label: "high volatility, 20", tone: "warning", yAxis: "left" }],
-      format: (value) => fixed(value, 0),
-      leftFormat: (value) => fixed(value, 1),
-      leftTickFormat: (value) => fixed(value, 0),
+      levels: [{ value: 0 }],
+      format: (value) => signed(value, (size) => moneyCompact(size)),
     },
   ];
   return (
     <TimeSeriesChartCard
-      title="India VIX spiked above 20 during the autumn pullback"
-      description="Daily Nifty 50 close (right axis) against India VIX volatility index (left axis). Made-up figures."
+      title="Zoomable stacked open interest against Nifty 50 close"
+      description="Stacked index futures long and short contracts (left axis) paired with Nifty 50 close (right axis), over neutral two-direction liquidity flows below (indigo inflows, amber outflows). Made-up figures."
       panes={panes}
       rangeToggle
       credit={false}

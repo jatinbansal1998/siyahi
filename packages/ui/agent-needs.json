@@ -5,7 +5,7 @@
   },
   {
     "need": "Counts or amounts per period, one series or several",
-    "guidance": "`BarChartCard`; `stacked` when the series add up to a total"
+    "guidance": "`BarChartCard`; `stacked` when the series add up to a total, or `stacked=\"percent\"` for 0–100% shares of each category"
   },
   {
     "need": "The trend under noisy bars, such as each series' 3-month average",
@@ -13,15 +13,23 @@
   },
   {
     "need": "Stacked or grouped bars paired with a line on a different scale or unit, such as index futures open interest with the Nifty 50 close",
-    "guidance": "`BarChartCard` with `stacked`, `lines` using `yAxis: \"right\"`, `rightAxis` for the right axis label and formatters, and `curve=\"linear\"` for measured daily closes; use the same `syncId` on a paired chart below so both plots align"
+    "guidance": "`BarChartCard` with `stacked`, `lines` using `yAxis: \"right\"`, `rightAxis` for the right axis label and formatters, `curve=\"linear\"`, `periods`, `annotations` and `legendPosition=\"top\"`; use the same `syncId` on a paired chart below so both plots align"
+  },
+  {
+    "need": "Shaded time spans or compact point callouts without vertical rules on a bar, line or area chart",
+    "guidance": "`BarChartCard`, `LineChartCard` or `AreaChartCard` with `periods` for shaded stretches and `annotations` for dot-and-leader callouts"
   },
   {
     "need": "Two line or area series with different units or scales on one chart",
     "guidance": "`LineChartCard` or `AreaChartCard` with `yAxis: \"right\"` on the secondary series and `rightAxis` on the card"
   },
   {
-    "need": "Two zoomable daily or intraday series with different scales on one pane, such as an index close against volatility",
-    "guidance": "`TimeSeriesChartCard` with `yAxis: \"left\"` on the secondary series and `leftFormat` / `leftTickFormat` on the pane"
+    "need": "Two zoomable daily or intraday series with different scales on one pane, such as an index close against volatility or stacked open interest",
+    "guidance": "`TimeSeriesChartCard` with `yAxis: \"left\"` on the secondary series (including `type: \"stacked-bars\"`) and `leftFormat` / `leftTickFormat` on the pane"
+  },
+  {
+    "need": "A one-off custom chart or visualization not covered by the built-in cards",
+    "guidance": "Wrap custom Recharts marks in `ChartFrame` (with `barFill`, `haloLine`, `linearAxis`, `seriesRow`), use `TimeSeriesChart`'s `onChartReady` escape hatch for TradingView plugins, or bootstrap a custom canvas chart with `createThemedChart`"
   },
   {
     "need": "A running level, such as revenue against its target",
@@ -40,8 +48,8 @@
     "guidance": "`BarChartCard` with `horizontal`"
   },
   {
-    "need": "A gain above zero and a loss below it",
-    "guidance": "a series with `color` and `negativeColor`; add `negativeLabel` when both positive and negative directions belong in the legend and tooltip"
+    "need": "A two-direction series above and below zero (gain vs loss, or neutral opposing flows such as inflows vs outflows)",
+    "guidance": "a series with `color` and `negativeColor` (`var(--positive)` / `var(--negative)` for gain/loss, or neutral `var(--chart-1)` / `var(--chart-2)` for opposing flows); add `negativeLabel` when both directions belong in the legend and tooltip"
   },
   {
     "need": "A total built up or bridged step by step, such as a year's profit month by month or revenue from last year to this by store",

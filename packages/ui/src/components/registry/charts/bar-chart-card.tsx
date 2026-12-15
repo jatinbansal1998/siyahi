@@ -43,24 +43,38 @@
 // the category. Each line sits on a card-coloured halo so it stays traceable
 // across the bars. They draw in on the first draw only (lib/chart-frame's
 // useDrawIn).
+// Siyahi edit: `stacked="percent"` normalizes each category's stacked bars to
+// 0–100% shares while keeping any right-axis lines untouched and showing both
+// the share and raw figure in the tooltip.
 "use client"
 
-import { Fragment } from "react"
+import { Fragment, useMemo } from "react"
 import { Bar, BarChart, Cell, Line } from "recharts"
 
-import { ChartFrame, barFill, seriesFill, useDrawIn } from "@siyahi/ui/lib/chart-frame"
+import {
+  ChartFrame,
+  barFill,
+  normalizePercentStack,
+  seriesFill,
+  seriesRow,
+  useDrawIn,
+} from "@siyahi/ui/lib/chart-frame"
 import type {
   ChartCurve,
   ChartSeries,
   RightAxisProps,
   SeriesChartProps,
 } from "@siyahi/ui/lib/chart-series"
+import { useFormat } from "@siyahi/ui/lib/format"
 
 export interface BarChartCardProps<T extends object, K extends keyof T>
   extends SeriesChartProps<T, K>,
     RightAxisProps {
-  /** Stack the series in one bar per point instead of side by side. */
-  stacked?: boolean | undefined
+  /**
+   * Stack the series in one bar per point instead of side by side. Pass `"percent"` to normalize each bar to 0–100%
+   * shares of its category total.
+   */
+  stacked?: boolean | "percent" | undefined
   /** Bars run sideways, categories down the left: for long names, such as product categories. */
   horizontal?: boolean | undefined
   /** The picked category's x value: its bars stay solid and the rest fade. */
@@ -86,13 +100,65 @@ export function BarChartCard<T extends object, K extends keyof T>({
   ...props
 }: BarChartCardProps<T, K>) {
   const { motion } = useDrawIn()
+  const { number, pct } = useFormat()
+  const isStacked = stacked !== false
+  const isPercent = stacked === "percent"
+  const stackedSeries = useMemo(
+    () => props.series.filter((item) => props.horizontal || item.yAxis !== "right"),
+    [props.series, props.horizontal],
+  )
+  const percent = useMemo(
+    () => (isPercent ? normalizePercentStack(props.data, stackedSeries) : undefined),
+    [isPercent, props.data, stackedSeries],
+  )
+  const rows = percent?.data ?? props.data
+  const stackedKeys = useMemo(() => new Set<string>(stackedSeries.map(({ key }) => key)), [stackedSeries])
+  const percentTooltip = useMemo(() => {
+    if (!percent) return undefined
+    const rightFormat = props.rightAxis?.valueFormatter ?? number
+    const fallback = seriesRow(props.series, props.valueFormatter ?? number, lines, rightFormat)
+    return (value: unknown, name: unknown, item: { dataKey?: unknown; payload?: unknown }) => {
+      const key = String(item.dataKey ?? "")
+      if (!stackedKeys.has(key)) return fallback(value, name, item)
+      const entry = props.series.find((s) => s.key === key)
+      const rawRow = item.payload ? percent.rawOf.get(item.payload as T) : undefined
+      const raw = rawRow ? rawRow[key as keyof T] : undefined
+      const share = value == null ? "—" : pct(Number(value))
+      const detail =
+        props.valueFormatter && typeof raw === "number" && Number.isFinite(raw)
+          ? ` (${props.valueFormatter(raw)})`
+          : ""
+      const negative = Boolean(entry?.negativeColor) && value != null && Number(value) < 0
+      const color = negative ? entry?.negativeColor : entry?.color
+      const label = negative && entry?.negativeLabel ? entry.negativeLabel : entry?.label
+      return (
+        <>
+          <span className="size-2.5 shrink-0 rounded-xs" style={{ backgroundColor: color }} />
+          <span className="text-muted-foreground">{label}</span>
+          <span className="ml-auto font-mono font-medium text-foreground tabular-nums">
+            {share}
+            {detail}
+          </span>
+        </>
+      )
+    }
+  }, [percent, props.series, props.valueFormatter, props.rightAxis, lines, stackedKeys, number, pct])
+
   return (
     <ChartFrame
       chart={BarChart}
       lines={lines}
       curve={curve}
       {...props}
-      stackOffset={stacked ? "sign" : undefined}
+      data={rows}
+      yDomain={props.yDomain ?? (percent ? [percent.hasNegative ? -1 : 0, 1] : undefined)}
+      yTicks={
+        props.yTicks ??
+        (percent ? (percent.hasNegative ? [-1, -0.5, 0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]) : undefined)
+      }
+      yTickFormatter={props.yTickFormatter ?? (percent ? (value) => pct(value, 0) : undefined)}
+      tooltipRow={percentTooltip}
+      stackOffset={isStacked ? "sign" : undefined}
       onClick={
         onSelect
           ? ({ activeTooltipIndex, isTooltipActive }) => {
@@ -113,12 +179,12 @@ export function BarChartCard<T extends object, K extends keyof T>({
             dataKey={key}
             name={label}
             yAxisId={yAxisId}
-            fill={seriesFill(item, props.data)}
+            fill={seriesFill(item, rows)}
             maxBarSize={props.horizontal ? 24 : undefined}
-            stackId={stacked ? (yAxisId ? `stack-${yAxisId}` : "stack") : undefined}
+            stackId={isStacked ? (yAxisId ? `stack-${yAxisId}` : "stack") : undefined}
             isAnimationActive={false}
           >
-            {props.data.map((row, i) => {
+            {rows.map((row, i) => {
               const tone =
                 negativeColor && Number(row[key as keyof T]) < 0
                   ? negativeColor

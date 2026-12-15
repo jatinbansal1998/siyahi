@@ -121,6 +121,25 @@ const SERIES_PROPS: PropRow[] = [
       "Limits ({ y, yAxis? }, dashed) and events ({ x }, solid), each with label?, emphasis? and labelPosition?. The chart places an event's note clear of the marks, limits and other notes.",
   },
   {
+    name: "periods",
+    type: "ChartPeriod[]",
+    default: "—",
+    purpose: "Shaded x-axis stretches behind the marks ({ from, to?, label? }), such as a rally or incident window.",
+  },
+  {
+    name: "annotations",
+    type: "ChartAnnotation[]",
+    default: "—",
+    purpose:
+      "Compact callouts ({ x, y?, yAxis?, label, color? }) with a dot and short leader, without a full vertical rule. Crowded callouts move under the chart on phones.",
+  },
+  {
+    name: "legendPosition",
+    type: '"top" | "bottom"',
+    default: '"bottom"',
+    purpose: 'Places the legend in a horizontal strip above the plot ("top") or centred below it ("bottom").',
+  },
+  {
     name: "placeholder",
     type: "ReactNode",
     default: "—",
@@ -184,10 +203,10 @@ export const data: Page = {
         X_DOMAIN,
         {
           name: "stacked",
-          type: "boolean",
+          type: 'boolean | "percent"',
           default: "false",
           purpose:
-            "Adds the series into a total, each band a flat tint of its colour; by default areas overlap, unfilled.",
+            'Adds the series into a total, each band a flat tint of its colour; pass "percent" for 0–100% shares. By default areas overlap, unfilled.',
         },
         CURVE,
         ...VALUE_SCALE_PROPS,
@@ -223,9 +242,10 @@ export const data: Page = {
         ...SERIES_PROPS,
         {
           name: "stacked",
-          type: "boolean",
+          type: 'boolean | "percent"',
           default: "false",
-          purpose: "One bar per point; negative values run down from zero, positive ones up.",
+          purpose:
+            'One bar per point; negative values run down from zero, positive ones up. Pass "percent" to normalize each bar to 0–100% shares.',
         },
         {
           name: "horizontal",
@@ -291,7 +311,7 @@ export const data: Page = {
         {
           name: "chart-bar-dual-axis",
           caption:
-            "Stacked index futures open interest on the left with Nifty 50 close on the right, synced to daily net cash flows below whose signed series names both buying and selling in the legend.",
+            "Stacked index futures open interest (toggleable to 100% share) with Nifty 50 close on the right axis, shaded rally period, point callouts and top legend, synced to signed daily cash flows below.",
         },
       ],
     },
@@ -1172,10 +1192,10 @@ export const data: Page = {
         },
         {
           name: "series[].type",
-          type: '"line" | "area" | "histogram" | "baseline" | "candlestick"',
+          type: '"line" | "area" | "histogram" | "baseline" | "candlestick" | "stacked-bars"',
           default: '"line"',
           purpose:
-            "A line, a line over a fading fill, a bar per point from zero (volume), a line in the gain colour above its base and the loss colour below, or open, high, low and close bars.",
+            "A line, area, histogram (supports optional negativeColor for any two-direction bars), baseline (supports custom color and negativeColor), candlesticks, or stacked-bars (multiple segments stacked from zero).",
         },
         {
           name: "series[].yAxis",
@@ -1242,6 +1262,13 @@ export const data: Page = {
           type: "ReactNode",
           default: "—",
           purpose: "The card's parts, as on every chart card.",
+        },
+        {
+          name: "onChartReady",
+          type: "(context: TimeSeriesChartContext) => (() => void) | void",
+          default: "—",
+          purpose:
+            "Escape hatch receiving { chart, series, color } so an app can attach custom Lightweight Charts plugins, overlays or primitives while keeping Siyahi's theming and layout.",
         },
         {
           name: "credit",
@@ -1320,7 +1347,7 @@ export const data: Page = {
         {
           name: "time-series-chart-dual-axis",
           caption:
-            "Nifty 50 close on the right axis against India VIX on the left axis in one pane, with a left-axis volatility level and range toggle.",
+            "Zoomable stacked index futures open interest on the left axis with Nifty 50 close on the right axis, over neutral two-direction net flow bars below.",
         },
       ],
     },

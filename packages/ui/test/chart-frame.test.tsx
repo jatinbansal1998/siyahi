@@ -1,6 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
-import { QuietLegend, axisValues, linearValueAxis, logValueAxis, seriesFill, seriesRow } from "../src/lib/chart-frame";
+import {
+  QuietLegend,
+  axisValues,
+  linearValueAxis,
+  logValueAxis,
+  normalizePercentStack,
+  seriesFill,
+  seriesRow,
+} from "../src/lib/chart-frame";
 import { fittedChartHeight } from "../src/lib/chart-series";
 
 const row = seriesRow<{ month: string; value: number | null }>(
@@ -160,5 +168,25 @@ describe("logValueAxis", () => {
 describe("fittedChartHeight", () => {
   it("is 45% of the width, from 240px on a phone to 420px on a wide screen", () => {
     expect([0, 358, 700, 1500, 3000].map(fittedChartHeight)).toEqual([240, 240, 315, 420, 420]);
+  });
+});
+
+describe("normalizePercentStack", () => {
+  it("normalizes stacked series to 0–1 shares while preserving raw rows and right-axis fields", () => {
+    const rows = [
+      { day: "Mon", a: 25, b: 75, index: 25_000 },
+      { day: "Tue", a: 0, b: 0, index: 25_100 },
+    ];
+    const series = [
+      { key: "a" as const, label: "A", color: "var(--chart-1)" as const },
+      { key: "b" as const, label: "B", color: "var(--chart-2)" as const },
+    ];
+    const { data, rawOf, hasNegative } = normalizePercentStack(rows, series);
+    expect(hasNegative).toBe(false);
+    expect(data).toEqual([
+      { day: "Mon", a: 0.25, b: 0.75, index: 25_000 },
+      { day: "Tue", a: 0, b: 0, index: 25_100 },
+    ]);
+    expect(rawOf.get(data[0]!)).toBe(rows[0]);
   });
 });

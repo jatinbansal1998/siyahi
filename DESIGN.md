@@ -296,11 +296,30 @@ from the catalogue.
   second measure on the same pane takes `yAxis: "left"` with `leftFormat` and
   `leftTickFormat`. Name each axis' side in the series labels ("left",
   "right") so the reader never has to guess.
-- **Named gain and loss on one signed bar series.** Give a diverging bar
-  series `negativeColor` and `negativeLabel` (such as "Net cash buying" and
-  "Net cash selling") so both directions appear in the legend and the tooltip
-  names the active side, without splitting one signed field into two sparse
-  columns.
+- **Named two-direction bars and baselines.** Give a diverging bar series
+  `negativeColor` and optional `negativeLabel` so both directions appear in the
+  legend and the tooltip names the active side without splitting one signed
+  field into two sparse columns. Both `BarChartCard` and `TimeSeriesChart`
+  (`histogram` and `baseline`) accept any two `ChartColor` tokens: use
+  `var(--positive)` and `var(--negative)` when sign means gain or loss, and
+  neutral chart slots (`var(--chart-1)` and `var(--chart-2)`) when above and
+  below zero are neutral opposing flows (inflows vs outflows, imports vs
+  exports).
+- **Periods, callouts, 100% stacks and top legends.** On `BarChartCard`,
+  `LineChartCard` and `AreaChartCard`, `periods` shades an x-axis stretch
+  behind the marks, `annotations` pins compact point callouts with a dot and
+  short leader (moving crowded callouts under the chart on phones), and
+  `legendPosition="top"` places a horizontal legend strip above the plot.
+  `stacked="percent"` on `BarChartCard` and `AreaChartCard` normalizes each
+  category's stack to 0–100% shares while keeping any right-axis line
+  untouched.
+- **Stacked bars and custom extensions on `TimeSeriesChart`.** For zoomable
+  daily or intraday histories, `type: "stacked-bars"` stacks multiple segments
+  from zero at each timestamp (combinable with a line on the opposite axis in
+  one pane). For one-off custom charts, consuming apps can compose directly on
+  Siyahi's exported primitives (`ChartFrame`, `createThemedChart`,
+  `TimeSeriesChart`'s `onChartReady`, `barFill`, `haloLine`, `linearAxis`,
+  `TONES`, `heat`).
 - **A bridge may cut its axis, and then draws no total as a bar.** Where a
   waterfall's changes are small beside its totals (₹24L on a ₹1 Cr
   portfolio, 103 points on an index at 24,415), the page starts its value

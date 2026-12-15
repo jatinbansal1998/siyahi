@@ -51,9 +51,23 @@ layouts and product-specific logic belong in the consuming app.
   `@siyahi/ui` exports every shadcn component (checkbox, switch, hover card,
   combobox, drawer, pagination, and the rest), already in the house look, and
   `cn` for merging classes.
-- Charts use the chart cards and their supported props, not page-local
-  Recharts axes, grids or tooltips. Match charts to the manifest's `needs`.
+- Charts prefer the chart cards and their supported props (`BarChartCard`,
+  `LineChartCard`, `AreaChartCard`, `TimeSeriesChartCard`, `ScatterChartCard`,
+  etc.) matched to the manifest's `needs`. When a page genuinely needs a custom
+  visualization not covered by the cards, extend using Siyahi's exported
+  primitives instead of hand-rolling theme styles: wrap custom Recharts marks
+  in `ChartFrame` (with `barFill`, `haloLine`, `linearAxis`, `ticksFor`,
+  `seriesRow`), pass `onChartReady` to `TimeSeriesChart` / `TimeSeriesChartCard`
+  to attach TradingView Lightweight Charts plugins or overlays, or bootstrap a
+  standalone themed canvas chart with `createThemedChart` (plus `timeLabels`,
+  `timeSeconds`, `StackedBarsSeries`). For custom status/heat widgets, reuse
+  `TONES`, `heat`, `useElementWidth`, `useFormat`, and `cn`.
 - Use semantic colour tokens; categories remain neutral. No gradients.
+  Two-direction bars and baselines (`negativeColor` on `BarChartCard` and
+  `TimeSeriesChart` histograms/baselines) accept any `ChartColor` pair: use
+  `var(--positive)` / `var(--negative)` when sign means gain/loss, and neutral
+  chart slots such as `var(--chart-1)` / `var(--chart-2)` when above/below zero
+  means neutral opposing flows (inflows vs outflows, imports vs exports).
   Terminal amber lives in `link`, the eyebrow and the sidebar's selected item; place
   it, do not spread it. Buttons, badges, toggles and focus stay monochrome.
   Numbers use `useFormat()`, changes use `Delta`; do not replace the formatters
@@ -82,12 +96,15 @@ layouts and product-specific logic belong in the consuming app.
   not fit, on a phone or a laptop, the rest hide rightmost first instead of
   scrolling the answer out of view.
 
-When reusable UI behaviour is missing, add it to Siyahi rather than recreating
-it in each app. Read the source repository's CONTRIBUTING.md: shadcn first,
-then a registry item, then composition, then our own component. Leave shadcn
-core unedited. Follow the repository's release instructions, then update the
-consumer to the exact published version. This applies to missing shared
-components or capabilities, not to an original arrangement of existing parts.
+## Extending Siyahi
+
+Build custom charts and widgets **in the consuming app first** — do not open Siyahi to add a new wrapper or custom canvas plugin for a single page:
+
+1. **Use an existing card when it already fits** (`@siyahi/ui/agents/manifest.json` lists every supported card and prop, including dual axes, `periods`, `annotations`, `stacked="percent"`, `legendPosition="top"`, generic `negativeColor`/`negativeLabel`, and `TimeSeriesChart` `stacked-bars`).
+2. **Extend inside the consuming app when it does not**:
+   - **TradingView Lightweight Charts:** prefer staying close to native Lightweight Charts over writing custom wrappers. Pass `onChartReady` to `TimeSeriesChart` / `TimeSeriesChartCard` to add native series, price lines or plugins directly, use `createThemedChart` inside a `<Card>`, or use raw `lightweight-charts` directly inside a `<Card>` when native TradingView defaults are simpler (matching Siyahi's theme on Lightweight Charts is optional if adapting it takes real effort).
+   - **Recharts / custom widgets:** wrap custom Recharts marks in `ChartFrame` (with `barFill`, `haloLine`, `linearAxis`, `ticksFor`, `seriesRow`) or build inside `<Card>` using `TONES`, `heat`, `useElementWidth`, `useFormat`, and `cn`.
+3. **Rule of Three before touching Siyahi:** only promote a custom component or chart feature into Siyahi once two or three real app pages need the exact same thing — never speculatively in the catalogue. When promoting, follow `CONTRIBUTING.md` (shadcn first, then registry item, then composition, then our own component; leave shadcn core unedited), release, and update consumers.
 
 ## Verify
 

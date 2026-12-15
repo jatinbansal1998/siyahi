@@ -373,9 +373,32 @@ describe("chart cards", { timeout: 60_000 }, () => {
       "23,180",
     ]);
 
-    // The signed flow chart below shows both buying and selling chips in its legend and labels a negative day as selling.
+    // Shaded rally period, point callouts and top legend render cleanly.
+    expect(await top.locator('[data-slot="chart-periods"] rect').count()).toBe(1);
+    expect(await top.locator('[data-slot="chart-annotations"] text').allTextContents()).toEqual([
+      "3.2L total",
+      "down to 1.3L",
+      "Nifty 25,932",
+    ]);
+    expect(await top.locator('[data-slot="chart-legend-top"] li').allTextContents()).toEqual([
+      "Index futures long (left)",
+      "Index futures short (left)",
+      "Nifty 50 close (right)",
+    ]);
+
+    // Switching to 100% share normalizes the left axis to 0%–100% while keeping the right axis unchanged.
+    await top.getByRole("button", { name: "100% share" }).click();
+    await expect
+      .poll(() => yTickGroups.nth(0).locator(".recharts-cartesian-axis-tick-value").allTextContents())
+      .toEqual(["0%", "25%", "50%", "75%", "100%"]);
+    await top.getByRole("button", { name: "Contracts" }).click();
+    await expect
+      .poll(() => yTickGroups.nth(0).locator(".recharts-cartesian-axis-tick-value").first().textContent())
+      .toBe("0");
+
+    // The signed flow chart below shows both buying and selling chips in its top legend and labels a negative day as selling.
     await bottom.scrollIntoViewIfNeeded();
-    const bottomLegend = await bottom.locator(".recharts-legend-wrapper > div > div").allTextContents();
+    const bottomLegend = await bottom.locator('[data-slot="chart-legend-top"] li').allTextContents();
     expect(bottomLegend).toEqual(["Net cash buying", "Net cash selling"]);
     const firstNegBar = bottom.locator(".recharts-bar-rectangle").first();
     const negCenter = await center(firstNegBar);

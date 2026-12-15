@@ -667,14 +667,16 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     await expect.poll(() => rangeChanges(12)).toEqual(all);
   });
 
-  it("draws both left and right price axes on a dual-axis pane with separate formatters", async () => {
+  it("draws both left and right price axes with stacked bars and a diverging histogram", async () => {
     await box(13);
     const values = await legendValues(13);
-    expect(values).toHaveLength(1);
+    expect(values).toHaveLength(2);
     expect(values[0]).toEqual([
+      ["Futures long (left)", expect.stringMatching(/\d/)],
+      ["Futures short (left)", expect.stringMatching(/\d/)],
       ["Nifty 50 close (right)", expect.stringMatching(/^\d{2},\d{3}$/)],
-      ["India VIX (left)", expect.stringMatching(/^\d+\.\d$/)],
     ]);
+    expect(values[1]).toEqual([["Net liquidity flow", expect.stringMatching(/^[+−]?₹/)]]);
     // Both left and right price-axis cells have non-zero widths (left axis visible alongside right axis).
     const axisWidths = await plot(13).evaluate((root) => {
       const cells = [...(root.querySelector("table tr")?.children ?? [])];
