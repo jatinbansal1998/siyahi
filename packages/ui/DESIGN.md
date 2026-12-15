@@ -77,7 +77,15 @@ between `MetricStrip` figures. Inside a card, `CardHeader` opens with a 1px
 `--border` hairline across its top (`12px` above the title, never under the
 text where a rule can read as a link) and sets `CardTitle` at 17px semibold
 with tight tracking in the foreground colour, 16px above the content, so each
-block's heading stands apart on the open page. A lighter box on the canvas cuts off abruptly
+block's heading stands apart on the open page. A block's title and description
+always span the full card width so prose never competes with controls at any
+screen or panel size; interactive controls in `CardAction` (range and scale
+toggles, filters, buttons) sit in their own toolbar row directly below the
+description, left-aligned, and only a lone `Badge` stays top-right beside the
+title. On touchscreens (`pointer: coarse`), standalone buttons and fields take
+a 44px target while compact `size="sm"` toggles stay 36px tall visually with an
+invisible 44px vertical tap area, keeping a chart's toolbar compact on a phone.
+A lighter box on the canvas cuts off abruptly
 and spends room on its own padding, so data sits on the page. `--card` is the
 page colour, so what a block's marks mix into is what lies under them. The
 page colour is fixed: never tint the canvas.

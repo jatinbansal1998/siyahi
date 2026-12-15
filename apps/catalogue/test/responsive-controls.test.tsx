@@ -51,4 +51,48 @@ describe("touch controls", { timeout: 60_000 }, () => {
     expect(await done.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     await done.click();
   });
+
+  it("keeps card titles full-width above compact touch controls on a 400px+ phone card", async () => {
+    const { page } = catalogue;
+    // The catalogue's example preview adds horizontal padding around the card, so 480px gives a ~408px card matching a
+    // 440px phone page with 16px gutters.
+    await page.setViewportSize({ width: 480, height: 956 });
+    try {
+      await page.goto(`${new URL(page.url()).origin}/#/data/time-series-chart`);
+      await page.getByRole("heading", { level: 1, name: "TimeSeriesChart", exact: true }).waitFor();
+      const card = page
+        .locator('[data-slot="example-preview"] [data-slot="card"]')
+        .filter({ has: page.locator('[data-slot="card-action"] [data-slot="toggle-group-item"]') })
+        .first();
+      await card.waitFor();
+      const layout = await card.evaluate((el) => {
+        const header = el.querySelector('[data-slot="card-header"]') as HTMLElement;
+        const title = header.querySelector('[data-slot="card-title"]') as HTMLElement;
+        const description = header.querySelector('[data-slot="card-description"]') as HTMLElement | null;
+        const action = header.querySelector('[data-slot="card-action"]') as HTMLElement;
+        const toggle = action.querySelector('[data-slot="toggle-group-item"][data-size="sm"]') as HTMLElement;
+        const cardRect = el.getBoundingClientRect();
+        const titleRect = title.getBoundingClientRect();
+        const anchorBottom = (description ?? title).getBoundingClientRect().bottom;
+        const actionRect = action.getBoundingClientRect();
+        const toggleRect = toggle.getBoundingClientRect();
+        const afterStyle = getComputedStyle(toggle, "::after");
+        return {
+          cardWidth: Math.round(cardRect.width),
+          titleWidth: Math.round(titleRect.width),
+          actionBelowHeading: actionRect.top >= anchorBottom - 1,
+          toggleHeight: Math.round(toggleRect.height),
+          hitTop: Number.parseFloat(afterStyle.top),
+          hitBottom: Number.parseFloat(afterStyle.bottom),
+        };
+      });
+      expect(layout.cardWidth).toBeGreaterThanOrEqual(400);
+      expect(layout.titleWidth).toBeGreaterThanOrEqual(layout.cardWidth - 2);
+      expect(layout.actionBelowHeading).toBe(true);
+      expect(layout.toggleHeight).toBe(36);
+      expect(layout.toggleHeight - layout.hitTop - layout.hitBottom).toBeGreaterThanOrEqual(44);
+    } finally {
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+  });
 });

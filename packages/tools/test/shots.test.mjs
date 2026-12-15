@@ -17,6 +17,8 @@ const geist = readFileSync(
 const MODES = [
   { name: "1920-light", width: 1920 },
   { name: "1920-dark", width: 1920 },
+  { name: "440-light", width: 440 },
+  { name: "440-dark", width: 440 },
   { name: "390-light", width: 390 },
   { name: "390-dark", width: 390 },
 ];
@@ -133,9 +135,9 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
       const { stdout } = await execFileAsync(
         process.execPath,
         [shots, `http://127.0.0.1:${address.port}/one`, `http://127.0.0.1:${address.port}/two`, "--out", out],
-        { timeout: 15_000 },
+        { timeout: 30_000 },
       );
-      expect(stdout.match(/^ok /gm)).toHaveLength(8);
+      expect(stdout.match(/^ok /gm)).toHaveLength(12);
       for (const page of ["one", "two"]) {
         for (const { name } of MODES) expect(readdirSync(out)).toContain(`${page}-${name}.png`);
       }
@@ -227,6 +229,43 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
   it("passes the same card with the toggle under the title", async () => {
     const run = await shoot(card("1fr"));
     expect(run.status, run.output).toBe(0);
+  });
+
+  it("emulates touch on phone widths so pointer: coarse rules apply, and keeps desktop fine", async () => {
+    const run = await shoot(
+      `<main style="padding: 16px"><h1>Touch</h1><button>Tap</button></main>`,
+      `${PAGE_FONT} button { height: 28px; } @media (pointer: coarse) { button { height: 44px; } }`,
+      [
+        "--widths",
+        "1920,440",
+        "--script",
+        script(`return await page.evaluate((name) => ({
+          mode: name,
+          coarse: matchMedia("(pointer: coarse)").matches,
+          height: Math.round(document.querySelector("button").getBoundingClientRect().height),
+        }), mode.name);`),
+      ],
+    );
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).toContain('data={"mode":"1920-light","coarse":false,"height":28}');
+    expect(run.output).toContain('data={"mode":"440-light","coarse":true,"height":44}');
+  });
+
+  it("fails a heading squeezed into a narrow vertical column beside controls, and passes when stacked", async () => {
+    const squeezed = `<main style="padding: 16px"><h1>Page</h1>
+      <div data-slot="card" style="width: 100%">
+        <div style="display: grid; grid-template-columns: 1fr auto; gap: 4px">
+          <div data-slot="card-title">When to buy and when to sell (GOLDM price chart)</div>
+          <div style="width: 310px; height: 44px">controls</div>
+        </div>
+      </div></main>`;
+    const failed = await shoot(squeezed, PAGE_FONT, ["--widths", "440"]);
+    expect(failed.status, failed.output).toBe(1);
+    expect(failed.output).toContain('div "When to buy and when to sell (GOLDM pric" is squeezed to');
+
+    const stacked = squeezed.replace("grid-template-columns: 1fr auto", "grid-template-columns: 1fr");
+    const passed = await shoot(stacked, PAGE_FONT, ["--widths", "440"]);
+    expect(passed.status, passed.output).toBe(0);
   });
 
   it("fails a card whose lone badge in the action runs past the edge at 390", async () => {

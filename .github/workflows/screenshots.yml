@@ -1,7 +1,8 @@
 name: Screenshots
 
 # For a pull request that can change how the catalogue looks: every catalogue
-# page and every component family's page shot by siyahi-shots at 1920 and 390 wide, light and dark, attached to
+# page and every component family's page shot by siyahi-shots at 1920, 440 and 390 wide
+# (with touch enabled under 768px), light and dark, attached to
 # the run as the "shots" artifact. The images are for a person to open; the run
 # also fails on siyahi-shots' layout checks.
 on:
