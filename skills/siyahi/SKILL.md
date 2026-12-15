@@ -120,10 +120,12 @@ After changing fonts, loading state or content above the fold, run
 `npx --no-install siyahi-cls` against the build or deployed page, not a development server.
 
 To host or hand over one page, use a page project outside the host's repository.
-Reuse an existing page project when available; do not install dependencies
-for every one-off page. For a new project, select and pin the current published
-version as above;
-existing page projects keep their own exact pins and lockfile. The installed
+Reuse an existing shared page project when available; do not install dependencies
+for every one-off page. Before building a **new** page in a shared page project,
+check `npm view @siyahi/ui dist-tags.next` against its installed version and pin
+both `@siyahi/ui` and `@siyahi/tools` to that exact version when behind so new
+pages do not ship stale theme or component fixes (keep an existing pin only when
+editing an older page that must preserve its previous version). The installed
 `@siyahi/tools/README.md` owns the standalone-page setup and lint configuration.
 The page module default-exports its React component. Keep each page's local
 sources in a folder of their own, with the project's package files above it.

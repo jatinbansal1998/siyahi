@@ -873,6 +873,19 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
   --card-spacing: 0px;
   gap: calc(var(--spacing) * 4);
 }
+/*
+ * Without a box or panel counter numbers, a block's heading needs its own anchor on the open page: a semibold,
+ * tight-tracked title and a 1px hairline under the header block (title, description and any action), 12px below the
+ * header and 16px above the card's content.
+ */
+[data-slot="card-header"] {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: calc(var(--spacing) * 3);
+}
+[data-slot="card-title"] {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
 [data-slot="card-footer"] {
   background: none;
   border-top-width: 0;

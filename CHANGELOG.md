@@ -2,6 +2,12 @@
 
 ## 0.1.9
 
+- Styled `CardTitle` semibold with tight tracking and added a 1px `--border`
+  bottom hairline (with `12px` bottom padding) on `CardHeader` so block
+  headings stand out clearly on the open page after removing `PanelGrid`
+  counter numbers. Updated `skills/siyahi/SKILL.md` and the release skill so
+  shared standalone page projects update to the latest published `@siyahi/ui`
+  and `@siyahi/tools` before building new pages.
 - Added dual Y-axis support across `BarChartCard`, `LineChartCard`,
   `AreaChartCard` (`yAxis: "right"`, `rightAxis`, `curve` on `BarChartCard`,
   and synced left/right plot edges), and `TimeSeriesChart` /

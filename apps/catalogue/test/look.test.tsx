@@ -49,6 +49,17 @@ describe("the look", { timeout: 60_000 }, () => {
     expect(contents.every((content) => content === "none")).toBe(true);
   });
 
+  it("sets card titles semibold and anchors CardHeader with a bottom hairline", async () => {
+    const header = example().locator('[data-slot="panel"] [data-slot="card-header"]').first();
+    const title = header.locator('[data-slot="card-title"]');
+    expect(await style(header, "border-bottom-width", "border-bottom-color", "padding-bottom")).toEqual([
+      "1px",
+      await token("--border"),
+      "12px",
+    ]);
+    expect(await style(title, "font-weight")).toEqual(["600"]);
+  });
+
   it("fills the selected toggle with the text colour, so the reader sees which one is on", async () => {
     const items = example().getByRole("group", { name: "Period" }).locator('[data-slot="toggle-group-item"]');
     const drawn = await items.evaluateAll((els) =>
