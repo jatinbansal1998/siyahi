@@ -326,7 +326,7 @@ const DIVIDER_TONES = {
 } as const;
 const EMPTY_HIDDEN: ReadonlySet<string> = new Set();
 
-type Kind = keyof typeof SERIES | "stacked-bars";
+type Kind = keyof typeof SERIES | "stacked-bars" | "diverging-histogram";
 type Events = TimeSeriesChartProps["events"];
 type Dividers = TimeSeriesChartProps["dividers"];
 
@@ -365,7 +365,7 @@ const GAP = {
  * The library's points. A null value becomes its "whitespace", a time with no value; the library would still join
  * the points either side, so the last point before a gap hides the stretch across it.
  */
-function points(series: TimeSeriesChartSeries, color?: ThemeColor) {
+function points(series: TimeSeriesChartSeries) {
   if (series.type === "candlestick") {
     return series.data.map(({ time, open, high, low, close }) => ({ time: chartTime(time), open, high, low, close }));
   }
@@ -378,15 +378,15 @@ function points(series: TimeSeriesChartSeries, color?: ThemeColor) {
       }),
     }));
   }
-  const posColor = series.type === "histogram" && series.negativeColor && color ? color(series.color) : undefined;
-  const negColor =
-    series.type === "histogram" && series.negativeColor && color ? color(series.negativeColor) : undefined;
+  if (series.type === "histogram" && series.negativeColor) {
+    return series.data.map(({ time, value }): StackedBarData => ({
+      time: chartTime(time),
+      values: value === null ? [null, null] : value < 0 ? [null, value] : [value, null],
+    }));
+  }
   return series.data.map(({ time: at, value }, i, data) => {
     const time = chartTime(at);
     if (value === null) return { time };
-    if (series.type === "histogram" && posColor && negColor) {
-      return { time, value, color: value < 0 ? negColor : posColor };
-    }
     return data[i + 1]?.value === null && series.type !== "histogram" ? { time, value, ...GAP } : { time, value };
   });
 }
@@ -415,6 +415,14 @@ function seriesColors(series: TimeSeriesChartSeries, color: ThemeColor) {
     }
     case "stacked-bars":
       return { colors: series.segments.map((segment) => color(segment.color)) };
+    case "histogram":
+      if (series.negativeColor) {
+        const pos = color(series.color);
+        const neg = color(series.negativeColor);
+        const last = series.data.findLast(({ value }) => value !== null)?.value ?? 0;
+        return { color: last < 0 ? neg : pos, colors: [pos, neg] };
+      }
+      return { color: color(series.color) };
     case "area": {
       const line = color(series.color);
       return { lineColor: line, topColor: fade(line), bottomColor: "transparent" };
@@ -596,10 +604,10 @@ class Drawing {
           // Each axis' levels stay in view even if its first series is toggled off.
           autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => this.withLevels(p, side, original()),
         };
-        if (kind === "stacked-bars") {
+        if (kind === "stacked-bars" || kind === "diverging-histogram") {
           return chart.addCustomSeries(
             new StackedBarsSeries(),
-            { ...common, lastValueVisible: false },
+            { ...common, lastValueVisible: kind === "diverging-histogram" },
             p,
           ) as unknown as ISeriesApi<SeriesType>;
         }
@@ -776,10 +784,12 @@ class Drawing {
     // every pane instantiates its axis widget and aligns horizontally across panes without crashing.
     const anyLeft = panes.some(({ series }) => series.some(({ yAxis }) => yAxis === "left"));
     const anyRight = panes.some(({ series }) => series.some(({ yAxis }) => yAxis !== "left"));
-    this.themed.chart.applyOptions({
-      leftPriceScale: { visible: anyLeft, borderVisible: false, entireTextOnly: true },
-      rightPriceScale: { visible: anyRight, borderVisible: false, entireTextOnly: true },
-    });
+    if (anyLeft || !anyRight) {
+      this.themed.chart.applyOptions({
+        leftPriceScale: { visible: anyLeft, borderVisible: false, entireTextOnly: true },
+        rightPriceScale: { visible: anyRight, borderVisible: false, entireTextOnly: true },
+      });
+    }
     this.themed.chart.panes().forEach((pane, p) => {
       const height = heights[p];
       const series = panes[p]?.series;
@@ -824,19 +834,10 @@ class Drawing {
     const muted = color("--muted-foreground");
     const halo = color("--card");
     const dividers = resolveDividers(this.panes, this.dividerSpecs, color);
-    const timeScale = this.themed.chart.timeScale();
-    const view = timeScale.getVisibleLogicalRange();
-    let rewroteData = false;
     this.panes.forEach((pane, p) => {
       const { series, levels = [], trendLines = [] } = pane;
       series.forEach((item, s) => {
-        const line = this.lines[p]?.[s];
-        line?.applyOptions(seriesColors(item, color));
-        // Diverging histogram bars carry per-bar colours resolved from the active light/dark scheme.
-        if (item.type === "histogram" && item.negativeColor && line) {
-          line.setData(points(item, color) as Parameters<ISeriesApi<SeriesType>["setData"]>[0]);
-          rewroteData = true;
-        }
+        this.lines[p]?.[s]?.applyOptions(seriesColors(item, color));
         this.marks[p]?.[s]?.setMarkers(this.hidden.has(item.label) ? [] : marks(item, color));
       });
       const reserve = paneLegendReserve(p, series, this.width);
@@ -877,7 +878,6 @@ class Drawing {
         return [pair];
       });
     });
-    if (rewroteData && view) timeScale.setVisibleLogicalRange(view);
   }
 
   /**
@@ -982,6 +982,10 @@ class Drawing {
           if (this.narrow) return [`C ${write(point.close)}`];
           return [`O ${write(point.open)} H ${write(point.high)} L ${write(point.low)} C ${write(point.close)}`];
         }
+        if ("values" in point && Array.isArray(point.values)) {
+          const val = point.values.find((v): v is number => typeof v === "number" && Number.isFinite(v));
+          return [val === undefined ? "—" : write(val)];
+        }
         return ["value" in point && typeof point.value === "number" ? write(point.value) : "—"];
       }),
     );
@@ -1061,7 +1065,14 @@ export function TimeSeriesChart({
   const zoomed = useRef(onZoom);
   const readyRef = useRef(onChartReady);
   const structure = panes
-    .map(({ series }) => series.map(({ type = "line", yAxis = "right" }) => `${type}:${yAxis}`).join())
+    .map(({ series }) =>
+      series
+        .map((item) => {
+          const kind = item.type === "histogram" && item.negativeColor ? "diverging-histogram" : (item.type ?? "line");
+          return `${kind}:${item.yAxis ?? "right"}`;
+        })
+        .join(),
+    )
     .join("|");
 
   useEffect(() => {
