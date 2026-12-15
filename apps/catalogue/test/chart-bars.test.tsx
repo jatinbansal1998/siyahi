@@ -374,11 +374,13 @@ describe("chart cards", { timeout: 60_000 }, () => {
     ]);
 
     // The signed flow chart below shows both buying and selling chips in its legend and labels a negative day as selling.
+    await bottom.scrollIntoViewIfNeeded();
     const bottomLegend = await bottom.locator(".recharts-legend-wrapper > div > div").allTextContents();
     expect(bottomLegend).toEqual(["Net cash buying", "Net cash selling"]);
     const firstNegBar = bottom.locator(".recharts-bar-rectangle").first();
     const negCenter = await center(firstNegBar);
-    expect(await tooltipAt(bottom, negCenter.x, negCenter.y, "15 Oct 2026")).toEqual([
+    const bottomPlot = (await bottom.locator(".recharts-cartesian-grid").boundingBox())!;
+    expect(await tooltipAt(bottom, negCenter.x, bottomPlot.y + bottomPlot.height / 2, "15 Oct 2026")).toEqual([
       "15 Oct 2026",
       "Net cash selling",
       "−₹680 Cr",
