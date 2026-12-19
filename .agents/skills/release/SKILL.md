@@ -151,11 +151,11 @@ or loading changes, `node packages/tools/cls.mjs https://siyahi.jatinbansal.com/
    dash PR.
 2. Market View (`~/code/market-view/web`, `market.jatinbansal.com`): the same
    exact `<VER>` for both in `web/package.json`, in its own PR.
-3. Trading Desk (`~/code/trading-desk/dashboard`): the same exact `<VER>` for
-   both in `dashboard/package.json`, in its own PR.
-4. The Book (`~/code/transactions-analyser`, where present): the same exact
-   `<VER>` for both in `dashboard/package.json`, in its own PR.
-5. The public skill at `skills/siyahi/SKILL.md` pins no package version; its
+3. Trading Desk, whose dashboard is The Book (`~/code/trading-desk/dashboard`):
+   the same exact `<VER>` for both in `dashboard/package.json`, in its own PR.
+   Its code moved here from `transactions-analyser`, a repo since renamed
+   `transactions-data` that holds only data and takes no bump.
+4. The public skill at `skills/siyahi/SKILL.md` pins no package version; its
    instructions read the consumer's installed manifest and examples. There
    is no stylesheet copy to refresh. Reinstall the skill
    from `jatinbansal1998/siyahi` only when the skill itself changes.
