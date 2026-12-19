@@ -71,6 +71,16 @@ export type ChartReferenceLine = (
   labelPosition?: "insideTopLeft" | "insideTopRight" | "insideBottomLeft" | "insideBottomRight" | undefined;
 };
 
+/**
+ * The yardstick a bar chart's other bars are read against: a figure of the page's own with the name it goes by,
+ * such as a target or an average. A dashed rule in the text colour carries it across every bar.
+ */
+export interface ChartBenchmark {
+  value: number;
+  /** Written at the rule, such as "Target" or "S&P 500". */
+  label: string;
+}
+
 /** A shaded stretch along the x axis behind the marks, such as a rally or an outage window. */
 export interface ChartPeriod<X = number | string> {
   /** Start x value (inclusive). */

@@ -869,6 +869,13 @@
       ]
     },
     {
+      "file": "agents/examples/chart-bar-benchmark.tsx",
+      "components": [
+        "BarChartCard",
+        "useFormat"
+      ]
+    },
+    {
       "file": "agents/examples/chart-bar-dual-axis.tsx",
       "components": [
         "BarChartCard",
@@ -1304,6 +1311,17 @@
         "SelectTrigger",
         "SelectValue",
         "Separator",
+        "ToggleGroup",
+        "ToggleGroupItem",
+        "useFormat"
+      ]
+    },
+    {
+      "file": "agents/examples/floating-bar-top.tsx",
+      "components": [
+        "BarChartCard",
+        "FloatingBar",
+        "PanelGrid",
         "ToggleGroup",
         "ToggleGroupItem",
         "useFormat"
@@ -1945,6 +1963,13 @@
     },
     {
       "file": "agents/examples/time-series-chart-sessions.tsx",
+      "components": [
+        "TimeSeriesChartCard",
+        "useFormat"
+      ]
+    },
+    {
+      "file": "agents/examples/time-series-chart-side-legend.tsx",
       "components": [
         "TimeSeriesChartCard",
         "useFormat"

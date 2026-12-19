@@ -164,13 +164,22 @@ export const layout: Page = {
             "Controls inside the bar: a ToggleGroup, or a Select and ToggleGroup parted by a vertical Separator.",
         },
         {
+          name: "placement",
+          type: '"foot" | "top"',
+          default: '"foot"',
+          purpose:
+            '"top" docks the bar as a strip across the head of its container, under the page\'s tabs, where it covers no block.',
+        },
+        {
           name: "className",
           type: "string",
           default: "—",
-          purpose: "Layout only, such as bottom-6 or fixed inset-x-4 bottom-4.",
+          purpose: "Layout only, such as bottom-6, fixed inset-x-4 bottom-4, or top-12 under a page's sticky header.",
         },
       ],
       rules: [
+        "A control shows what it changes: the black fill is for what changes the whole page, here and in a row of view chips, and a toggle in a card's action row is quiet (plain words, the chosen one heavier over a 2px rule), since it changes that block alone.",
+        'With placement="top", place it first in the page or scroll container: it sticks to the container\'s head and covers no block. Choose it where charts carry labels or legends at their feet, which a bar at the foot would cover.',
         "Place FloatingBar at the end of the page or scroll container: sticky bottom positioning keeps it 16px above the viewport's foot while scrolling, centred in the content column, and lets it rest below the last block at the bottom.",
         "Use a ToggleGroup with its default variant (no outline) and spacing={0} inside the bar, so the bar's own 1px hairline frames the group without double borders.",
         "On narrow screens or touch devices the inner strip scrolls sideways with a scroll-driven edge fade and no visible scrollbar; siyahi-shots checks text inside the bar without flagging page text scrolling behind it.",
@@ -179,6 +188,11 @@ export const layout: Page = {
         {
           name: "floating-bar",
           caption: "A scrollable dashboard pane with a Nifty 50 label and a 1D–3Y timeframe selector in FloatingBar.",
+        },
+        {
+          name: "floating-bar-top",
+          caption:
+            "placement=\"top\" docks the page's horizon as a strip that covers no chart; the toggle in a card's action row is quiet, since it changes that block alone.",
         },
         {
           name: "floating-bar-scope",

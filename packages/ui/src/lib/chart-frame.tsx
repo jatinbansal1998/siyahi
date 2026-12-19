@@ -59,6 +59,7 @@ import {
   fittedChartHeight,
   type ChartColor,
   type ChartCurve,
+  type ChartBenchmark,
   type ChartReferenceLine,
   type ChartSeries,
   type ChartSeriesItem,
@@ -436,6 +437,54 @@ export interface ChartFrameProps<T extends object, K extends keyof T>
   lines?: ChartSeries<T> | undefined;
   /** The lines have drawn in (useDrawIn): their end dots no longer fade in each time Recharts redraws them. */
   drawn?: boolean | undefined;
+  /**
+   * What sideways bars write beside each bar (barEndValue): the plot keeps room for the widest figure at its right,
+   * and drops the gridlines unless the page asks for the value axis with yTickFormatter.
+   */
+  barEndValues?: ((value: number) => string) | undefined;
+  /** The yardstick the bars are read against: a dashed rule in the text colour at its value, named at the rule. */
+  benchmark?: ChartBenchmark | undefined;
+}
+
+/** The pixels a sideways bar's figure keeps clear of its bar's end. */
+const END_VALUE_GAP = 6;
+/** A sideways row with one bar, the height of a table's row; a group of bars takes 20px each and 8px between rows. */
+const BAR_ROW = 28;
+
+/**
+ * A sideways bar's figure, written right of its bar in the text colour: at the end of a bar above zero, and just past
+ * zero for one below, where its row is empty, so a phone's plot keeps one figure's room rather than two. On a box of
+ * the card's colour, so a benchmark's rule never strikes through it.
+ */
+export function barEndValue(format: (value: number) => string) {
+  return function BarEndValue({
+    x,
+    y,
+    width,
+    height,
+    value,
+  }: {
+    x?: number | string | undefined;
+    y?: number | string | undefined;
+    width?: number | string | undefined;
+    height?: number | string | undefined;
+    value?: unknown;
+  }) {
+    if (typeof value !== "number" || !Number.isFinite(value)) return null;
+    const from = Number(x);
+    const text = format(value);
+    // A bar's right edge: its end above zero, the zero line below it.
+    const at = Math.max(from, from + Number(width)) + END_VALUE_GAP;
+    const middle = Number(y) + Number(height) / 2;
+    return (
+      <g data-slot="bar-end-value">
+        <rect x={at - 2} y={middle - 8} width={Math.ceil(textWidth(text)) + 4} height={16} className="fill-card" />
+        <text x={at} y={middle} dominantBaseline="central" className="fill-foreground text-xs tabular-nums">
+          {text}
+        </text>
+      </g>
+    );
+  };
 }
 
 interface DrawIn {
@@ -916,7 +965,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
   xLabel,
   yLabel,
   rightAxis,
-  referenceLines = NO_LINES,
+  referenceLines: pageLines = NO_LINES,
   periods,
   annotations,
   legendPosition = "bottom",
@@ -936,11 +985,35 @@ export function ChartFrame<T extends object, K extends keyof T>({
   lines,
   drawn = false,
   syncId,
+  barEndValues,
+  benchmark,
 }: ChartFrameProps<T, K>) {
   const { number } = useFormat();
   const clipId = useId();
   const [contentRef, contentWidth] = useElementWidth<HTMLDivElement>();
-  const height = fixedHeight ?? fittedChartHeight(contentWidth);
+  const benchmarkLine = useMemo<ChartReferenceLine | undefined>(
+    () => (benchmark ? { y: benchmark.value, label: benchmark.label, emphasis: "strong" } : undefined),
+    [benchmark],
+  );
+  const referenceLines = benchmarkLine ? [...pageLines, benchmarkLine] : pageLines;
+  // Sideways bars with one line of text a row sit at a table's row pitch, so nine figures take nine rows rather than
+  // a screen: the chart is as tall as its rows, where a second tick line (xTickDetail) keeps the taller wrapped rows.
+  const compactRows = horizontal && Chart === BarChart && xTickDetail === undefined;
+  const barsPerRow = stackOffset === undefined ? series.length : 1;
+  // A name too long for the category axis (HorizontalAxis: 45% of the chart, 240px at most) wraps onto a second
+  // line, which a 28px row would press against the next row's name.
+  const nameRoom = Math.min(240, Math.floor(contentWidth * 0.45)) - 16;
+  const wrapsName = compactRows && data.some((row) => textWidth(xFormatter(row[xKey])) > nameRoom);
+  const rowPitch = Math.max(barsPerRow > 1 ? barsPerRow * 20 + 8 : BAR_ROW, wrapsName ? 36 : 0);
+  // One series with its figure at each bar's end is named by the card's title: a legend chip would repeat it.
+  const legendRepeatsTitle = barEndValues && series.length === 1 && !series[0]?.negativeLabel && !lines?.length;
+  // A sideways benchmark is named above its rule, clear of the first row's bar.
+  const topMargin = horizontal && benchmark ? 20 : compactRows ? 4 : 12;
+  const height =
+    fixedHeight ??
+    (compactRows
+      ? data.length * rowPitch + topMargin + (yTickFormatter ? 30 : 0) + (legendRepeatsTitle ? 0 : 32)
+      : fittedChartHeight(contentWidth));
   const [raisedKey, setRaisedKey] = useState<ChartSeriesItem<T>["key"]>();
   const isRight = (item: { yAxis?: "left" | "right" | undefined }) => !horizontal && item.yAxis === "right";
   const leftSeries = series.filter((item) => !isRight(item));
@@ -971,6 +1044,17 @@ export function ChartFrame<T extends object, K extends keyof T>({
   const raised = endLabels && !ends ? series.find(({ key, color }) => key === raisedKey && color === QUIET) : undefined;
   const formatValue = valueFormatter ?? number;
   const rightFormatValue = rightAxis?.valueFormatter ?? number;
+  // The room the widest figure beside a bar needs past the plot's right end, where the longest bar may reach.
+  let endValueRoom = 0;
+  if (barEndValues) {
+    for (const row of data) {
+      for (const { key } of series) {
+        const value = row[key as keyof T];
+        if (typeof value !== "number" || !Number.isFinite(value)) continue;
+        endValueRoom = Math.max(endValueRoom, Math.ceil(textWidth(barEndValues(value))) + END_VALUE_GAP + 2);
+      }
+    }
+  }
   const marks = [...series, ...(lines ?? [])];
   const leftMarks = horizontal ? marks : [...leftSeries, ...leftLines];
   const config: ChartConfig = Object.fromEntries([
@@ -1158,7 +1242,11 @@ export function ChartFrame<T extends object, K extends keyof T>({
                 // Room above the plot for half the top tick label, so that label centres on its gridline.
                 // With names at the line ends, the plot stops short of the card's edge and the names sit in that gutter.
                 // Charts linked by a syncId take the widest room any of them needs on each side (useSharedEdges).
-                margin={{ top: 12, left: 0, right: hasRightAxis ? Math.max(8, edges.right - rightRoom) : edges.right }}
+                margin={{
+                  top: topMargin,
+                  left: 0,
+                  right: hasRightAxis ? Math.max(8, edges.right - rightRoom) : edges.right,
+                }}
               >
                 {synced && hasLeftAxis && (
                   <AxisWidth tickText={yTickText} titled={yLabel !== undefined} onWidth={setAxisWidth} />
@@ -1171,7 +1259,15 @@ export function ChartFrame<T extends object, K extends keyof T>({
                     onWidth={setRightAxisWidth}
                   />
                 )}
-                <CartesianGrid vertical={horizontal} horizontal={!horizontal} />
+                {/* Gridlines read against an axis' numbers: bars with their figures at their ends need neither. */}
+                {(!barEndValues || yTickFormatter) && (
+                  // Past its last tick the plot keeps room for the figures, where a gridline would mark no value.
+                  <CartesianGrid
+                    vertical={horizontal}
+                    horizontal={!horizontal}
+                    syncWithTicks={barEndValues !== undefined}
+                  />
+                )}
                 {horizontal ? (
                   <>
                     {/* The value axis shows along the bottom once a page gives it a tick format to read by. */}
@@ -1179,6 +1275,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
                       type="number"
                       niceTicks={linear ? undefined : "snap125"}
                       hide={!yTickFormatter}
+                      padding={{ right: endValueRoom }}
                       domain={linear?.domain ?? yDomain}
                       ticks={(yTicks as number[] | undefined) ?? linear?.ticks}
                       tickLine={false}
@@ -1277,7 +1374,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
                     )}
                   </>
                 )}
-                {crossesZero &&
+                {(crossesZero || barEndValues) &&
                   (horizontal ? (
                     <ReferenceLine x={0} stroke="var(--border)" />
                   ) : (
@@ -1299,9 +1396,13 @@ export function ChartFrame<T extends object, K extends keyof T>({
                           ? undefined
                           : {
                               value: label,
-                              position: labelPosition,
+                              // A benchmark's name sits above its rule sideways, and at the right end over columns.
+                              position: line !== benchmarkLine ? labelPosition : horizontal ? "top" : "insideTopRight",
                               // A halo in the card's colour keeps the label readable over a bar or an area it crosses.
-                              className: "fill-muted-foreground stroke-card text-xs",
+                              className: cn(
+                                "stroke-card text-xs",
+                                line === benchmarkLine ? "fill-foreground" : "fill-muted-foreground",
+                              ),
                               style: { paintOrder: "stroke", strokeWidth: 3, strokeLinejoin: "round" },
                             }
                       }
@@ -1385,7 +1486,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
                   ))}
                 {ends ? (
                   <EndLabels data={data} xKey={xKey} series={series} />
-                ) : showTopLegend ? null : (
+                ) : showTopLegend || legendRepeatsTitle ? null : (
                   <ChartLegend
                     content={
                       quiet ? (

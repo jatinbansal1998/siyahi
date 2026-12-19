@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { cn } from "cn";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   AreaSeries,
   BaselineSeries,
@@ -264,6 +265,13 @@ export interface TimeSeriesChartProps {
   /** Makes legend items in multi-series panes toggleable buttons that show or hide matching series across panes. */
   toggleSeries?: boolean | undefined;
   /**
+   * Where the first pane's legend sits. "top", the default, is a strip of names above the plot. "side" is for a
+   * crowded pane, six lines or more: a list beside the plot, one row a series in the page face, ordered by each
+   * series' latest value so a grey line is found by its place. It takes the place of the pane's value tags, which
+   * would pile up on the axis, and drops under the plot where the chart is narrower than 640px.
+   */
+  legend?: "top" | "side" | undefined;
+  /**
    * Shows each positive series' percentage change from the first visible bar to the last visible bar in its pane's
    * legend. A pane's own `showRangeChange` overrides this.
    */
@@ -306,6 +314,10 @@ const LATER_PANE = 120;
 const GESTURE_MS = 500;
 /** Below this plot width a candlestick's legend gives its close alone: open, high, low and close take a laptop's. */
 const NARROW = 480;
+/** A side legend's width, the room between it and the plot, and the chart width from which it sits beside the plot. */
+const SIDE_LEGEND = 264;
+const SIDE_LEGEND_GAP = 16;
+const SIDE_LEGEND_FROM = 640;
 
 const SERIES = {
   line: LineSeries,
@@ -543,6 +555,8 @@ class Drawing {
   private readonly lines: ISeriesApi<SeriesType>[][];
   /** Each series' price scale side ("left" or "right"), parallel to `lines`. */
   private readonly sides: ("left" | "right")[][];
+  /** Each series' kind, parallel to `lines`. */
+  private readonly kinds: Kind[][];
   private readonly rules: [ISeriesApi<SeriesType>, IPriceLine][][];
   /** Each line's labelled points, by pane then by place in the pane. */
   private readonly marks: ISeriesMarkersPluginApi<Time>[][];
@@ -596,6 +610,7 @@ class Drawing {
       }),
     );
     this.sides = parsed.map((pane) => pane.map(({ side }) => side));
+    this.kinds = parsed.map((pane) => pane.map(({ kind }) => kind));
     this.lines = parsed.map((pane, p) =>
       pane.map(({ kind, side }) => {
         const common = {
@@ -772,9 +787,14 @@ class Drawing {
     this.onRangeChanges(this.readRangeChanges());
   }
 
-  layout(panes: TimeSeriesChartPane[], width: number, scale: AxisScale) {
+  layout(panes: TimeSeriesChartPane[], width: number, scale: AxisScale, valueTags = true) {
     if (this.removed) return;
     this.width = width;
+    // A side legend gives every series of the first pane a row with its value, so the tags would only pile up on
+    // the axis and hide its ticks. Stacked bars never take one.
+    this.lines[0]?.forEach((line, s) =>
+      line.applyOptions({ lastValueVisible: valueTags && this.kinds[0]?.[s] !== "stacked-bars" }),
+    );
     if (this.narrow !== width < NARROW) {
       this.narrow = width < NARROW;
       this.onValues(this.read());
@@ -1020,6 +1040,31 @@ const hollowSwatch = (series: TimeSeriesChartSeries) => ({
   }`,
 });
 
+/** A series' latest value, which orders a side legend: a candlestick's close, any other series' last reading. */
+const latestOf = (series: TimeSeriesChartSeries): number | undefined => {
+  if (series.type === "stacked-bars") return undefined;
+  if (series.type === "candlestick") return series.data.at(-1)?.close;
+  for (let i = series.data.length - 1; i >= 0; i -= 1) {
+    const value = series.data[i]?.value;
+    if (typeof value === "number") return value;
+  }
+  return undefined;
+};
+
+interface SideLegendRow {
+  key: string;
+  /** The series' label, which a toggle hides and shows it by; a stacked bar's segment has none. */
+  toggles?: string | undefined;
+  name: string;
+  dot: CSSProperties;
+  value: string | undefined;
+  change: string | null | undefined;
+  latest: number | undefined;
+  /** Drawn in the grey that marks a line the page is not about. */
+  quiet: boolean;
+  visible: boolean;
+}
+
 const sameChanges = (a: (string | null)[][], b: (string | null)[][]) =>
   a.length === b.length &&
   a.every((row, i) => row.length === b[i]?.length && row.every((cell, j) => cell === b[i]?.[j]));
@@ -1035,6 +1080,7 @@ export function TimeSeriesChart({
   events,
   dividers,
   toggleSeries = false,
+  legend = "top",
   showRangeChange = false,
   range,
   spaceAfter = 0,
@@ -1117,9 +1163,13 @@ export function TimeSeriesChart({
 
   useEffect(() => drawing?.setHidden(hiddenLabels), [drawing, hiddenLabels]);
 
-  useEffect(() => drawing?.layout(panes, width, scale), [drawing, panes, width, scale]);
+  const side = legend === "side";
+  // Beside the plot the list takes its width from the chart's; the panes are then sized by the plot's own width.
+  const beside = side && width >= SIDE_LEGEND_FROM;
+  const plotWidth = beside ? width - SIDE_LEGEND - SIDE_LEGEND_GAP : width;
+  useEffect(() => drawing?.layout(panes, plotWidth, scale, !side), [drawing, panes, plotWidth, scale, side]);
 
-  const heights = paneHeights(panes, width);
+  const heights = paneHeights(panes, plotWidth);
   const tops = heights.map((_, p) => heights.slice(0, p).reduce((top, height) => top + height + DIVIDER, 0));
   const height = heights.reduce((sum, paneHeight) => sum + paneHeight + DIVIDER, -DIVIDER) + TIME_AXIS;
   const dates = timeLabels(locale, typeof panes[0]?.series[0]?.data[0]?.time === "number");
@@ -1183,6 +1233,114 @@ export function TimeSeriesChart({
       ];
     });
   };
+  // The first pane's series as a side legend's rows: highest latest value first, as the lines end on the plot, so a
+  // grey line is told from the next by its place. A row with no latest value keeps its place after them.
+  const sideRows = (pane: TimeSeriesChartPane): SideLegendRow[] => {
+    let valueIndex = 0;
+    const rows = pane.series.flatMap((series, s): SideLegendRow[] => {
+      const visible = !hiddenLabels.has(series.label);
+      if (series.type === "stacked-bars") {
+        return series.segments.map((segment) => {
+          const value = visible ? values[0]?.[valueIndex] : "—";
+          valueIndex += 1;
+          return {
+            key: `${series.label}:${segment.key}`,
+            name: segment.label,
+            dot: { backgroundColor: segment.color },
+            value,
+            change: null,
+            latest: undefined,
+            quiet: false,
+            visible,
+          };
+        });
+      }
+      const value = visible ? values[0]?.[valueIndex] : "—";
+      valueIndex += 1;
+      return [
+        {
+          key: series.label,
+          toggles: series.label,
+          name: series.label,
+          dot: visible ? swatch(series) : hollowSwatch(series),
+          value,
+          change: visible ? rangeChanges[0]?.[s] : null,
+          latest: latestOf(series),
+          quiet: "color" in series && series.color === "var(--muted-foreground)",
+          visible,
+        },
+      ];
+    });
+    return [
+      ...rows.filter(({ latest }) => latest !== undefined).toSorted((a, b) => (b.latest ?? 0) - (a.latest ?? 0)),
+      ...rows.filter(({ latest }) => latest === undefined),
+    ];
+  };
+  const sideLegend = (pane: TimeSeriesChartPane) => {
+    const rows = sideRows(pane);
+    const interactive = toggleSeries && pane.series.length > 1;
+    const changes = rows.some(({ change }) => change);
+    return (
+      <ul
+        data-slot="time-series-chart-legend"
+        data-placement="side"
+        className="shrink-0 border-t font-sans"
+        style={beside ? { width: SIDE_LEGEND } : undefined}
+      >
+        {rows.map((row) => {
+          const name = (
+            <>
+              <span className="size-2 shrink-0" style={row.dot} />
+              <span
+                className={cn(
+                  "min-w-0",
+                  (row.quiet || !row.visible) && "text-muted-foreground",
+                  !row.visible && "line-through",
+                )}
+              >
+                {row.name}
+              </span>
+            </>
+          );
+          return (
+            <li
+              key={row.key}
+              className="grid items-center gap-x-2 border-b py-1"
+              // The name takes what the figures leave; a change's column is one width, so the values before it end
+              // in line down the list.
+              style={{
+                gridTemplateColumns: changes ? "minmax(0, 1fr) auto calc(var(--spacing) * 15)" : "minmax(0, 1fr) auto",
+              }}
+            >
+              {interactive && row.toggles !== undefined ? (
+                <button
+                  type="button"
+                  aria-pressed={row.visible}
+                  onClick={() => toggle(row.toggles ?? "")}
+                  className="flex min-w-0 cursor-pointer items-center gap-2 text-left"
+                >
+                  {name}
+                </button>
+              ) : (
+                <span className="flex min-w-0 items-center gap-2">{name}</span>
+              )}
+              <span className={cn("text-right tabular-nums", !row.visible && "text-muted-foreground")}>
+                {row.value}
+              </span>
+              {changes && (
+                <span
+                  data-slot="time-series-chart-range-change"
+                  className="text-right text-muted-foreground tabular-nums"
+                >
+                  {row.change}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
   return (
     <>
       <div
@@ -1196,18 +1354,23 @@ export function TimeSeriesChart({
           <div
             data-slot="chart-placeholder"
             className="flex items-center justify-center"
-            style={{ height: height + (panes[0] ? TOP_LEGEND_STRIP : 0) }}
+            style={{ height: height + (panes[0] && !side ? TOP_LEGEND_STRIP : 0) }}
           >
             {placeholder}
           </div>
         ) : (
-          <>
-            {panes[0] && (
+          // One wrapper in every layout, so the plot's element, and the chart drawn in it, outlive a resize that
+          // moves a side legend under the plot.
+          <div
+            className={cn(side && "flex", side && (beside ? "items-start" : "flex-col"))}
+            style={{ gap: side ? SIDE_LEGEND_GAP : undefined }}
+          >
+            {panes[0] && !side && (
               <ul data-slot="time-series-chart-legend" className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
                 {legendItems(panes[0], 0)}
               </ul>
             )}
-            <div className="relative w-full" style={{ height }}>
+            <div className={cn("relative", beside ? "min-w-0 flex-1" : "w-full")} style={{ height }}>
               <div ref={setPlot} className="absolute inset-0" />
               {panes.slice(1).map((pane, offset) => {
                 const p = offset + 1;
@@ -1225,7 +1388,8 @@ export function TimeSeriesChart({
                 );
               })}
             </div>
-          </>
+            {panes[0] && side && sideLegend(panes[0])}
+          </div>
         )}
       </div>
       {!placeholder && crowded.length > 0 && (

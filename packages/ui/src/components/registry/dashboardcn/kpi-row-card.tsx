@@ -24,6 +24,9 @@
 // sparkline stays level, and a label wraps rather than being cut short. The rows sit 8px apart, so a label
 // reads as its figure's and not the line above's.
 // Siyahi edit: the title is optional, for a strip of figures heading a page.
+// Siyahi edit: a strip of four sits in one row from 42rem, the step a strip
+// of seven already takes: each figure keeps its 150px, and a page column
+// beside a sidebar on a 1024px laptop (720px) no longer folds them 2 + 2.
 // Siyahi edit: each figure's label is small monospaced capitals.
 // Siyahi edit: `tone` marks a figure as the exception: the theme washes it in
 // the tone and outlines it, the wash reaching 12px past the figure so its text
@@ -119,6 +122,10 @@ const COLUMNS: Record<number, string> = {
   7: "@2xl/strip:grid-cols-4 @7xl/strip:grid-cols-7",
   8: "@2xs/strip:grid-cols-2 @3xl/strip:grid-cols-4 @7xl/strip:grid-cols-8",
 }
+
+// Four strip figures take one row from 42rem, where each still has the 150px above; blocks, whose values are larger,
+// wait for 48rem as the table says.
+const STRIP_OF_FOUR = "@2xs/strip:grid-cols-2 @2xl/strip:grid-cols-4"
 
 // The widest a strip figure or a lead gets: a note's reading measure, and more than a laptop gives a figure in a strip
 // of two, so only a very wide block leaves room after the figures rather than spreading them across it.
@@ -252,7 +259,11 @@ function MetricStrip({
             </div>
           ) : (
             <div
-              className={cn("grid grid-cols-1", strip ? "gap-6" : "gap-0", COLUMNS[columns] ?? COLUMNS[8])}
+              className={cn(
+                "grid grid-cols-1",
+                strip ? "gap-6" : "gap-0",
+                strip && columns === 4 ? STRIP_OF_FOUR : (COLUMNS[columns] ?? COLUMNS[8]),
+              )}
               // The widest step lays the figures in one row of `columns`, so capping the row caps each figure. Blocks
               // touch, a headline band across the page, and keep its width.
               style={strip ? { maxWidth: `calc(${columns} * ${FIGURE_MAX} + ${columns - 1} * var(--spacing) * 6)` } : undefined}

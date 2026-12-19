@@ -26,7 +26,15 @@ export interface TimeSeriesChartCardProps
   extends
     Pick<
       TimeSeriesChartProps,
-      "panes" | "events" | "dividers" | "toggleSeries" | "showRangeChange" | "credit" | "spaceAfter" | "onChartReady"
+      | "panes"
+      | "events"
+      | "dividers"
+      | "toggleSeries"
+      | "legend"
+      | "showRangeChange"
+      | "credit"
+      | "spaceAfter"
+      | "onChartReady"
     >,
     Pick<SeriesChartProps<object, never>, "title" | "description" | "action" | "placeholder" | "footer" | "stale">,
     ValueScaleProps {
