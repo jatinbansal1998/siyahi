@@ -46,13 +46,21 @@
 // Siyahi edit: `stacked="percent"` normalizes each category's stacked bars to
 // 0–100% shares while keeping any right-axis lines untouched and showing both
 // the share and raw figure in the tooltip.
+// Siyahi edit: sideways bars with one line of text a row sit at a table's
+// row pitch with each figure written at its bar's end (lib/chart-frame
+// barEndValue), so nine figures take nine rows, not a screen; a second tick
+// line (xTickDetail), a stack or lines over the bars keep the legend and axis.
+// Siyahi edit: `benchmark` names the yardstick the other bars are read
+// against: a row, whose bar turns grey and whose value a dashed rule carries
+// across the plot, or a figure of the page's own with its label.
 "use client"
 
 import { Fragment, useMemo } from "react"
-import { Bar, BarChart, Cell, Line } from "recharts"
+import { Bar, BarChart, Cell, LabelList, Line } from "recharts"
 
 import {
   ChartFrame,
+  barEndValue,
   barFill,
   normalizePercentStack,
   seriesFill,
@@ -60,6 +68,7 @@ import {
   useDrawIn,
 } from "@siyahi/ui/lib/chart-frame"
 import type {
+  ChartBenchmark,
   ChartCurve,
   ChartSeries,
   RightAxisProps,
@@ -88,7 +97,16 @@ export interface BarChartCardProps<T extends object, K extends keyof T>
   lines?: ChartSeries<NoInfer<T>> | undefined
   /** How `lines` join their points: "monotone" by default, or "linear" for measured daily readings. */
   curve?: ChartCurve | undefined
+  /**
+   * The yardstick the other bars are read against, for one series. A row's x value, such as "S&P 500": its bar turns
+   * grey and a dashed rule carries its value across the plot under its name, following the data. Or a figure of the
+   * page's own with its label, such as `{ value: 0.12, label: "Target" }`, which greys no bar.
+   */
+  benchmark?: T[K] | ChartBenchmark | undefined
 }
+
+const isFigure = (benchmark: unknown): benchmark is ChartBenchmark =>
+  typeof benchmark === "object" && benchmark !== null && "value" in benchmark && "label" in benchmark
 
 /** Values over an ordered axis as bars: one series, or several grouped or stacked. */
 export function BarChartCard<T extends object, K extends keyof T>({
@@ -97,11 +115,39 @@ export function BarChartCard<T extends object, K extends keyof T>({
   onSelect,
   lines,
   curve = "monotone",
+  benchmark,
   ...props
 }: BarChartCardProps<T, K>) {
   const { motion } = useDrawIn()
   const { number, pct } = useFormat()
   const isStacked = stacked !== false
+  const compactRows = Boolean(props.horizontal) && props.xTickDetail === undefined
+  // A bar's end takes the short form the value axis is written in when the page gives one (₹23,000 Cr), in the
+  // unit of the largest bar as the axis' ticks are in the unit of the largest tick; the tooltip keeps the full figure.
+  const { valueFormatter, yTickFormatter, series: endSeries, data: endData } = props
+  const endValue = useMemo(() => {
+    if (!compactRows || isStacked || lines?.length) return undefined
+    if (!yTickFormatter) return valueFormatter ?? number
+    let largest = 0
+    for (const row of endData) {
+      for (const { key } of endSeries) {
+        const value = row[key as keyof T]
+        if (typeof value === "number" && Number.isFinite(value)) largest = Math.max(largest, Math.abs(value))
+      }
+    }
+    return (value: number) => yTickFormatter(value, largest)
+  }, [compactRows, isStacked, lines, valueFormatter, yTickFormatter, endSeries, endData, number])
+  const endValueLabel = useMemo(() => (endValue ? barEndValue(endValue) : undefined), [endValue])
+  const benchmarkRow = isFigure(benchmark)
+    ? undefined
+    : props.data.find((row) => benchmark !== undefined && row[props.xKey] === benchmark)
+  const firstKey = props.series[0]?.key as keyof T | undefined
+  const benchmarkValue = benchmarkRow && firstKey !== undefined ? benchmarkRow[firstKey] : undefined
+  const benchmarkMark = useMemo<ChartBenchmark | undefined>(() => {
+    if (isFigure(benchmark)) return benchmark
+    if (!benchmarkRow || typeof benchmarkValue !== "number" || !Number.isFinite(benchmarkValue)) return undefined
+    return { value: benchmarkValue, label: (props.xFormatter ?? String)(benchmarkRow[props.xKey]) }
+  }, [benchmark, benchmarkRow, benchmarkValue, props.xFormatter, props.xKey])
   const isPercent = stacked === "percent"
   const stackedSeries = useMemo(
     () => props.series.filter((item) => props.horizontal || item.yAxis !== "right"),
@@ -158,6 +204,8 @@ export function BarChartCard<T extends object, K extends keyof T>({
       }
       yTickFormatter={props.yTickFormatter ?? (percent ? (value) => pct(value, 0) : undefined)}
       tooltipRow={percentTooltip}
+      barEndValues={endValue}
+      benchmark={benchmarkMark}
       stackOffset={isStacked ? "sign" : undefined}
       onClick={
         onSelect
@@ -180,18 +228,22 @@ export function BarChartCard<T extends object, K extends keyof T>({
             name={label}
             yAxisId={yAxisId}
             fill={seriesFill(item, rows)}
-            maxBarSize={props.horizontal ? 24 : undefined}
+            maxBarSize={props.horizontal ? (compactRows && (isStacked || props.series.length === 1) ? 16 : 24) : undefined}
             stackId={isStacked ? (yAxisId ? `stack-${yAxisId}` : "stack") : undefined}
             isAnimationActive={false}
           >
             {rows.map((row, i) => {
+              // The benchmark's own bar is grey: it is what the others are measured against, not one of them.
               const tone =
-                negativeColor && Number(row[key as keyof T]) < 0
-                  ? negativeColor
-                  : color
+                row === benchmarkRow
+                  ? "var(--muted-foreground)"
+                  : negativeColor && Number(row[key as keyof T]) < 0
+                    ? negativeColor
+                    : color
               const dim = selected !== null && row[props.xKey] !== selected
               return <Cell key={i} fill={barFill(tone, dim)} stroke={tone} strokeWidth={1} />
             })}
+            {endValueLabel && <LabelList dataKey={key} content={endValueLabel} />}
           </Bar>
         )
       })}

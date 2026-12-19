@@ -251,7 +251,15 @@ export const data: Page = {
           name: "horizontal",
           type: "boolean",
           default: "false",
-          purpose: "Bars run sideways with categories down the left, for long names; give a height that fits the rows.",
+          purpose:
+            "Bars run sideways with categories down the left, for long names. One line of text a row sits at a table's row pitch, as tall as its rows, each figure right of its bar; xTickDetail, a stack or lines keep the taller rows or the legend.",
+        },
+        {
+          name: "benchmark",
+          type: "T[K] | { value: number; label: string }",
+          default: "—",
+          purpose:
+            "The yardstick the other bars are read against, for one series: a row's x value, whose bar turns grey and whose value a dashed rule carries across the plot under its name, or a figure of the page's own with its label, such as a target.",
         },
         {
           name: "selected",
@@ -299,10 +307,16 @@ export const data: Page = {
           caption: "A loss every year, running down from zero, with the negative colour in the legend.",
         },
         { name: "chart-bar-teams", caption: "Horizontal bars for long team names, against the plan or last year." },
+        {
+          name: "chart-bar-benchmark",
+          caption:
+            "Sideways bars at a table's row pitch, each figure at its bar's end, read against one row as the benchmark.",
+        },
         { name: "chart-bar-flows", caption: "Stacked money in and out: out runs down from zero, in runs up." },
         {
           name: "chart-bar-sectors",
-          caption: "Sideways bars with wide crore ticks: the value axis keeps only the ticks whose labels fit apart.",
+          caption:
+            "Sideways bars either side of zero with the value axis kept: each figure sits right of its bar, a sale's just past zero.",
         },
         {
           name: "chart-bar-average",
@@ -1232,6 +1246,13 @@ export const data: Page = {
             'Vertical 1px rules spanning every pane at a date or time (snapped to the first point at or after it), labelled beside the rule in the first pane below its legend. tone defaults to "muted"; "accent" draws in the link colour.',
         },
         {
+          name: "legend",
+          type: '"top" | "side"',
+          default: '"top"',
+          purpose:
+            '"side" lists the first pane\'s series beside the plot, one row each in the page face, ordered by latest value, in place of the name strip and the value tags; under the plot below 640px.',
+        },
+        {
           name: "toggleSeries",
           type: "boolean",
           default: "false",
@@ -1348,6 +1369,11 @@ export const data: Page = {
           name: "time-series-chart-dual-axis",
           caption:
             "Zoomable stacked index futures open interest on the left axis with Nifty 50 close on the right axis, over neutral two-direction net flow bars below.",
+        },
+        {
+          name: "time-series-chart-side-legend",
+          caption:
+            'Nine indices with legend="side": a ranked list beside the plot names every line in full, the grey ones by their place, and leaves the axis clear of value tags.',
         },
       ],
     },

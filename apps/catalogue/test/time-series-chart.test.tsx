@@ -690,4 +690,50 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     expect(await card(0).getByRole("link", { name: "TradingView Lightweight Charts" }).isVisible()).toBe(true);
     expect(await card(0).locator("#tv-attr-logo").count()).toBe(0);
   });
+
+  it("lists a crowded pane's series beside the plot, highest latest value first, and under it on a phone", async () => {
+    const ranked = page
+      .locator("main [data-slot=card]")
+      .filter({ has: page.getByText("Growth of $100 in nine indices", { exact: true }) });
+    await ranked.scrollIntoViewIfNeeded();
+    const list = ranked.locator('[data-slot="time-series-chart-legend"][data-placement="side"]');
+    const rows = () =>
+      list
+        .locator("li")
+        .evaluateAll((items) => items.map((item) => [...item.children].map((cell) => cell.textContent?.trim() ?? "")));
+    await expect.poll(async () => (await rows()).every(([, value]) => /\d/.test(value ?? ""))).toBe(true);
+    const read = await rows();
+    // One row a series, each name in full, with its value and its change over the visible range.
+    expect(read).toHaveLength(9);
+    expect(read.map(([name]) => name)).toContain("MSCI Emerging Markets");
+    for (const [, , change] of read) expect(change).toMatch(/^[+−]\d/);
+    // Ordered as the lines end on the plot, so a grey line is found by its place.
+    const latest = read.map(([, value]) => Number(value));
+    expect(latest).toEqual(latest.toSorted((a, b) => b - a));
+    // The list stands in for the name strip above the plot.
+    expect(await ranked.locator('[data-slot="time-series-chart-legend"]').count()).toBe(1);
+    const boxes = async () => {
+      const drawn = await ranked.locator('[data-slot="time-series-chart"] table').first().boundingBox();
+      const listed = await list.boundingBox();
+      if (!drawn || !listed) throw new Error("not laid out");
+      return { drawn, listed };
+    };
+    const wide = await boxes();
+    expect(wide.listed.x).toBeGreaterThanOrEqual(wide.drawn.x + wide.drawn.width);
+    await page.setViewportSize({ width: 390, height: 844 });
+    try {
+      // The chart lays its panes out again at the new width, which takes a moment under load.
+      await expect
+        .poll(
+          async () => {
+            const { drawn, listed } = await boxes();
+            return listed.y >= drawn.y + drawn.height && Math.abs(listed.x - drawn.x) <= 1;
+          },
+          { timeout: 15_000 },
+        )
+        .toBe(true);
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
+  });
 });

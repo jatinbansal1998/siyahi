@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { MetricStrip } from "../src/components/registry/dashboardcn/kpi-row-card";
 import { act, useState } from "react";
-import { mount } from "./render";
+import { mount, unmount } from "./render";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 async function render(node: React.ReactNode): Promise<void> {
@@ -9,6 +9,8 @@ async function render(node: React.ReactNode): Promise<void> {
 }
 
 const figures = () => [...document.querySelectorAll('[data-slot="metric-strip-item"]')];
+/** The classes of the grid a strip's or a headline's figures sit in. */
+const grid = () => document.querySelector('[data-slot="metric-strip"] > div')?.className.split(" ") ?? [];
 const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
 describe("MetricStrip", () => {
@@ -100,5 +102,16 @@ describe("MetricStrip as a picker", () => {
     expect(document.querySelector('[data-slot="metric-strip"]')?.getAttribute("data-variant")).toBe("blocks");
     expect(document.querySelectorAll('[data-slot="sparkline"]')).toHaveLength(0);
     expect(figures().map((figure) => figure.getAttribute("data-tone"))).toEqual([null, null]);
+  });
+
+  // A page column beside a sidebar on a 1024px laptop is 720px: four figures fit it at 150px each, so they keep one row.
+  it("keeps a strip of four in one row from 42rem, and a headline's four blocks from 48rem", async () => {
+    const four = [1, 2, 3, 4].map((n) => ({ label: `Figure ${n}`, value: String(n) }));
+    await render(<MetricStrip items={four} />);
+    expect(grid()).toContain("@2xl/strip:grid-cols-4");
+    expect(grid()).not.toContain("@3xl/strip:grid-cols-4");
+    await unmount();
+    await render(<MetricStrip variant="blocks" items={four} />);
+    expect(grid()).toContain("@3xl/strip:grid-cols-4");
   });
 });

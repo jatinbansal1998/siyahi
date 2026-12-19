@@ -100,4 +100,53 @@ describe("FloatingBar", { timeout: 60_000 }, () => {
       await page.setViewportSize({ width: 1280, height: 900 });
     }
   });
+
+  it("docks across its container's head, and leaves the black fill to it: a card's own toggle is quiet", async () => {
+    const scope = page.locator("#flows-scope");
+    await scope.scrollIntoViewIfNeeded();
+    const bar = scope.locator('[data-slot="floating-bar"]');
+    const placed = await bar.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      const container = el.parentElement!;
+      return {
+        position: style.position,
+        top: style.top,
+        // Flush with the container's head and as wide as its content box, so it covers no block.
+        fromHead: Math.round(box.top - container.getBoundingClientRect().top - container.clientTop),
+        spans: Math.round(box.width) >= container.clientWidth - 2 * 16 - 1,
+      };
+    });
+    expect(placed).toEqual({ position: "sticky", top: "0px", fromHead: 0, spans: true });
+    const foreground = await themeColor(page, "--foreground");
+    // What changes the whole page fills black.
+    const horizon = bar.getByRole("button", { name: "3M", exact: true });
+    expect(await horizon.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(foreground);
+    // What changes one block is plain words: the chosen one in the text colour, heavier, over a 2px rule.
+    const look = (name: string) =>
+      scope.getByRole("button", { name, exact: true }).evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          pressed: el.getAttribute("aria-pressed"),
+          fill: style.backgroundColor,
+          color: style.color,
+          weight: style.fontWeight,
+          rule: style.backgroundImage !== "none",
+        };
+      });
+    expect(await look("Long buildup")).toEqual({
+      pressed: "true",
+      fill: "rgba(0, 0, 0, 0)",
+      color: foreground,
+      weight: "600",
+      rule: true,
+    });
+    expect(await look("Short buildup")).toEqual({
+      pressed: "false",
+      fill: "rgba(0, 0, 0, 0)",
+      color: await themeColor(page, "--muted-foreground"),
+      weight: "500",
+      rule: false,
+    });
+  });
 });

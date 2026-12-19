@@ -58,4 +58,26 @@ describe("FloatingBar", () => {
     });
     expect(onChange).toHaveBeenCalledWith("1Y");
   });
+
+  it("floats at the foot by default and docks across the head with placement top", async () => {
+    await mount(
+      <>
+        <FloatingBar aria-label="Foot">
+          <span>1M</span>
+        </FloatingBar>
+        <FloatingBar aria-label="Head" placement="top">
+          <span>1M</span>
+        </FloatingBar>
+      </>,
+    );
+    const [foot, head] = [...document.querySelectorAll<HTMLElement>('[data-slot="floating-bar"]')];
+    expect(foot?.getAttribute("data-placement")).toBe("foot");
+    expect(foot?.className).toContain("bottom-4");
+    expect(head?.getAttribute("data-placement")).toBe("top");
+    // A strip of the page's own colour across the container, edged only below: it covers no block.
+    expect(head?.className.split(" ")).toEqual(
+      expect.arrayContaining(["top-0", "w-full", "border-b", "bg-background"]),
+    );
+    expect(head?.className).not.toContain("bottom-4");
+  });
 });

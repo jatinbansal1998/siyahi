@@ -415,4 +415,75 @@ describe("chart cards", { timeout: 60_000 }, () => {
     expect(Math.abs(topGrid.x - bottomGrid.x)).toBeLessThanOrEqual(2);
     expect(Math.abs(topGrid.x + topGrid.width - (bottomGrid.x + bottomGrid.width))).toBeLessThanOrEqual(2);
   });
+
+  it("sideways rows sit at a table's pitch, each figure right of its bar, read against the benchmark's rule", async () => {
+    await show("bar-chart");
+    const chart = card("Nifty 50 trailed S&P 500 by 3.5 points a year");
+    await chart.scrollIntoViewIfNeeded();
+    const bars = chart.locator(".recharts-bar-rectangle path");
+    await settled(bars);
+    const boxes = await bars.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as Box));
+    expect(boxes).toHaveLength(9);
+    // Nine figures take nine 28px rows: at 70px a row they filled a laptop's screen.
+    for (const [i, box] of boxes.slice(1).entries()) expect(Math.round(box.y - boxes[i]!.y)).toBe(28);
+    const figures = chart.locator('[data-slot="bar-end-value"] text');
+    expect(await figures.allTextContents()).toEqual([
+      "18.24%",
+      "13.32%",
+      "12.64%",
+      "12.29%",
+      "11.08%",
+      "10.37%",
+      "9.28%",
+      "8.76%",
+      "7.93%",
+    ]);
+    const written = await figures.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as Box));
+    for (const [i, text] of written.entries()) {
+      const bar = boxes[i]!;
+      expect(text.x, `figure ${i}`).toBeGreaterThanOrEqual(bar.x + bar.width);
+      expect(Math.abs(text.y + text.height / 2 - (bar.y + bar.height / 2)), `figure ${i}`).toBeLessThanOrEqual(3);
+    }
+    // The figures stand in for the value axis, its gridlines and, with one series, the legend.
+    expect(await chart.locator(".recharts-cartesian-grid").count()).toBe(0);
+    expect(await chart.locator(".recharts-legend-wrapper").count()).toBe(0);
+    // The benchmark is the fourth row: its bar alone is grey, and the rule named after it stands at that bar's end.
+    expect(await bars.evaluateAll((els) => els.map((el) => el.getAttribute("stroke")))).toEqual(
+      boxes.map((_, i) => (i === 3 ? "var(--muted-foreground)" : "var(--chart-1)")),
+    );
+    const rule = await chart.locator(".recharts-reference-line-line").last().boundingBox();
+    if (!rule) throw new Error("no benchmark rule");
+    expect(Math.abs(rule.x + rule.width / 2 - (boxes[3]!.x + boxes[3]!.width))).toBeLessThanOrEqual(1.5);
+    // The name is written twice: beside its own row, and over the rule.
+    const named = await chart
+      .locator("svg.recharts-surface text")
+      .evaluateAll((texts) => texts.filter((text) => text.textContent?.trim() === "S&P 500").length);
+    expect(named).toBe(2);
+  });
+
+  it("writes a sideways bar below zero's figure just past the zero line, in the axis' short form", async () => {
+    await show("bar-chart");
+    const chart = card("Foreign buying by sector");
+    await chart.scrollIntoViewIfNeeded();
+    const bars = chart.locator(".recharts-bar-rectangle path");
+    await settled(bars);
+    const boxes = await bars.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as Box));
+    const figures = chart.locator('[data-slot="bar-end-value"] text');
+    // The tooltip keeps the full rupee figure; a bar's end takes the crore form the axis is written in.
+    expect(await figures.allTextContents()).toEqual([
+      "₹23,000 Cr",
+      "₹6,100 Cr",
+      "₹1,800 Cr",
+      "−₹1,200 Cr",
+      "−₹4,800 Cr",
+    ]);
+    const written = await figures.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as Box));
+    // Buying and selling share the zero line: a sale's bar ends there, and its figure starts just right of it.
+    const zero = boxes[0]!.x;
+    for (const i of [3, 4]) {
+      expect(Math.abs(boxes[i]!.x + boxes[i]!.width - zero), `bar ${i}`).toBeLessThanOrEqual(1.5);
+      expect(written[i]!.x, `figure ${i}`).toBeGreaterThanOrEqual(zero);
+      expect(written[i]!.x - zero, `figure ${i}`).toBeLessThanOrEqual(12);
+    }
+  });
 });

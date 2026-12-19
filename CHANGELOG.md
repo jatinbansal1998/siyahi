@@ -2,6 +2,35 @@
 
 ## 0.1.9
 
+- Sideways `BarChartCard` bars with one line of text a row now sit at a
+  table's row pitch: the chart is as tall as its rows (28px each, 36px where
+  a name wraps, 20px a bar for grouped series) instead of 45% of its width,
+  each bar's figure is written right of it (a bar below zero's just past the
+  zero line) in the axis' short form when `yTickFormatter` is given, the
+  gridlines go unless the page asks for the value axis, and a lone series
+  drops its legend. `xTickDetail`, a stack or `lines` keep the taller rows or
+  the legend. A page that passed `xTickDetail` only to repeat the value can
+  drop it to get the compact rows.
+- Added `benchmark` to `BarChartCard`: a row's x value (its bar turns grey and
+  a dashed rule in the text colour carries its value across every bar, under
+  its name) or a figure of the page's own, `{ value, label }` (`ChartBenchmark`).
+- A control now shows what it changes. A toggle in a card's `CardAction` is
+  quiet (plain words 12px apart, the chosen one in the text colour, heavier,
+  over a 2px rule; two choices in one row sit 24px apart), and the black fill
+  stays with what changes the whole page. `FloatingBar` gains
+  `placement="top"`, a strip docked across the head of its container that
+  covers no block.
+- Added `legend="side"` to `TimeSeriesChart` and `TimeSeriesChartCard` for a
+  crowded first pane: a list beside the plot, one row a series in the page
+  face with its value and visible-range change, ordered by latest value, in
+  place of the name strip and the pane's value tags; under the plot below
+  640px of chart.
+- A `MetricStrip` of four now keeps one row from a 42rem block (was 48rem),
+  the step a strip of seven already took, so a page column beside a sidebar on
+  a 1024px laptop no longer folds them 2 + 2. Blocks keep 48rem.
+- `DESIGN.md` gains the rules behind these: a control shows what it changes,
+  the first screen holds a figure and the start of a chart, sideways bars at a
+  table's row pitch, the benchmark, and the side legend.
 - Redesigned `CardHeader` anatomy so titles and descriptions always span the
   full card width and interactive `CardAction` controls sit in their own
   left-aligned toolbar row directly beneath the heading (only a lone `Badge`

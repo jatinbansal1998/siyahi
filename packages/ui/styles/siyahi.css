@@ -337,6 +337,38 @@
 }
 
 /*
+ * A control shows what it changes. A toggle in a card's action row changes that one block, so it is quiet: plain
+ * words with no box, the chosen one in the text colour, heavier, over a 2px rule. The black fill above is kept for
+ * what changes the whole page (a FloatingBar, a row of view chips), so a screen of charts holds one black control,
+ * not one a chart. Weight and the rule mark the chosen one, never colour alone; the rule is a background, not a
+ * shadow or a border, so the focus ring and the toggle's box stay as stock draws them.
+ */
+[data-slot="card-action"] :is([data-slot="toggle"], [data-slot="toggle-group-item"]) {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--muted-foreground);
+  padding-inline: 0;
+  min-width: 0;
+  --tw-shadow: 0 0 #0000;
+  &:hover {
+    background-color: transparent;
+    color: var(--foreground);
+  }
+  &:is([aria-pressed="true"], [data-pressed]) {
+    background: linear-gradient(var(--foreground), var(--foreground)) bottom / 100% 2px no-repeat;
+    color: var(--foreground);
+    font-weight: 600;
+  }
+}
+/* Words 12px apart read as one choice; two choices side by side (a range, then a scale) sit 24px apart. */
+[data-slot="card-action"] [data-slot="toggle-group"] {
+  gap: calc(var(--spacing) * 3);
+}
+[data-slot="card-action"]:has([data-slot="toggle-group"]) {
+  column-gap: calc(var(--spacing) * 6);
+}
+
+/*
  * A component that lifts a part of itself with a z-index is a stacking context
  * of its own: MetricStrip's picker buttons, an avatar's badge, a calendar's
  * days, a focused toggle, a code block's buttons, a Lightweight Charts chart's layers. The

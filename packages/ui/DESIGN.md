@@ -51,7 +51,8 @@ a meaning:
   mark as a dashed stroke, apart from a picked mark's solid one. A destructive
   control and an invalid field focus in the destructive red. Menu items show
   focus as their highlight. A selected toggle or pill tab fills with the
-  foreground, as stock's faint grey cannot be told from the rest. A chart bar that a selection
+  foreground, as stock's faint grey cannot be told from the rest; a toggle in
+  a card's header is quiet instead (Surfaces, below). A chart bar that a selection
   dims keeps its full-colour outline and fades only inside.
 - **Destructive is not loss.** `--destructive` (delete, an invalid field) is a
   deeper red than `--negative` (a loss figure), so its label reads on its own
@@ -85,6 +86,16 @@ description, left-aligned, and only a lone `Badge` stays top-right beside the
 title. On touchscreens (`pointer: coarse`), standalone buttons and fields take
 a 44px target while compact `size="sm"` toggles stay 36px tall visually with an
 invisible 44px vertical tap area, keeping a chart's toolbar compact on a phone.
+**A control shows what it changes.** Three kinds, each with its own look, so a
+reader never has to guess a button's reach. Tabs under the title change the
+page's content. What changes every block on the page (a horizon, an index, a
+row of view chips) fills black when chosen and sits in a `FloatingBar`: at the
+viewport's foot, or docked under the tabs with `placement="top"` where charts
+carry labels or legends at their feet, which a bar at the foot would cover. A
+toggle in a card's `CardAction` changes that block alone, so the theme draws
+it quiet: plain words 12px apart, the chosen one in the text colour, heavier,
+over a 2px rule, and two choices in one row (a range, then a scale) 24px
+apart. A screen of charts then holds one black control, not one a chart.
 A lighter box on the canvas cuts off abruptly
 and spends room on its own padding, so data sits on the page. `--card` is the
 page colour, so what a block's marks mix into is what lies under them. The
@@ -113,6 +124,14 @@ the page, not bigger type.
   to 360px (`minHeight: 360` on its first pane), so on a phone it is the
   page's main block rather than a strip; from 800px wide it follows its
   width as any chart. One chart per page, never the blocks under it.
+- **The first screen holds a figure and the start of a chart.** On a laptop
+  (1366 by 850) a page's first figure sits in the top third and its first
+  chart begins above the fold. Whatever stands before them earns its room:
+  leave out the eyebrow and the description where the title and the tabs
+  already say what the page is, put "updated" and "data to" lines in the
+  app's top bar, and write a takeaway as one plain line under the title, not
+  a boxed `Callout`. A `MetricStrip` of four keeps one row down to a 42rem
+  block, so a page column beside a sidebar still shows them level.
 - **Gaps are set, not invented.** Stack a page's blocks and its
   `PageSection`s 24px apart (`gap-6`), the room each section keeps under its
   rule, so a rule sits evenly between what it parts; add no padding or gap of
@@ -331,6 +350,24 @@ from the catalogue.
   Siyahi's exported primitives (`ChartFrame`, `createThemedChart`,
   `TimeSeriesChart`'s `onChartReady`, `barFill`, `haloLine`, `linearAxis`,
   `TONES`, `heat`).
+- **Sideways bars sit at a table's row pitch.** A `BarChartCard` with
+  `horizontal` and one line of text a row is as tall as its rows, 28px each
+  (36px where a name wraps, 20px a bar where series sit side by side), so
+  nine figures take nine rows, not a screen. Each bar's figure is written
+  right of it, a bar below zero's just past the zero line where its row is
+  empty, in the axis' short form when the page gives one (`yTickFormatter`).
+  The gridlines and the value axis then go unless the page asks for the axis,
+  and one series needs no legend: the card's title names it. A second line
+  under each name (`xTickDetail`), a stack, or lines over the bars keep the
+  taller rows or the legend.
+- **A benchmark is a bar the others are read against.** Where a ranking has a
+  yardstick (an index, a target, an average), name it with `benchmark` on
+  `BarChartCard`: a row's x value, whose bar turns grey and whose value a
+  dashed rule in the text colour carries across every bar under its name, so
+  it follows the data; or a figure of the page's own, `{ value, label }`,
+  which greys no bar. One benchmark a chart, with one series. The title states
+  the gap in words ("Nifty 50 trailed S&P 500 by 3.5 points a year"), so no
+  bar carries a second figure.
 - **A bridge may cut its axis, and then draws no total as a bar.** Where a
   waterfall's changes are small beside its totals (₹24L on a ₹1 Cr
   portfolio, 103 points on an index at 24,415), the page starts its value
@@ -398,7 +435,13 @@ from the catalogue.
   series across panes while keeping zoom. On positive series (prices, Base=100
   indices, equity curves), `showRangeChange` prints each series' visible-range
   percentage change in the legend using `signed()`, updated live as the reader
-  switches range, zooms or pans. A strategy's profit and how far it sits
+  switches range, zooms or pans. A crowded first pane, six lines or more,
+  takes `legend="side"`: a list beside the plot, one row a series in the page
+  face with its value and its change, ordered by latest value as the lines end
+  on the plot, so a grey line is found by its place and every name is written
+  in full. It replaces the name strip and that pane's value tags, which pile
+  up on the axis and hide its ticks; under 640px of chart it drops below the
+  plot. A strategy's profit and how far it sits
   below its best go in two panes of one chart, the fall from `drawdowns()`
   in points as a baseline from zero. Months, categories, bars,
   stacks and forecasts stay with the other chart cards.

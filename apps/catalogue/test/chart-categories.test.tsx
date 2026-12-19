@@ -71,9 +71,11 @@ describe("chart cards", { timeout: 60_000 }, () => {
       expect(await ticks.first().getAttribute("aria-label")).toBe("Home Appliances and Kitchen Equipment");
       const bars = chart.locator(".recharts-bar-rectangle");
       expect(await bars.count()).toBe(3);
-      const grid = await chart.locator(".recharts-cartesian-grid").boundingBox();
+      // The plot runs from the bars' shared baseline to the chart's right edge; these rows draw no grid to measure.
+      const baseline = await bars.first().boundingBox();
       const surface = await chart.locator("svg.recharts-surface").boundingBox();
-      expect(grid?.width).toBeGreaterThan((surface?.width ?? 0) * 0.4);
+      if (!baseline || !surface) throw new Error("not laid out");
+      expect(surface.x + surface.width - baseline.x).toBeGreaterThan(surface.width * 0.4);
       const { x, y } = await center(bars.first());
       expect(await tooltipAt(chart, x, y, "Home Appliances and Kitchen Equipment")).toEqual([
         "Home Appliances and Kitchen Equipment",
