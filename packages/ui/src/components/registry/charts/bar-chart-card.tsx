@@ -46,10 +46,11 @@
 // Siyahi edit: `stacked="percent"` normalizes each category's stacked bars to
 // 0–100% shares while keeping any right-axis lines untouched and showing both
 // the share and raw figure in the tooltip.
-// Siyahi edit: sideways bars with one line of text a row sit at a table's
-// row pitch with each figure written at its bar's end (lib/chart-frame
-// barEndValue), so nine figures take nine rows, not a screen; a second tick
-// line (xTickDetail), a stack or lines over the bars keep the legend and axis.
+// Siyahi edit: sideways bars sit at a table's row pitch with each figure
+// written at its bar's end (lib/chart-frame barEndValue), so nine figures
+// take nine rows, not a screen; a second line under each name (xTickDetail)
+// adds its 14px to the row and nothing else. A stack or lines over the bars
+// keep the legend and axis.
 // Siyahi edit: `benchmark` names the yardstick the other bars are read
 // against: a row, whose bar turns grey and whose value a dashed rule carries
 // across the plot, or a figure of the page's own with its label.
@@ -121,7 +122,7 @@ export function BarChartCard<T extends object, K extends keyof T>({
   const { motion } = useDrawIn()
   const { number, pct } = useFormat()
   const isStacked = stacked !== false
-  const compactRows = Boolean(props.horizontal) && props.xTickDetail === undefined
+  const compactRows = Boolean(props.horizontal)
   // A bar's end takes the short form the value axis is written in when the page gives one (₹23,000 Cr), in the
   // unit of the largest bar as the axis' ticks are in the unit of the largest tick; the tooltip keeps the full figure.
   const { valueFormatter, yTickFormatter, series: endSeries, data: endData } = props

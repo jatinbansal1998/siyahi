@@ -638,10 +638,28 @@ function endRoom<V>(text: (value: V) => string, ticks: readonly V[]): number {
   return Math.max(24, Math.ceil((last === undefined ? 0 : textWidth(text(last))) / 2) + 4);
 }
 
+/** The height of one line of a tick's text. */
+const TICK_LINE = 14;
+/**
+ * How far a sideways bar's name ends above, and its detail starts below, the line that parts them. A name's last
+ * line sits on its baseline and a detail's first line hangs from its top, so their boxes reach about 3px into this
+ * room each: 4px a side leaves them just apart.
+ */
+const DETAIL_GAP = 4;
+
+/**
+ * How many lines a sideways bar's name or detail takes in the category axis' `room`: one, or two where it wraps. A
+ * third is cut (maxLines), so a row's height is known before it draws.
+ */
+function sidewaysLines(text: string, room: number): number {
+  return room > 0 && textWidth(text) > room ? 2 : 1;
+}
+
 /**
  * An x tick with a second line or explicit position: Recharts'
  * own ticks would rather drop a label than let it run into the next. With a detail, the second line comes from the
- * tick's row; under a column the lines hang below the axis, and beside a horizontal bar they straddle its middle.
+ * tick's row; under a column the lines hang below the axis, and beside a horizontal bar the name and the detail
+ * together centre on it.
  */
 function fittedTick<T extends object, K extends keyof T>(
   data: readonly T[],
@@ -659,16 +677,22 @@ function fittedTick<T extends object, K extends keyof T>(
     const name = xFormatter(value);
     const detail = row && detailOf ? detailOf(row) : null;
     if (beside) {
+      // Where the name ends and the detail starts: the bar's middle when each takes as many lines as the other.
+      const split =
+        Number(y) +
+        (detail === null
+          ? 0
+          : ((sidewaysLines(name, labelWidth ?? 0) - sidewaysLines(detail, labelWidth ?? 0)) * TICK_LINE) / 2);
       return (
         <g className="fill-muted-foreground">
           <Text
             x={x}
-            y={Number(y) - (detail ? 4 : 0)}
+            y={split - (detail ? DETAIL_GAP : 0)}
             width={labelWidth}
             maxLines={2}
             textAnchor="end"
             verticalAnchor={detail ? "end" : "middle"}
-            lineHeight={14}
+            lineHeight={TICK_LINE}
             style={{ fontSize: "var(--text-xs)" }}
             aria-label={name}
             className="recharts-cartesian-axis-tick-value fill-muted-foreground"
@@ -678,11 +702,12 @@ function fittedTick<T extends object, K extends keyof T>(
           {detail !== null && (
             <Text
               x={x}
-              y={Number(y) + 4}
+              y={split + DETAIL_GAP}
               width={labelWidth}
+              maxLines={2}
               textAnchor="end"
               verticalAnchor="start"
-              lineHeight={14}
+              lineHeight={TICK_LINE}
               style={{ fontSize: "var(--text-xs)", fontVariantNumeric: "tabular-nums" }}
               aria-label={detail}
               className="fill-muted-foreground tabular-nums"
@@ -996,15 +1021,27 @@ export function ChartFrame<T extends object, K extends keyof T>({
     [benchmark],
   );
   const referenceLines = benchmarkLine ? [...pageLines, benchmarkLine] : pageLines;
-  // Sideways bars with one line of text a row sit at a table's row pitch, so nine figures take nine rows rather than
-  // a screen: the chart is as tall as its rows, where a second tick line (xTickDetail) keeps the taller wrapped rows.
-  const compactRows = horizontal && Chart === BarChart && xTickDetail === undefined;
+  // Sideways bars sit at a table's row pitch, so nine figures take nine rows rather than a screen: the chart is as
+  // tall as its rows, and a row as tall as the lines of text beside it, a second line under each name (xTickDetail)
+  // included. A detail once took 72px a row whatever it said, so a page had to drop its facts to get short rows.
+  const compactRows = horizontal && Chart === BarChart;
   const barsPerRow = stackOffset === undefined ? series.length : 1;
-  // A name too long for the category axis (HorizontalAxis: 45% of the chart, 240px at most) wraps onto a second
-  // line, which a 28px row would press against the next row's name.
+  // The category axis is 45% of the chart, 240px at most (HorizontalAxis): a name or a detail too long for it wraps
+  // onto a second line (sidewaysLines), which a shorter row would press against the next row's text.
   const nameRoom = Math.min(240, Math.floor(contentWidth * 0.45)) - 16;
-  const wrapsName = compactRows && data.some((row) => textWidth(xFormatter(row[xKey])) > nameRoom);
-  const rowPitch = Math.max(barsPerRow > 1 ? barsPerRow * 20 + 8 : BAR_ROW, wrapsName ? 36 : 0);
+  let textLines = 1;
+  if (compactRows) {
+    for (const row of data) {
+      const detailLines = xTickDetail ? sidewaysLines(xTickDetail(row), nameRoom) : 0;
+      textLines = Math.max(textLines, sidewaysLines(xFormatter(row[xKey]), nameRoom) + detailLines);
+    }
+  }
+  // One line fits the 28px a lone bar takes; each line more adds its 14px, with 8px between one row's text and the
+  // next's, and the room that parts a name from its detail.
+  const rowPitch = Math.max(
+    barsPerRow > 1 ? barsPerRow * 20 + 8 : BAR_ROW,
+    textLines > 1 ? textLines * TICK_LINE + 8 + (xTickDetail ? DETAIL_GAP : 0) : 0,
+  );
   // One series with its figure at each bar's end is named by the card's title: a legend chip would repeat it.
   const legendRepeatsTitle = barEndValues && series.length === 1 && !series[0]?.negativeLabel && !lines?.length;
   // A sideways benchmark is named above its rule, clear of the first row's bar.
@@ -1099,10 +1136,6 @@ export function ChartFrame<T extends object, K extends keyof T>({
           bars: Chart === BarChart && rightSeries.length > 0,
           lines: rightLines,
         });
-  // Narrow panels need extra row space for complete quantitative details.
-  const detailedRows = horizontal && xTickDetail !== undefined;
-  const rowCount = (xTicks ?? data).length;
-  const plotClass = detailedRows ? "min-h-(--wrapped-chart-height) @min-[24rem]/chart:min-h-0" : undefined;
   let minWidth: number | undefined;
   if (!horizontal && (xTicks || xTickDetail)) {
     const labelledValues = xTicks ?? data.map((row) => row[xKey]);
@@ -1112,9 +1145,8 @@ export function ChartFrame<T extends object, K extends keyof T>({
     minWidth = Math.ceil((tickWidth + 12) * labelledValues.length + (hasRightAxis ? 96 : 64));
   }
   const plotStyle: CSSProperties = {
-    height: detailedRows ? Math.max(height, rowCount * 72 + 48) : height,
+    height,
     minWidth,
-    ...(detailedRows ? { "--wrapped-chart-height": `${rowCount * 104 + 48}px` } : {}),
     // A series' actual and forecast copies clip to either side of forecastFrom (lib/chart-marks, siyahi.css).
     ...(forecastFrom !== undefined
       ? { "--chart-actual": `url(#${clipId}-actual)`, "--chart-forecast": `url(#${clipId}-forecast)` }
@@ -1203,11 +1235,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
         tabIndex={minWidth ? 0 : undefined}
       >
         {placeholder ? (
-          <div
-            data-slot="chart-placeholder"
-            className={cn("flex items-center justify-center", plotClass)}
-            style={plotStyle}
-          >
+          <div data-slot="chart-placeholder" className="flex items-center justify-center" style={plotStyle}>
             {placeholder}
           </div>
         ) : (
@@ -1223,7 +1251,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
             )}
             <ChartContainer
               config={config}
-              className={cn("aspect-auto w-full", plotClass, onClick && "cursor-pointer")}
+              className={cn("aspect-auto w-full", onClick && "cursor-pointer")}
               style={plotStyle}
               data-drawn={drawn ? "" : undefined}
             >
