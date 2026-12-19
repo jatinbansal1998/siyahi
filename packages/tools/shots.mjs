@@ -54,7 +54,7 @@ import { parseArgs } from "node:util";
 import { chromium, errors } from "playwright";
 
 /** @typedef {{ name: string, width: number, height: number, dark: boolean, touch: boolean }} Mode */
-/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], crushed: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
+/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], crushed: string[], wobbly: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
 // How long --wait-for may take to appear before the mode fails.
 const WAIT_FOR_TIMEOUT = 15_000;
 // Tallest PNG written. Headless Chromium renders taller pages, but many image
@@ -293,6 +293,21 @@ const PROBE = `((chrome) => {
       );
     }
   }
+  // A short row made to scroll sideways (tabs, a toolbar of toggles) that can also be dragged up and down by a few
+  // pixels: overflow-x: auto computes overflow-y to auto, and anything a little taller than the row, such as a
+  // control's 44px tap area on a touchscreen, then scrolls it. A table or a sheet, taller or scrolling far, is not one.
+  const wobbly = [];
+  for (const el of document.querySelectorAll("body *")) {
+    const style = getComputedStyle(el);
+    if (!["auto", "scroll"].includes(style.overflowX) || !["auto", "scroll"].includes(style.overflowY)) continue;
+    const extra = el.scrollHeight - el.clientHeight;
+    if (extra < 1 || extra > 16 || el.clientHeight === 0 || el.clientHeight > 120 || !shown(el)) continue;
+    const name = el.dataset.slot ? '[data-slot="' + el.dataset.slot + '"]' : el.tagName.toLowerCase();
+    wobbly.push(
+      name + " " + JSON.stringify(el.textContent.trim().slice(0, 40)) +
+        " scrolls sideways and also up and down by " + extra + "px in its " + el.clientHeight + "px row; give it overflow-y: hidden",
+    );
+  }
   const lefts = visible.map((el) => el.getBoundingClientRect().left);
   const rights = visible.map((el) => de.clientWidth - el.getBoundingClientRect().right);
   const overflow = de.scrollWidth - de.clientWidth;
@@ -399,6 +414,7 @@ const PROBE = `((chrome) => {
     overflowWithScrollbar,
     clipped,
     crushed,
+    wobbly,
     frozen,
     overlaps,
     font: first,
@@ -504,6 +520,8 @@ function problemsOf(p, ready, browserErrors) {
   if (p.clipped.length > 5) problems.push(`and ${p.clipped.length - 5} more cut off`);
   for (const what of p.crushed.slice(0, 5)) problems.push(what);
   if (p.crushed.length > 5) problems.push(`and ${p.crushed.length - 5} more squeezed`);
+  for (const what of p.wobbly.slice(0, 5)) problems.push(what);
+  if (p.wobbly.length > 5) problems.push(`and ${p.wobbly.length - 5} more rows that scroll both ways`);
   problems.push(...p.frozen);
   for (const what of p.overlaps.slice(0, 5)) problems.push(`text ${what}`);
   if (p.overlaps.length > 5) problems.push(`and ${p.overlaps.length - 5} more overlaps`);

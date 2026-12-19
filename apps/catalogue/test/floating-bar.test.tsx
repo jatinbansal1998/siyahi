@@ -149,4 +149,33 @@ describe("FloatingBar", { timeout: 60_000 }, () => {
       rule: false,
     });
   });
+
+  it("sticks two labelled rows together at the head, their controls starting in line", async () => {
+    const scope = page.locator("#returns-scope");
+    await scope.scrollIntoViewIfNeeded();
+    const bar = scope.locator('[data-slot="floating-bar"]');
+    expect(await bar.locator('[data-slot="floating-bar-label"]').allTextContents()).toEqual(["Horizon", "View"]);
+    const rows = bar.locator('[data-slot="floating-bar-content"]');
+    expect(await rows.count()).toBe(2);
+    // A row holds any control: the second ends in a plain button beside its toggles.
+    expect(await rows.nth(1).getByRole("button", { name: "Compare with S&P 500" }).count()).toBe(1);
+    const lefts = await rows.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+    expect(lefts[0]).toBe(lefts[1]);
+    // Scrolled well into the page, both rows are still at the container's head, the second under the first.
+    await scope.evaluate((el) => el.scrollTo(0, 120));
+    await expect.poll(() => scope.evaluate((el) => el.scrollTop)).toBe(120);
+    const stuck = await bar.evaluate((el) => {
+      const container = el.parentElement!;
+      const head = container.getBoundingClientRect().top + container.clientTop;
+      const tops = [...el.querySelectorAll('[data-slot="floating-bar-content"]')].map((row) =>
+        Math.round(row.getBoundingClientRect().top - head),
+      );
+      return { barFromHead: Math.round(el.getBoundingClientRect().top - head), tops };
+    });
+    expect(stuck.barFromHead).toBe(0);
+    expect(stuck.tops[0]).toBeLessThan(8);
+    expect(stuck.tops[1]! - stuck.tops[0]!).toBeGreaterThanOrEqual(28);
+    expect(stuck.tops[1]).toBeLessThan(60);
+    await scope.evaluate((el) => el.scrollTo(0, 0));
+  });
 });

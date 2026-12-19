@@ -91,7 +91,11 @@ reader never has to guess a button's reach. Tabs under the title change the
 page's content. What changes every block on the page (a horizon, an index, a
 row of view chips) fills black when chosen and sits in a `FloatingBar`: at the
 viewport's foot, or docked under the tabs with `placement="top"` where charts
-carry labels or legends at their feet, which a bar at the foot would cover. A
+carry labels or legends at their feet, which a bar at the foot would cover.
+Two kinds of page-wide control take a `FloatingBarRow` each, with its own label
+("Horizon", "View"): the rows stick together as one bar, and each scrolls
+sideways on its own where it does not fit, never up and down. Two rows, three
+at most: on a phone each takes 44px of the screen for good. A
 toggle in a card's `CardAction` changes that block alone, so the theme draws
 it quiet: plain words 12px apart, the chosen one in the text colour, heavier,
 over a 2px rule, and two choices in one row (a range, then a scale) 24px

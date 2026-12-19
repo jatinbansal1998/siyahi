@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { FloatingBar } from "../src/components/siyahi/floating-bar";
+import { FloatingBar, FloatingBarRow } from "../src/components/siyahi/floating-bar";
 import { ToggleGroup, ToggleGroupItem } from "../src/components/ui/toggle-group";
 import { mount } from "./render";
 
@@ -79,5 +79,29 @@ describe("FloatingBar", () => {
       expect.arrayContaining(["top-0", "w-full", "border-b", "bg-background"]),
     );
     expect(head?.className).not.toContain("bottom-4");
+  });
+
+  it("gives each FloatingBarRow its own label and scrolling strip, and wraps plain children in one", async () => {
+    await mount(
+      <FloatingBar aria-label="Page controls" label="ignored beside rows">
+        <FloatingBarRow label="Horizon">
+          <span>1Y</span>
+        </FloatingBarRow>
+        <FloatingBarRow>
+          <button type="button">Compare</button>
+        </FloatingBarRow>
+      </FloatingBar>,
+    );
+    const bar = document.querySelector<HTMLElement>('[data-slot="floating-bar"]');
+    const strips = [...(bar?.querySelectorAll<HTMLElement>('[data-slot="floating-bar-content"]') ?? [])];
+    expect(strips.map((strip) => strip.textContent)).toEqual(["1Y", "Compare"]);
+    // Only the labelled row has a label; the bar's own label is for a bar of one row.
+    expect([...(bar?.querySelectorAll('[data-slot="floating-bar-label"]') ?? [])].map((l) => l.textContent)).toEqual([
+      "Horizon",
+    ]);
+    // A row never scrolls up and down, and one without a label spans the label's column too.
+    for (const strip of strips) expect(strip.className).toContain("overflow-y-hidden");
+    expect(strips[1]?.className).toContain("col-span-full");
+    expect(strips[0]?.className).not.toContain("col-span-full");
   });
 });

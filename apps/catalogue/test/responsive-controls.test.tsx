@@ -95,4 +95,43 @@ describe("touch controls", { timeout: 60_000 }, () => {
       await page.setViewportSize({ width: 390, height: 844 });
     }
   });
+
+  it("never lets a floating bar's row scroll up and down, while its compact toggles keep a 44px tap area", async () => {
+    const { page } = catalogue;
+    await page.goto(`${new URL(page.url()).origin}/#/layout/floating-bar`);
+    const rows = page.locator('#floating-bar [data-slot="floating-bar-content"]');
+    await rows.first().waitFor();
+    // A compact toggle is 36px tall with a tap area reaching 4px past it; the row's own padding must hold that.
+    const measured = await rows.evaluateAll((els) =>
+      els.map((el) => {
+        const toggle = el.querySelector('[data-slot="toggle-group-item"]');
+        const tap = toggle ? getComputedStyle(toggle, "::after") : undefined;
+        return {
+          upDown: el.scrollHeight - el.clientHeight,
+          overflowY: getComputedStyle(el).overflowY,
+          tapArea: toggle && tap ? toggle.getBoundingClientRect().height - 2 * Number.parseFloat(tap.top) : 44,
+        };
+      }),
+    );
+    expect(measured.length).toBeGreaterThanOrEqual(4);
+    for (const row of measured) expect(row).toEqual({ upDown: 0, overflowY: "hidden", tapArea: 44 });
+  });
+
+  it("grows a row of tabs to hold its 44px triggers", async () => {
+    const { page } = catalogue;
+    await page.goto(`${new URL(page.url()).origin}/#/components/tabs`);
+    const list = page.locator('#tabs [data-slot="tabs-list"]').first();
+    await list.waitFor();
+    const fit = await list.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const triggers = [...el.querySelectorAll('[data-slot="tabs-trigger"]')].map((t) => t.getBoundingClientRect());
+      return {
+        trigger: Math.round(triggers[0]?.height ?? 0),
+        // How far the tallest trigger sticks out of the list, above and below: stock's 32px list left 6px each way.
+        above: Math.max(0, Math.round(box.top - Math.min(...triggers.map((t) => t.top)))),
+        below: Math.max(0, Math.round(Math.max(...triggers.map((t) => t.bottom)) - box.bottom)),
+      };
+    });
+    expect(fit).toEqual({ trigger: 44, above: 0, below: 0 });
+  });
 });
