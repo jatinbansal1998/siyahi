@@ -876,6 +876,14 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
       inset-inline: 0;
     }
   }
+  /*
+   * A row of tabs grows to hold its 44px triggers. Stock fixes the row at 32px, so on a touchscreen each trigger
+   * stuck 6px out above and below it, over its neighbours, and a wrapper that scrolls the tabs sideways scrolled up
+   * and down by those pixels too.
+   */
+  [data-slot="tabs"][data-orientation="horizontal"] [data-slot="tabs-list"] {
+    height: auto;
+  }
   :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [data-slot="input-group-control"]) {
     min-height: --spacing(11);
   }

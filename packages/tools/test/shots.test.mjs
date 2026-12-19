@@ -26,6 +26,14 @@ const MODES = [
 const PAGE_FONT = `@font-face { font-family: "Geist"; src: url(data:font/woff2;base64,${geist}); }
   body { margin: 0; font-family: "Geist"; }`;
 
+// A 36px toolbar that scrolls sideways, whose button's tap area reaches 4px past it, as a compact toggle's does on a
+// touchscreen.
+/** @param {string} overflowY the row's own overflow-y declaration, or none */
+const toolbarRow = (overflowY) => `<main style="padding: 16px"><h1>Page</h1>
+  <div data-slot="toolbar" style="display: flex; height: 36px; overflow-x: auto; ${overflowY}">
+    <button style="position: relative; height: 36px">1M<span style="position: absolute; inset: -4px 0"></span></button>
+  </div></main>`;
+
 // A card header in stock shadcn's shape: the title and a two-item toggle in
 // columns, inside a card that hides its overflow. The document never scrolls
 // sideways, so only the cut-off check can see the toggle run past the edge.
@@ -265,6 +273,18 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
 
     const stacked = squeezed.replace("grid-template-columns: 1fr auto", "grid-template-columns: 1fr");
     const passed = await shoot(stacked, PAGE_FONT, ["--widths", "440"]);
+    expect(passed.status, passed.output).toBe(0);
+  });
+
+  it("fails a row that scrolls sideways and can also be dragged up and down, and passes once it cannot", async () => {
+    const failed = await shoot(toolbarRow(""), PAGE_FONT, ["--widths", "390"]);
+    expect(failed.status, failed.output).toBe(1);
+    // The stray overflow is a few pixels, whatever the browser's rounding of the tap area.
+    expect(failed.output).toMatch(
+      /\[data-slot="toolbar"\] "1M" scrolls sideways and also up and down by [1-4]px in its 36px row/,
+    );
+
+    const passed = await shoot(toolbarRow("overflow-y: hidden"), PAGE_FONT, ["--widths", "390"]);
     expect(passed.status, passed.output).toBe(0);
   });
 

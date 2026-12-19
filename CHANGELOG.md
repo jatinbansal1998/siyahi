@@ -2,6 +2,18 @@
 
 ## 0.1.9
 
+- `FloatingBar` takes two or more `FloatingBarRow`s, each with its own label
+  and controls (a `ToggleGroup`, a `Select`, a `Button`), which stick together
+  as one bar at the foot or docked at the head; each row scrolls sideways on
+  its own where it does not fit. A bar given plain children is one row, as
+  before.
+- Fixed rows that scroll sideways also scrolling up and down on a touchscreen.
+  A `FloatingBar` row now holds its compact toggles' 44px tap area inside its
+  own padding and never scrolls up and down, and a horizontal `TabsList` grows
+  to hold its 44px triggers, which stuck 6px out above and below the 32px row.
+- `siyahi-shots` fails a short row that scrolls sideways and can also be
+  dragged up and down by a few pixels, naming the row.
+
 - Sideways `BarChartCard` bars with one line of text a row now sit at a
   table's row pitch: the chart is as tall as its rows (28px each, 36px where
   a name wraps, 20px a bar for grouped series) instead of 45% of its width,

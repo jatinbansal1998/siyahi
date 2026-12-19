@@ -234,7 +234,10 @@ Pass `--widths 320,390,440,768,1366,1920` to include small phones, tablets and l
 each width runs in light and dark. The check also rejects a scrolling table whose
 frozen columns occupy more than half its available width, and any visible heading
 or card description squeezed narrower than 160px across three or more lines inside
-a wider block.
+a wider block. A short row that scrolls sideways (tabs, a toolbar of toggles) fails
+when it can also be dragged up and down by a few pixels, as it can when a control's
+44px tap area on a touchscreen is taller than the row: give the row
+`overflow-y: hidden`.
 
 A page error or a console error, such as a failed request, fails the mode and is
 printed under it.

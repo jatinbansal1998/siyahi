@@ -1299,6 +1299,18 @@
       ]
     },
     {
+      "file": "agents/examples/floating-bar-rows.tsx",
+      "components": [
+        "BarChartCard",
+        "Button",
+        "FloatingBar",
+        "FloatingBarRow",
+        "ToggleGroup",
+        "ToggleGroupItem",
+        "useFormat"
+      ]
+    },
+    {
       "file": "agents/examples/floating-bar-scope.tsx",
       "components": [
         "Delta",
