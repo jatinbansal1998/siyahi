@@ -2,6 +2,14 @@
 
 ## 0.1.9
 
+- Sideways `BarChartCard` bars with `xTickDetail` now take the compact rows
+  too: the row is as tall as its text (40px for a name and a one-line detail,
+  was 72px, and 104px on a narrow card), each figure is written at its bar's
+  end, and the gridlines and a lone series' legend go as on any sideways bar.
+  A page keeps its detail line and gets the short chart on the bump alone; a
+  detail that only repeated the bar's figure can now be dropped or trimmed to
+  what the bar does not show. A fixed `height` is still honoured.
+
 - `FloatingBar` takes two or more `FloatingBarRow`s, each with its own label
   and controls (a `ToggleGroup`, a `Select`, a `Button`), which stick together
   as one bar at the foot or docked at the head; each row scrolls sideways on

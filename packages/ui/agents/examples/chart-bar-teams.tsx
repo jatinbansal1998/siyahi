@@ -54,7 +54,8 @@ export default function ChartBarTeamsExample() {
       horizontal
       data={rows}
       xKey="team"
-      xTickDetail={(row) => `${pct(row.actual)} against ${pct(row.comparison)}, ${gap(row)}`}
+      // Each bar ends in its own share, so the line under a team's name adds only what no bar shows: the gap.
+      xTickDetail={gap}
       series={series}
       valueFormatter={(v) => pct(v)}
       // A tick format puts the value axis along the bottom of the sideways bars.
@@ -62,7 +63,6 @@ export default function ChartBarTeamsExample() {
       // Sideways, y is still the value: the axis runs 0 to 40% and the cap is a value level.
       yDomain={[0, 0.4]}
       referenceLines={[{ y: 0.3, label: "cap 30%", labelPosition: "insideBottomRight" }]}
-      height={rows.length * 56 + 48}
       footer={<p className="text-muted-foreground">Salaries are left out; they are budgeted separately.</p>}
     />
   );

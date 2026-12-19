@@ -113,7 +113,8 @@ describe("chart cards", { timeout: 60_000 }, () => {
     await show("bar-chart");
     const chart = card("Spend by team against plan or last year");
     await chart.scrollIntoViewIfNeeded();
-    const line = chart.locator(".recharts-reference-line-line");
+    // The dashed rule is the level; the solid one is the zero line the bars stand on.
+    const line = chart.locator(".recharts-reference-line-line[stroke-dasharray]");
     await settled(line);
     const cap = await line.boundingBox();
     const bars = await chart
@@ -485,5 +486,32 @@ describe("chart cards", { timeout: 60_000 }, () => {
       expect(written[i]!.x, `figure ${i}`).toBeGreaterThanOrEqual(zero);
       expect(written[i]!.x - zero, `figure ${i}`).toBeLessThanOrEqual(12);
     }
+  });
+
+  it("keeps sideways rows compact under a detail line: a row as tall as its text, each figure at its bar's end", async () => {
+    await show("bar-chart");
+    const chart = card("Spend by team against plan or last year");
+    await chart.scrollIntoViewIfNeeded();
+    const names = chart.locator(".recharts-yAxis-tick-labels text.recharts-cartesian-axis-tick-value");
+    await settled(names);
+    const tops = await names.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    expect(tops).toHaveLength(6);
+    // Two bars a row take 48px, and a one-line detail under the name fits inside that: a detail took 72px a row.
+    // The legend and the value axis under the plot are sized by estimate, which may leave a row a pixel or two more.
+    for (const [i, top] of tops.slice(1).entries()) {
+      expect(top - tops[i]!, `row ${i + 1}`).toBeGreaterThanOrEqual(47.5);
+      expect(top - tops[i]!, `row ${i + 1}`).toBeLessThanOrEqual(50);
+    }
+    // The detail says what no bar shows, the gap; each bar's own share stands at its end.
+    const details = chart.locator('.recharts-yAxis-tick-labels text[aria-label$="points"]');
+    expect(await details.count()).toBe(6);
+    const figures = chart.locator('[data-slot="bar-end-value"] text');
+    expect(await figures.count()).toBe(12);
+    const bars = await chart
+      .locator(".recharts-bar-rectangle path")
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as Box));
+    const written = await figures.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as Box));
+    for (const [i, text] of written.entries())
+      expect(text.x, `figure ${i}`).toBeGreaterThanOrEqual(bars[i]!.x + bars[i]!.width);
   });
 });

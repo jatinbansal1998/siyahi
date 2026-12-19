@@ -355,15 +355,17 @@ from the catalogue.
   `TimeSeriesChart`'s `onChartReady`, `barFill`, `haloLine`, `linearAxis`,
   `TONES`, `heat`).
 - **Sideways bars sit at a table's row pitch.** A `BarChartCard` with
-  `horizontal` and one line of text a row is as tall as its rows, 28px each
-  (36px where a name wraps, 20px a bar where series sit side by side), so
-  nine figures take nine rows, not a screen. Each bar's figure is written
+  `horizontal` is as tall as its rows, 28px each (36px where a name wraps,
+  20px a bar where series sit side by side), so nine figures take nine rows,
+  not a screen. A second line under each name (`xTickDetail`) adds its own
+  height and no more, 40px a row: use it for a fact the bar does not show
+  ("+5.4% price"), never to repeat the bar's figure, which already stands at
+  its end. Each bar's figure is written
   right of it, a bar below zero's just past the zero line where its row is
   empty, in the axis' short form when the page gives one (`yTickFormatter`).
   The gridlines and the value axis then go unless the page asks for the axis,
-  and one series needs no legend: the card's title names it. A second line
-  under each name (`xTickDetail`), a stack, or lines over the bars keep the
-  taller rows or the legend.
+  and one series needs no legend: the card's title names it. A stack or
+  lines over the bars keep the legend, and write no figure at a bar's end.
 - **A benchmark is a bar the others are read against.** Where a ranking has a
   yardstick (an index, a target, an average), name it with `benchmark` on
   `BarChartCard`: a row's x value, whose bar turns grey and whose value a

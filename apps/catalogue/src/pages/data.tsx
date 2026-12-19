@@ -252,7 +252,7 @@ export const data: Page = {
           type: "boolean",
           default: "false",
           purpose:
-            "Bars run sideways with categories down the left, for long names. One line of text a row sits at a table's row pitch, as tall as its rows, each figure right of its bar; xTickDetail, a stack or lines keep the taller rows or the legend.",
+            "Bars run sideways with categories down the left, for long names. The chart is as tall as its rows, at a table's row pitch, each figure right of its bar; xTickDetail adds a second line under each name and 12px to the row. A stack or lines keep the legend and write no figure.",
         },
         {
           name: "benchmark",
@@ -306,7 +306,11 @@ export const data: Page = {
           name: "chart-bar-losses",
           caption: "A loss every year, running down from zero, with the negative colour in the legend.",
         },
-        { name: "chart-bar-teams", caption: "Horizontal bars for long team names, against the plan or last year." },
+        {
+          name: "chart-bar-teams",
+          caption:
+            "Horizontal bars for long team names, against the plan or last year, with xTickDetail writing each team's gap under its name.",
+        },
         {
           name: "chart-bar-benchmark",
           caption:
