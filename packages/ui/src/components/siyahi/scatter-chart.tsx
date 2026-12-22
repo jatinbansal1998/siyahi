@@ -152,8 +152,9 @@ const SIZED_FILL = 0.45;
 const RING = 3;
 // The band above and below the data where the corner names sit: two lines of text-xs and the gaps around them.
 const NAME_BAND = 6 + 32 + 4;
-// The page face, in which Recharts measures a tick to drop the ones that would collide.
-const TICK = { className: "fill-muted-foreground" };
+// The page face, in which Recharts measures a tick to drop the ones that would collide. With no width, a figure such as
+// "₹60,000 Cr" never wraps (lib/chart-frame's TICK).
+const TICK = { className: "fill-muted-foreground", width: undefined };
 const AXIS_TITLE = "fill-muted-foreground text-xs";
 const keyOf = (point: ScatterPoint) => point.key ?? point.name;
 

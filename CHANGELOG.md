@@ -16,6 +16,8 @@
 - A table row's own head (`<TableHead scope="row">`, and a `ChangeGrid` row's name)
   reads in the page's face as written, not in a column head's small capitals.
 
+- A value axis always writes an amount on one line, whatever font Recharts measured it
+  in, so "₹60,000 Cr" never breaks before its Cr.
 - Charts now measure their labels in the page's own face instead of counting 7px a
   character, which was the old mono's width and up to a third too wide: fewer
   names are cut or dropped, and the value axis is as wide as its figures. With

@@ -92,7 +92,9 @@ const AXIS_TITLE = "fill-muted-foreground text-xs";
 // muted-tick rule no longer reaches, so they would keep Recharts' #666 in both schemes. Ticks take the page face:
 // Recharts drops ticks that would collide by measuring each label in the body's font, so a tick drawn in another
 // face (the mono, wider) ran into its neighbour.
-const TICK = { className: "fill-muted-foreground" };
+// It takes no width, or Recharts wraps it to one, by a measure it took before the page's font loaded and keeps:
+// "₹60,000 Cr" broke before its Cr on an axis with room for it.
+const TICK = { className: "fill-muted-foreground", width: undefined };
 const NO_LINES: readonly ChartReferenceLine[] = [];
 const RIGHT_AXIS = "right";
 
@@ -621,13 +623,17 @@ interface ValueTickProps extends Omit<ComponentProps<typeof Text>, "children"> {
 /**
  * A value-axis tick written by `text` with the axis' ticks: Recharts' tickFormatter sees one value at a time; the
  * axis' ticks come from its hooks. The rest of Recharts' tick props pass on as its own tick does, including the class
- * it measures an auto width by.
+ * it measures an auto width by, but for the width it would wrap to (TICK).
  */
 function ValueTick({ payload, axis, yAxisId, text, ...tick }: ValueTickProps) {
   const xTicks = useXAxisTicks();
   const yTicks = useYAxisTicks(yAxisId);
   const ticks = ((axis === "x" ? xTicks : yTicks) ?? []).map(({ value }) => Number(value));
-  return <Text {...tick}>{text(Number(payload?.value), ticks)}</Text>;
+  return (
+    <Text {...tick} width={undefined}>
+      {text(Number(payload?.value), ticks)}
+    </Text>
+  );
 }
 
 /**
