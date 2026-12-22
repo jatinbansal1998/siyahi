@@ -34,7 +34,8 @@
 // and the words a canvas chart draws; opaque sticky/floating chrome such as
 // FloatingBar, PageToc and --chrome sit on their own overlay layer so page text
 // scrolling behind them does not count, while text inside the same layer is
-// still checked), and --font as the loaded body font.
+// still checked), no chart or table wider than its box without a fade at the
+// edge to say so, and --font as the loaded body font.
 // Exempt from the gutter: content
 // inside a box that scrolls sideways, and anything inside --chrome, which by
 // default is only the shadcn sidebar, flush to the edge by design. The font
@@ -56,7 +57,7 @@ import { parseArgs } from "node:util";
 import { chromium, errors } from "playwright";
 
 /** @typedef {{ name: string, width: number, height: number, dark: boolean, touch: boolean }} Mode */
-/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], crushed: string[], wobbly: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
+/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], crushed: string[], wobbly: string[], hiding: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
 // How long --wait-for may take to appear before the mode fails.
 const WAIT_FOR_TIMEOUT = 15_000;
 // Tallest PNG written. Headless Chromium renders taller pages, but many image
@@ -313,6 +314,18 @@ const PROBE = `((chrome) => {
         " scrolls sideways and also up and down by " + extra + "px in its " + el.clientHeight + "px row; give it overflow-y: hidden",
     );
   }
+  // A chart or table wider than its box, with nothing to say that the rest is a swipe away: a phone draws no scrollbar,
+  // so a bar past the edge reads as a chart that ends there. A fade at the edge (a mask) is the sign.
+  const hiding = [];
+  for (const el of document.querySelectorAll("body *")) {
+    const style = getComputedStyle(el);
+    const beyond = el.scrollWidth - el.clientWidth;
+    if (!["auto", "scroll"].includes(style.overflowX) || beyond < 8 || el.clientHeight < 60 || !shown(el)) continue;
+    if (style.maskImage !== "none" || !el.querySelector("table, canvas, svg.recharts-surface")) continue;
+    const block = el.closest('[data-slot="card"], section');
+    const name = (block?.querySelector('[data-slot="card-title"], h2, h3') ?? el).textContent.trim().slice(0, 40);
+    hiding.push(JSON.stringify(name) + " hides " + beyond + "px past its edge with no sign that it scrolls");
+  }
   const lefts = visible.map((el) => el.getBoundingClientRect().left);
   const rights = visible.map((el) => de.clientWidth - el.getBoundingClientRect().right);
   const overflow = de.scrollWidth - de.clientWidth;
@@ -420,6 +433,7 @@ const PROBE = `((chrome) => {
     clipped,
     crushed,
     wobbly,
+    hiding,
     frozen,
     overlaps,
     font: first,
@@ -527,6 +541,7 @@ function problemsOf(p, ready, browserErrors) {
   if (p.crushed.length > 5) problems.push(`and ${p.crushed.length - 5} more squeezed`);
   for (const what of p.wobbly.slice(0, 5)) problems.push(what);
   if (p.wobbly.length > 5) problems.push(`and ${p.wobbly.length - 5} more rows that scroll both ways`);
+  for (const what of p.hiding) problems.push(what);
   problems.push(...p.frozen);
   for (const what of p.overlaps.slice(0, 5)) problems.push(`text ${what}`);
   if (p.overlaps.length > 5) problems.push(`and ${p.overlaps.length - 5} more overlaps`);

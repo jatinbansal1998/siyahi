@@ -34,6 +34,12 @@ const toolbarRow = (overflowY) => `<main style="padding: 16px"><h1>Page</h1>
     <button style="position: relative; height: 36px">1M<span style="position: absolute; inset: -4px 0"></span></button>
   </div></main>`;
 
+// A table 342px wider than its box on a 390px phone.
+/** @param {string} style the scroll box's own style */
+const wideTable = (style) => `<main style="padding: 16px"><section><h2>Stores</h2><h1>Page</h1>
+  <div style="overflow-x: auto; ${style}"><table style="width: 700px; height: 90px"><tr><td>Kochi</td></tr></table></div>
+</section></main>`;
+
 // A card header in stock shadcn's shape: the title and a two-item toggle in
 // columns, inside a card that hides its overflow. The document never scrolls
 // sideways, so only the cut-off check can see the toggle run past the edge.
@@ -288,6 +294,17 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
 
     const stacked = squeezed.replace("grid-template-columns: 1fr auto", "grid-template-columns: 1fr");
     const passed = await shoot(stacked, PAGE_FONT, ["--widths", "440"]);
+    expect(passed.status, passed.output).toBe(0);
+  });
+
+  it("fails a table that runs past its box unseen, and passes once its edge fades", async () => {
+    const failed = await shoot(wideTable(""), PAGE_FONT, ["--widths", "390-light"]);
+    expect(failed.status, failed.output).toBe(1);
+    expect(failed.output).toContain('"Stores" hides 342px past its edge with no sign that it scrolls');
+    const passed = await shoot(wideTable("mask-image: linear-gradient(to right, #000 90%, transparent)"), PAGE_FONT, [
+      "--widths",
+      "390-light",
+    ]);
     expect(passed.status, passed.output).toBe(0);
   });
 

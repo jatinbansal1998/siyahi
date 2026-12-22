@@ -123,13 +123,17 @@ async function build(app, packages) {
  * @param {Map<string, Promise<{ status: number, type: string, body: Buffer }>>} answers
  */
 async function serve(app, side, answers) {
-  const root = path.join(work, app.name, side);
+  const root = path.join(work, app.name, side, app.bundle ?? "");
   const server = createServer(async (request, response) => {
     // Only ever reads: the API is the live one.
     if (request.method !== "GET") return void response.writeHead(405).end();
     const url = request.url ?? "/";
     const { pathname } = new URL(url, "http://localhost");
-    const file = path.join(root, pathname === "/" ? "index.html" : pathname);
+    const sample = app.sample?.[pathname];
+    if (sample) return void response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(sample));
+    // A path with no file and no extension is a page of the app's own router.
+    const page = pathname === "/" || (!app.api && !path.extname(pathname));
+    const file = path.join(root, page ? "index.html" : pathname);
     if (file.startsWith(root + path.sep) && existsSync(file)) {
       response.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" });
       return void response.end(readFileSync(file));
@@ -165,7 +169,7 @@ async function serve(app, side, answers) {
  */
 async function shoot(app, side, origin) {
   const out = path.join(work, app.name, `${side}-shots`);
-  const urls = app.routes.map((route) => `${origin}/#${route}`);
+  const urls = app.routes.map((route) => `${origin}${route}`);
   const args = [shotsTool, ...urls, "--out", out, "--widths", MODES.join(","), "--wait-for", READY];
   // It exits 1 on any layout fault, one the app already had included, so its lines are read whatever the code.
   const { stdout, stderr } = await execFileAsync(process.execPath, args, { maxBuffer: 1 << 26 }).catch(
