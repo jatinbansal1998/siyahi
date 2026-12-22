@@ -2,10 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { DataBar } from "../src/components/siyahi/data-bar";
 
-/** The bar's width and classes, read from the markup. */
+/** The bar's width and its edge's colour, read from the markup. */
 function bar(html: string): { width: string | undefined; fill: string | undefined } {
-  const match = /<div class="h-full ([^"]+)" style="width:([^"]+)"/.exec(html);
-  return { fill: match?.[1], width: match?.[2] };
+  const match = /data-slot="data-bar-fill"[^>]*style="width:([^;]+);border-color:([^;]+);/.exec(html);
+  return { fill: match?.[2], width: match?.[1] };
 }
 
 describe("DataBar", () => {
@@ -47,7 +47,7 @@ describe("DataBar", () => {
         </DataBar>,
       ),
     );
-    expect(loss).toEqual({ fill: "bg-negative", width: "50%" });
+    expect(loss).toEqual({ fill: "var(--negative)", width: "50%" });
     expect(
       bar(
         renderToStaticMarkup(
@@ -56,7 +56,7 @@ describe("DataBar", () => {
           </DataBar>,
         ),
       ).fill,
-    ).toBe("bg-positive");
+    ).toBe("var(--positive)");
     expect(
       bar(
         renderToStaticMarkup(
@@ -65,6 +65,6 @@ describe("DataBar", () => {
           </DataBar>,
         ),
       ).fill,
-    ).toBe("bg-chart-1");
+    ).toBe("var(--chart-1)");
   });
 });

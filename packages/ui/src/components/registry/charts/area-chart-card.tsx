@@ -21,7 +21,7 @@
 // between two samples, as the Dell page's events do between 15 s samples.
 // Siyahi edit: curve picks monotone or straight edges (chart-area-linear).
 // Siyahi edit: yScale and yScaleToggle put the value axis on a log scale, with
-// Linear and Log buttons in the header (lib/chart-frame), for values that run
+// a Log scale switch in the header (lib/chart-frame), for values that run
 // from tiny to large. Stacked areas add up from zero, so their Log is off.
 // Siyahi edit: a stack's value axis ends on round ticks just over its totals
 // (lib/chart-frame).

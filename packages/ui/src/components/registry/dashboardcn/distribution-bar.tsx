@@ -25,6 +25,10 @@
 // and fades only inside.
 // Segments take a key for when names repeat, and chart tokens as colours.
 // Siyahi edit: the track is square, not a pill, as every Siyahi box is.
+// Siyahi edit: a part with room for its name and figure carries them, on a taller
+// bar in a paler tint, as a key of like-coloured squares cannot say which part is
+// which (eight funds in green and red). The legend keeps the parts too small for
+// that, each over a line of its own length where they share a colour.
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
 import * as React from "react"
@@ -33,6 +37,9 @@ import { cn } from "@siyahi/ui/lib/utils"
 import { useLocale } from "@siyahi/ui/components/siyahi/siyahi-provider"
 import type { ChartColor } from "@siyahi/ui/lib/chart-series"
 import { barFill } from "@siyahi/ui/lib/chart-frame"
+import { textWidth, wrap } from "@siyahi/ui/lib/fit-text"
+import { useElementWidth } from "@siyahi/ui/lib/use-element-width"
+import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load"
 import { pct } from "@siyahi/ui/lib/format"
 
 export interface DistributionSegment {
@@ -53,6 +60,7 @@ export interface DistributionMarker {
 export interface DistributionBarProps extends Omit<React.ComponentProps<"div">, "onMouseLeave"> {
   segments: DistributionSegment[]
   valueFormatter?: ((value: number) => string) | undefined
+  /** Names each part with its figure, on the part where it has room and under the bar where it does not. */
   showLegend?: boolean | undefined
   /** Show absolute values in the legend in addition to the share. */
   showValues?: boolean | undefined
@@ -77,6 +85,52 @@ const defaultColors = [
   "var(--chart-4)",
   "var(--chart-5)",
 ] as const
+
+/** A named part's text: 12px, up to two lines of name over one of figure, 6px in from its edges. */
+const NAME = { size: 12, weight: 500 }
+const FIGURE = { size: 12, weight: 600 }
+const PART_PADDING = 14
+
+/** The name's lines where they fit a part this wide with its figure under them, or undefined where they do not. */
+function nameOn(name: string, figure: string, width: number): string[] | undefined {
+  const room = width - PART_PADDING
+  if (room <= 0 || textWidth(figure, FIGURE) > room) return undefined
+  const lines = wrap(name, room, NAME)
+  return lines.length <= 2 && lines.every((line) => textWidth(line, NAME) <= room) ? lines : undefined
+}
+
+function LegendEntry({
+  segment,
+  figure,
+  swatch,
+  children,
+}: {
+  segment: { name: string; color: string }
+  figure: string
+  swatch: boolean
+  children?: React.ReactNode
+}) {
+  const text = (
+    <>
+      <span className="text-muted-foreground">{segment.name}</span>
+      <span className="font-medium tabular-nums">{figure}</span>
+      {children !== undefined ? (
+        <span className="text-muted-foreground tabular-nums">({children})</span>
+      ) : null}
+    </>
+  )
+  if (!swatch) return <span className="flex items-baseline justify-between gap-3">{text}</span>
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="size-2.5 shrink-0 rounded-xs border"
+        style={{ backgroundColor: barFill(segment.color), borderColor: segment.color }}
+      />
+      {text}
+    </>
+  )
+}
 
 function DistributionBar({
   segments,
@@ -126,6 +180,26 @@ function DistributionBar({
   })
   const figure = (segment: (typeof resolved)[number]) =>
     max === undefined ? pct(segment.share, locale) : format(segment.value)
+  const [track, trackWidth] = useElementWidth<HTMLDivElement>()
+  useRenderWhenFontsLoad(() => (showLegend ? segments.map(({ name }) => textWidth(name, NAME)).join() : 0))
+  const px = (share: number) => (share / 100) * trackWidth
+  const fitted = resolved.map((segment) => {
+    const lines = showLegend ? nameOn(segment.name, figure(segment), px(segment.width)) : undefined
+    const start = px(segment.left)
+    const end = start + PART_PADDING + Math.max(0, ...(lines ?? []).map((line) => textWidth(line, NAME)))
+    // A marker's line would run through the words.
+    const crossed = shown.some((marker) => px(position(marker.at)) > start + 2 && px(position(marker.at)) < end)
+    return { ...segment, lines: crossed ? undefined : lines }
+  })
+  // One name on a bar of eight says less than eight in the list: names go on the bar once they cover half of it.
+  const covered = fitted.reduce((sum, part) => sum + (part.lines ? part.width : 0), 0)
+  const filled = fitted.reduce((sum, part) => sum + part.width, 0)
+  const named = covered > 0 && covered >= filled / 2
+  const parts = named ? fitted : fitted.map((part) => ({ ...part, lines: undefined }))
+  const listed = parts.filter((part) => !part.lines)
+  // Where the listed parts share colours, a swatch would not tell them apart: each stands over its own length instead.
+  const alike = new Set(listed.map((part) => part.color)).size < listed.length
+  const longest = Math.max(...listed.map((part) => part.width))
 
   return (
     <div
@@ -158,6 +232,7 @@ function DistributionBar({
           </div>
         ) : null}
         <div
+          ref={track}
           role="img"
           aria-label={
             ariaLabel ??
@@ -165,23 +240,39 @@ function DistributionBar({
               .map((segment) => `${segment.name} ${figure(segment)}`)
               .join(", ")
           }
-          className="bg-muted relative h-2.5 w-full overflow-hidden"
+          className={cn("bg-muted relative w-full overflow-hidden", named ? "h-15" : "h-2.5")}
           onMouseLeave={onHover ? () => onHover(null) : undefined}
         >
-          {resolved.map((segment) =>
+          {parts.map((segment) =>
             segment.width > 0 ? (
               <div
                 key={segment.key}
                 data-slot="distribution-segment"
-                className="border-card absolute inset-y-0 border-x transition-[width,left,background-color] duration-300"
+                className="border-card absolute inset-y-0 overflow-hidden border-x transition-[width,left,background-color] duration-300"
                 style={{
                   left: `${segment.left}%`,
                   width: `${segment.width}%`,
-                  backgroundColor: barFill(segment.color, highlighted !== null && highlighted !== segment.key),
+                  backgroundColor:
+                    highlighted !== null && highlighted !== segment.key
+                      ? barFill(segment.color, true)
+                      : named
+                        ? `color-mix(in oklab, ${segment.color} var(--part-tint), var(--card))`
+                        : barFill(segment.color),
                   boxShadow: `inset 0 0 0 1px ${segment.color}`,
                 }}
                 onMouseEnter={onHover ? () => onHover(segment) : undefined}
-              />
+              >
+                {segment.lines && (
+                  <div className="flex flex-col px-1.5 py-1 text-xs leading-4">
+                    {segment.lines.map((line) => (
+                      <span key={line} className="font-medium whitespace-nowrap">
+                        {line}
+                      </span>
+                    ))}
+                    <span className="font-semibold whitespace-nowrap tabular-nums">{figure(segment)}</span>
+                  </div>
+                )}
+              </div>
             ) : null
           )}
         </div>
@@ -190,28 +281,35 @@ function DistributionBar({
             key={marker.key}
             data-slot="distribution-marker"
             aria-hidden="true"
-            className="bg-foreground absolute bottom-0 h-2.5 w-0.5 -translate-x-1/2"
+            className={cn("bg-foreground absolute bottom-0 w-0.5 -translate-x-1/2", named ? "h-15" : "h-2.5")}
             style={{ left: `${position(marker.at)}%` }}
           />
         ))}
       </div>
       {showLegend ? (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
-          {resolved.map((segment) => (
-            <li key={segment.key} className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="size-2.5 shrink-0 rounded-xs border"
-                style={{ backgroundColor: barFill(segment.color), borderColor: segment.color }}
-              />
-              <span className="text-muted-foreground">{segment.name}</span>
-              <span className="font-medium tabular-nums">
-                {figure(segment)}
-              </span>
-              {showValues && max === undefined ? (
-                <span className="text-muted-foreground tabular-nums">
-                  ({format(segment.value)})
-                </span>
+        <ul className={cn("flex text-sm", alike ? "flex-col gap-y-1.5" : "flex-wrap gap-x-4 gap-y-1.5")}>
+          {parts.map((segment) => (
+            // A part that carries its own name is still read out here: the bar is one image to a screen reader.
+            <li
+              key={segment.key}
+              className={cn(
+                segment.lines ? "sr-only" : alike ? "flex flex-col gap-1" : "flex items-center gap-2"
+              )}
+            >
+              <LegendEntry segment={segment} figure={figure(segment)} swatch={!alike}>
+                {showValues && max === undefined ? format(segment.value) : undefined}
+              </LegendEntry>
+              {alike && !segment.lines ? (
+                <span
+                  aria-hidden="true"
+                  data-slot="distribution-length"
+                  className="h-1.5 border"
+                  style={{
+                    width: `${(segment.width / longest) * 100}%`,
+                    backgroundColor: barFill(segment.color),
+                    borderColor: segment.color,
+                  }}
+                />
               ) : null}
             </li>
           ))}

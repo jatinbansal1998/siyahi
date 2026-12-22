@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "cn";
+import { barFill } from "@siyahi/ui/lib/chart-frame";
 
 export interface DataBarProps {
   value: number;
@@ -14,16 +15,20 @@ export interface DataBarProps {
 
 /**
  * A table cell's figure behind a short bar whose length is the figure's share of max, so a column reads as a chart.
- * The bar has a fixed width, so every row draws to the same scale, and sits on the figure's line, so the row
+ * The bar is a tint inside a full-colour edge, as every bar is. It has a fixed width, so every row draws to the same scale, and sits on the figure's line, so the row
  * keeps its height.
  */
 export function DataBar({ value, max, tone = "chart", children, className }: DataBarProps) {
   const share = max > 0 ? Math.min(1, Math.abs(value) / max) : 0;
-  const fill = tone === "chart" ? "bg-chart-1" : value < 0 ? "bg-negative" : "bg-positive";
+  const color = tone === "chart" ? "var(--chart-1)" : value < 0 ? "var(--negative)" : "var(--positive)";
   return (
     <div data-slot="data-bar" className={cn("flex items-center gap-2", className)}>
-      <div aria-hidden="true" className="h-1.5 w-16 shrink-0 overflow-hidden bg-muted">
-        <div className={cn("h-full", fill)} style={{ width: `${share * 100}%` }} />
+      <div aria-hidden="true" className="h-2 w-16 shrink-0 overflow-hidden bg-muted">
+        <div
+          data-slot="data-bar-fill"
+          className="h-full border"
+          style={{ width: `${share * 100}%`, borderColor: color, backgroundColor: barFill(color) }}
+        />
       </div>
       <span className="tabular-nums">{children}</span>
     </div>

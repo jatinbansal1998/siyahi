@@ -23,7 +23,7 @@ export default function ChartLineLogExample() {
   return (
     <LineChartCard
       title="Active users grew about 1.5× a month all year"
-      description="On log, steady growth is a straight line; Linear shows how much of it came in the last few months."
+      description="On a log scale, steady growth is a straight line; without it you see how much came in the last few months."
       action={<Badge variant="outline">First year</Badge>}
       data={data}
       xKey="month"

@@ -100,11 +100,11 @@ export function TimeSeriesChartCard({
         <CardTitle>{title}</CardTitle>
         {description && <CardDescription>{keepAmounts(description)}</CardDescription>}
         {stale && <StaleNote since={stale} />}
-        {(action || ranges || valueAxis.buttons) && (
+        {(action || ranges || valueAxis.control) && (
           <CardAction className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {action}
             {ranges}
-            {valueAxis.buttons}
+            {valueAxis.control}
           </CardAction>
         )}
       </CardHeader>

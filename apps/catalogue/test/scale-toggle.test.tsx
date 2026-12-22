@@ -1,4 +1,4 @@
-// The Linear and Log buttons on the catalogue's chart examples in Chromium: the axis ticks and the plot follow the
+// The log scale switch on the catalogue's chart examples in Chromium: the axis ticks and the plot follow the
 // pick. happy-dom cannot do this: Recharts lays the axes out from measured sizes.
 import type { Locator, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -32,9 +32,9 @@ const card = (title: string): Locator =>
 const ticks = (chart: Locator, axis: "x" | "y") =>
   chart.locator(`.recharts-${axis === "x" ? "x" : "y"}Axis-tick-labels text`).allTextContents();
 
-/** Waits until `scale` has `name` pressed and the chart has drawn on that scale. */
+/** Waits until the switch stands at `name` and the chart has drawn on that scale. */
 async function drawnOn(chart: Locator, scale: Locator, name: "Linear" | "Log"): Promise<void> {
-  await scale.getByRole("button", { name, pressed: true }).waitFor();
+  await expect.poll(() => scale.getAttribute("aria-checked")).toBe(String(name === "Log"));
   await chartDrawn(chart, ".recharts-surface");
 }
 
@@ -43,13 +43,13 @@ describe("scale toggle", { timeout: 60_000 }, () => {
   describe("on a scatter chart", () => {
     it("opens a scatter chart on the page's log scale, then ticks and redraws in round linear steps on Linear", async () => {
       const stores = card("Stores by size and growth");
-      const scale = stores.getByRole("group", { name: "Share of sales scale" });
+      const scale = stores.getByRole("switch", { name: "Log scale for Share of sales scale" });
       await drawnOn(stores, scale, "Log");
       expect(await ticks(stores, "x")).toEqual(["0.2%", "0.5%", "1.0%", "2.0%", "5.0%", "10.0%", "20.0%"]);
       const shillong = stores.locator('[data-slot="scatter-point"][data-key="Shillong"]');
       const before = Number(await shillong.getAttribute("cx"));
 
-      await scale.getByRole("button", { name: "Linear" }).click();
+      await scale.click();
 
       await drawnOn(stores, scale, "Linear");
       expect(await ticks(stores, "x")).toEqual(["0.0%", "5.0%", "10.0%", "15.0%"]);
@@ -59,20 +59,20 @@ describe("scale toggle", { timeout: 60_000 }, () => {
 
     it("switches a scatter chart's y axis, moving the dots, the quadrant split and the names with it", async () => {
       const products = card("A few cheap products sell most of the units");
-      // Two pairs of buttons, each shown with its axis' name.
+      // Two switches, each shown with its axis' name.
       const header = products.locator('[data-slot="card-action"]');
-      const price = products.getByRole("group", { name: "Price scale" });
+      const price = products.getByRole("switch", { name: "Price on log for Price scale" });
       await drawnOn(products, price, "Log");
-      expect(await header.locator('[data-slot="scale-toggle"] > span').allTextContents()).toEqual([
-        "Units sold",
-        "Price",
+      expect(await header.locator('[data-slot="scale-toggle"] label').allTextContents()).toEqual([
+        "Units sold on logfor Units sold scale",
+        "Price on logfor Price scale",
       ]);
       const split = products.locator(".recharts-reference-line line").nth(1);
       const coffee = products.locator('[data-slot="scatter-point"][data-key="Coffee 200 g"]');
       expect(await ticks(products, "y")).toEqual(["₹20", "₹50", "₹100", "₹200", "₹500", "₹1,000", "₹2,000", "₹5,000"]);
       const before = { split: Number(await split.getAttribute("y1")), coffee: Number(await coffee.getAttribute("cy")) };
 
-      await price.getByRole("button", { name: "Linear" }).click();
+      await price.click();
 
       await drawnOn(products, price, "Linear");
       expect(await ticks(products, "y")).toEqual(["₹0", "₹2,000", "₹4,000", "₹6,000"]);
@@ -105,12 +105,11 @@ describe("scale toggle", { timeout: 60_000 }, () => {
 
     it("switches a line chart's value axis from the keyboard", async () => {
       const users = card("Active users grew about 1.5× a month all year");
-      const scale = users.getByRole("group", { name: "Active users scale" });
+      const scale = users.getByRole("switch", { name: "Log scale for Active users scale" });
       await drawnOn(users, scale, "Log");
       expect(await ticks(users, "y")).toEqual(["200", "500", "1,000", "2,000", "5,000", "10,000", "20,000", "50,000"]);
 
-      await scale.getByRole("button", { name: "Log" }).focus();
-      await page.keyboard.press("ArrowLeft");
+      await scale.focus();
       await page.keyboard.press("Space");
 
       await drawnOn(users, scale, "Linear");
@@ -122,19 +121,22 @@ describe("scale toggle", { timeout: 60_000 }, () => {
   describe("on an area chart", () => {
     beforeAll(() => show("area-chart"), 60_000);
 
-    it("opens an area chart on linear when the page sets no scale, with the range toggle beside the buttons", async () => {
+    it("opens an area chart on linear when the page sets no scale, the switch at the end of the range toggle's row", async () => {
       const managed = card("₹3.1 Cr managed a year after launch");
-      const scale = managed.getByRole("group", { name: "Value axis scale" });
+      const scale = managed.getByRole("switch", { name: "Log scale for Value axis scale" });
       await drawnOn(managed, scale, "Linear");
       const range = await managed.getByRole("group", { name: "Range" }).boundingBox();
-      const buttons = await scale.boundingBox();
-      expect(range && buttons && Math.abs(range.y - buttons.y)).toBeLessThan(2);
+      const control = await managed.locator('[data-slot="scale-toggle"]').boundingBox();
+      const row = await managed.locator('[data-slot="card-action"]').boundingBox();
+      if (!range || !control || !row) throw new Error("not laid out");
+      expect(Math.abs(range.y + range.height / 2 - (control.y + control.height / 2))).toBeLessThan(2);
+      expect(Math.abs(control.x + control.width - (row.x + row.width))).toBeLessThan(1);
     });
 
     it("switches an area chart to log, each tick in its own unit, the fill reaching the plot's foot", async () => {
       const managed = card("₹3.1 Cr managed a year after launch");
-      const scale = managed.getByRole("group", { name: "Value axis scale" });
-      await scale.getByRole("button", { name: "Log" }).click();
+      const scale = managed.getByRole("switch", { name: "Log scale for Value axis scale" });
+      await scale.click();
 
       await drawnOn(managed, scale, "Log");
       expect(await ticks(managed, "y")).toEqual(["₹2L", "₹5L", "₹10L", "₹20L", "₹50L", "₹1 Cr", "₹2 Cr", "₹5 Cr"]);

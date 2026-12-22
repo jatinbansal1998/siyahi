@@ -160,6 +160,12 @@ const PAIRS = [
     ["negative", ["negative/wash", "negative/8"]],
     ["warning", ["warning/wash", "warning/10"]],
   ].map(([fg, bg]) => ({ fg: String(fg), bg: /** @type {Paint[]} */ (bg), min: MARK })),
+  // A DistributionBar part's own name and figure, on its tint.
+  ...[...CHARTS, "positive", "negative"].map((bg) => ({
+    fg: "foreground",
+    bg: /** @type {Paint[]} */ ([`${bg}@part-tint`]),
+    min: TEXT,
+  })),
   // A chart's forecast stretch is hatched with 1px stripes of the text colour
   // at 16% (lib/chart-marks). Its dashed lines and its FORECAST and TODAY
   // labels sit on card-coloured halos, so no stripe runs beside them; the

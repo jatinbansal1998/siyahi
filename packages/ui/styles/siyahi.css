@@ -184,6 +184,8 @@
    * a chart still read washed out; the contrast check holds each bar colour's tint against the card and each slot's against the next slot's.
    */
   --bar-tint: 70%;
+  /* A DistributionBar part that carries its own name takes less, so the name reads at 4.5:1 on it. */
+  --part-tint: 24%;
   /* Terminal amber, deepened to burnt orange so it reads as text on the light page. */
   --link: oklch(0.55 0.13 58);
   /*
@@ -272,6 +274,7 @@
     --wash-edge: 55%;
     --field-wash: 12%;
     --bar-tint: 70%;
+    --part-tint: 34%;
     --link: oklch(0.8 0.13 65);
     --headline: oklch(0.7 0.19 40);
     --headline-foreground: oklch(0.145 0 0);
@@ -675,6 +678,27 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
   padding-inline-end: 0.5rem;
 }
 /*
+ * A Progress in a table is a bar among bars: a DataBar's or a ChangeBar's height, and a tint inside a full-colour edge
+ * rather than the black fill, which marks what is selected.
+ */
+[data-slot="table-cell"] {
+  & [data-slot="progress-track"] {
+    height: 0.5rem;
+    border-radius: 0;
+  }
+  & [data-slot="progress-indicator"] {
+    --bar: var(--chart-1);
+    border: 1px solid var(--bar);
+    background-color: color-mix(in oklab, var(--bar) var(--bar-tint), var(--card));
+  }
+  & [data-tone="positive"] [data-slot="progress-indicator"] {
+    --bar: var(--positive);
+  }
+  & [data-tone="negative"] [data-slot="progress-indicator"] {
+    --bar: var(--negative);
+  }
+}
+/*
  * In a table a change is its figure alone, bad news in red: a column of trend icons repeats what every sign says, and
  * hides the few losses a reader looks for. A footer and a row's details are in the table too.
  */
@@ -939,6 +963,10 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
     justify-self: start;
     margin-top: calc(var(--spacing) * 2);
     max-width: 100%;
+    /* The log scale switch stands at the row's end, away from the toggles that pick what the chart shows. */
+    &:has(> [data-slot="scale-toggle"]) {
+      width: 100%;
+    }
   }
 }
 

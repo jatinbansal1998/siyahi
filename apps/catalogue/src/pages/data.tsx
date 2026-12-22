@@ -167,11 +167,12 @@ const VALUE_SCALE_PROPS: PropRow[] = [
     name: "yScaleToggle",
     type: "boolean",
     default: "false",
-    purpose: 'Linear and Log buttons for the value axis in the header, after action, named "<yLabel> scale".',
+    purpose:
+      'A Log scale switch for the value axis at the end of the header\'s row, named "<yLabel> scale" for a screen reader.',
   },
 ];
 const VALUE_SCALE_RULE =
-  "Offer Log for values that run from tiny to large and are all above zero, such as users or a price. With a value at or below zero, or a yDomain reaching zero, the axis stays linear and Log is disabled, with the reason beside it. A yDomain stays the axis' ends on log. Bars always start at zero and take no scale.";
+  "Offer Log for values that run from tiny to large and are all above zero, such as users or a price. With a value at or below zero, or a yDomain reaching zero, the axis stays linear and the switch is disabled, with the reason beside it. A yDomain stays the axis' ends on log. Bars always start at zero and take no scale.";
 const CURVE: PropRow = {
   name: "curve",
   type: '"monotone" | "linear"',
@@ -230,7 +231,7 @@ export const data: Page = {
         {
           name: "chart-area-log",
           caption:
-            "Money managed since launch, from ₹2L to ₹3.1 Cr, linear first, with Linear and Log buttons beside a range toggle.",
+            "Money managed since launch, from ₹2L to ₹3.1 Cr, linear first, with a Log scale switch at the end of the range toggle's row.",
         },
       ],
     },
@@ -355,7 +356,7 @@ export const data: Page = {
         },
         {
           name: "chart-line-log",
-          caption: "A year of user growth on a log axis first, with Linear and Log buttons beside a scope badge.",
+          caption: "A year of user growth on a log axis first, with a Log scale switch beside a scope badge.",
         },
       ],
     },
@@ -1301,7 +1302,7 @@ export const data: Page = {
           name: "yScale, yScaleToggle",
           type: '"linear" | "log", boolean',
           default: '"linear", false',
-          purpose: "The first pane's value axis, and Linear and Log buttons for it.",
+          purpose: "The first pane's value axis, and a Log scale switch for it.",
         },
         {
           name: "title, description, action, stale, placeholder, footer",
@@ -1344,7 +1345,7 @@ export const data: Page = {
         {
           name: "time-series-chart-price",
           caption:
-            "A leading price chart: one area series, 360px tall on a phone, its axis in whole rupees and its legend to the paisa, with notes on the news that moved it. Opened on its last year, with Linear and Log.",
+            "A leading price chart: one area series, 360px tall on a phone, its axis in whole rupees and its legend to the paisa, with notes on the news that moved it. Opened on its last year, with a Log scale switch.",
         },
         {
           name: "time-series-chart-candles",
@@ -1532,7 +1533,7 @@ export const data: Page = {
           type: "boolean",
           default: "false",
           purpose:
-            'Linear and Log buttons for that axis in the header, after action, named "<axis label> scale" for a screen reader. With both, each pair shows its axis label.',
+            'A Log scale switch for that axis at the end of the header\'s row, named "<axis label> scale" for a screen reader. With both, each shows its axis label.',
         },
         {
           name: "xFormatter, yFormatter",
@@ -1582,7 +1583,7 @@ export const data: Page = {
         "When points carry trail trajectories, hovering or selecting one point dims other trails and dots so a single path reads cleanly.",
         "A name goes beside its dot only where it covers no other name and no other dot; the rest are in the tooltip, so names never pile up.",
         "A point with a null y is not drawn: say on the page how many are left out.",
-        "Log draws an axis only when every value on it is above zero; otherwise the axis is linear and its Log button is disabled, with the reason beside it. A share or a size is positive, so its axis can switch; a growth that goes below zero cannot.",
+        "Log draws an axis only when every value on it is above zero; otherwise the axis is linear and its Log scale switch is disabled, with the reason beside it. A share or a size is positive, so its axis can switch; a growth that goes below zero cannot.",
         "Sized dots are a faint tint inside a full edge with a card-coloured ring outside it, the largest drawn first, so overlapping dots keep their outlines and a small one is never hidden. Area, not radius, follows size; a size that is not a positive number draws the smallest dot.",
         "Corner names sit in a band the axis keeps above and below the data, so no dot covers them; a name that cannot fit its quadrant in two lines is left out. On a log axis a split at or below zero draws nothing. Ticks, the split, the names and the zero line follow a switch of scale.",
         'Split at a value that means something to the reader, usually zero for two changes, and name each corner for what it means, not its sign: "Dearer, sells less".',
@@ -1592,7 +1593,7 @@ export const data: Page = {
         {
           name: "scatter-chart",
           caption:
-            "Stores by share of sales and growth, the size axis on log first with Linear and Log buttons beside a scope badge, a tap to select and one store left out.",
+            "Stores by share of sales and growth, the size axis on log first with a Log scale switch beside a scope badge, a tap to select and one store left out.",
         },
         {
           name: "scatter-chart-quadrants",
@@ -1602,7 +1603,7 @@ export const data: Page = {
         {
           name: "scatter-chart-scales",
           caption:
-            "Products by units sold and price, both axes on log first with a named pair of Linear and Log buttons each, split into named corners.",
+            "Products by units sold and price, both axes on log first with a named Log scale switch each, split into named corners.",
         },
         {
           name: "scatter-chart-trails",
@@ -1715,7 +1716,7 @@ export const data: Page = {
     {
       id: "stacked-bar",
       title: "Stacked bar",
-      lead: "dashboardcn's DistributionBar: one bar split into segments, with a legend of each one's share or value.",
+      lead: "dashboardcn's DistributionBar: one bar split into parts, each carrying its name and its share or value where it has room.",
       imports: ["DistributionBar", "type DistributionSegment"],
       props: [
         {
@@ -1760,11 +1761,24 @@ export const data: Page = {
           default: "—",
           purpose: "Writes values in the legend.",
         },
-        { name: "showLegend", type: "boolean", default: "true", purpose: "The legend under the bar." },
+        {
+          name: "showLegend",
+          type: "boolean",
+          default: "true",
+          purpose:
+            "Each part's name and figure: on the part where they fit, and in a legend under the bar where they do not.",
+        },
         { name: "showValues", type: "boolean", default: "false", purpose: "Values in the legend as well as shares." },
       ],
-      rules: ["A ranked list of categories is a BarList, not a stacked bar."],
+      rules: [
+        "A ranked list of categories is a BarList, not a stacked bar.",
+        "Parts may share a colour, such as green and red for up and down: names stand on the parts, and in the legend each part without room stands over a line of its own length rather than beside a swatch.",
+      ],
       examples: [
+        {
+          name: "distribution-bar-funds",
+          caption: "Eight funds in green and red, each named on its own part; the ones too small are listed under it.",
+        },
         { name: "distribution-bar-budget", caption: "A memory budget on a fixed 0–12 GiB scale with a limit marker." },
         {
           name: "distribution-bar-tug",

@@ -16,6 +16,9 @@ const base = {
   height: 200,
 };
 
+/** The Log scale switch's own tag, where its state is written. */
+const scaleSwitch = (html: string) => /<[^>]*role="switch"[^>]*>/.exec(html)?.[0] ?? "";
+
 describe("chart cards", () => {
   it("puts footer lines in the card's footer", () => {
     const html = renderToStaticMarkup(<LineChartCard {...base} footer={<p>Swap full, RAM 60% used.</p>} />);
@@ -54,9 +57,9 @@ describe("value axis scale", () => {
     const html = renderToStaticMarkup(
       <LineChartCard {...base} data={[...data, { minute: 20, used: -5 }]} yScale="log" yScaleToggle />,
     );
-    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Linear<\/button>/);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Log<\/button>/);
-    // In view beside the buttons, not a hover title or a screen-reader-only note: a phone has neither.
+    expect(scaleSwitch(html)).toContain('data-unchecked=""');
+    expect(scaleSwitch(html)).toContain('data-disabled=""');
+    // In view beside the switch, not a hover title or a screen-reader-only note: a phone has neither.
     expect(html).toMatch(
       /<span id="[^"]+" class="text-xs text-muted-foreground">Log needs every value above zero<\/span>/,
     );
@@ -64,7 +67,7 @@ describe("value axis scale", () => {
 
   it("disables Log on stacked areas, which add up from zero", () => {
     const html = renderToStaticMarkup(<AreaChartCard {...base} stacked yScaleToggle />);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Log<\/button>/);
+    expect(scaleSwitch(html)).toContain('data-disabled=""');
     expect(html).toContain("Log cannot show stacked areas");
   });
 
@@ -83,8 +86,10 @@ describe("value axis scale", () => {
         yScaleToggle
       />,
     );
-    const group = (label: string) => html.slice(html.indexOf(`aria-label="${label}"`)).split("</div>")[0];
-    expect(group("Share scale")).not.toContain('disabled=""');
-    expect(group("Return scale")).toMatch(/<button[^>]*disabled=""[^>]*>Log<\/button>/);
+    const [share, growth] = html.split('data-slot="scale-toggle"').slice(1);
+    expect(share).toContain("Share on log");
+    expect(share).not.toContain('data-disabled=""');
+    expect(growth).toContain("Return on log");
+    expect(growth).toContain('data-disabled=""');
   });
 });

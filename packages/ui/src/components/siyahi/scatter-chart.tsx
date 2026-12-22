@@ -111,11 +111,11 @@ export interface ScatterChartCardProps<T extends ScatterPoint> {
    * first selection. Log draws only when every x is above zero; otherwise the axis is linear.
    */
   xScale?: AxisScale | undefined;
-  /** Linear and Log buttons for the x axis in the header, so a reader can switch. */
+  /** A Log scale switch for the x axis at the end of the header's row. */
   xScaleToggle?: boolean | undefined;
   /** As xScale, for the y axis: log draws only when every y is above zero. */
   yScale?: AxisScale | undefined;
-  /** Linear and Log buttons for the y axis in the header. */
+  /** A Log scale switch for the y axis at the end of the header's row. */
   yScaleToggle?: boolean | undefined;
   /** The x ticks and the tooltip's x figure. Defaults to useFormat().number. */
   xFormatter?: ((value: number) => string) | undefined;
@@ -594,11 +594,11 @@ export function ScatterChartCard<T extends ScatterPoint>({
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {description && <CardDescription>{keepAmounts(description)}</CardDescription>}
-        {(action || across.buttons || up.buttons) && (
+        {(action || across.control || up.control) && (
           <CardAction className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {action}
-            {across.buttons}
-            {up.buttons}
+            {across.control}
+            {up.control}
           </CardAction>
         )}
       </CardHeader>
