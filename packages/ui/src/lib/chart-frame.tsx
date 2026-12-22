@@ -13,7 +13,8 @@ import {
   type ReactNode,
   type SVGProps,
 } from "react";
-import { textWidth } from "@siyahi/ui/lib/fit-text";
+import { textWidth, valueAxisWidth, wrap } from "@siyahi/ui/lib/fit-text";
+import { keepAmounts } from "@siyahi/ui/lib/keep-amounts";
 import { cn } from "@siyahi/ui/lib/utils";
 import {
   AreaChart,
@@ -425,6 +426,8 @@ export interface ChartFrameProps<T extends object, K extends keyof T>
   tooltipRow?: ComponentProps<typeof ChartTooltipContent>["formatter"] | undefined;
   /** The legend under the plot; by default one chip per series. */
   legend?: ReactElement | undefined;
+  /** The title or the value axis names the one series, so a legend chip would repeat it. */
+  hideLegend?: boolean | undefined;
   /** Why this chart cannot go on a log scale whatever its values, such as stacked areas adding up from zero. */
   logBlocked?: string | undefined;
   /** The marks are lines (a line chart, unstacked areas): name each series at its line's end, where there is room. */
@@ -508,9 +511,10 @@ export function useDrawIn(): DrawIn {
     start.current ??= performance.now();
   }, []);
   // Recharts also ends a draw that a redraw interrupts, as when the chart first lays itself out and restarts it from
-  // where it got to; the draw-in is over only once it has run its full time.
+  // where it got to: those end within a tenth of a second. A whole draw can measure under its full time, since a busy
+  // page hears of the start late (1,140ms of 1,300), so half of it tells the two apart.
   const onAnimationEnd = useCallback(() => {
-    if (start.current !== undefined && performance.now() - start.current >= DRAW_IN_MS) setDrawn(true);
+    if (start.current !== undefined && performance.now() - start.current >= DRAW_IN_MS / 2) setDrawn(true);
   }, []);
   return {
     drawn,
@@ -626,9 +630,6 @@ function ValueTick({ payload, axis, yAxisId, text, ...tick }: ValueTickProps) {
   return <Text {...tick}>{text(Number(payload?.value), ticks)}</Text>;
 }
 
-// At the ticks' 12px, Geist averages about 6.6px a character.
-const GEIST_WIDTH = 6.6;
-
 /**
  * Room to keep right of the plot for a bottom axis' last tick label, which centres on the domain's right end: half
  * the label, and at least 24px.
@@ -637,6 +638,15 @@ function endRoom<V>(text: (value: V) => string, ticks: readonly V[]): number {
   const last = ticks.at(-1);
   return Math.max(24, Math.ceil((last === undefined ? 0 : textWidth(text(last))) / 2) + 4);
 }
+
+const widest = (texts: readonly string[]) => Math.max(0, ...texts.map((text) => textWidth(text)));
+
+/** Up to this many columns, a chart fits its card whatever its width, wrapping their names: nobody scrolls for one bar. */
+const FEW_COLUMNS = 6;
+
+/** Every `step`th value back from the last: a step a reader can count by, always with the latest named. */
+export const everyNth = <V,>(values: readonly V[], step: number): V[] =>
+  values.filter((_, index) => (values.length - 1 - index) % step === 0);
 
 /** The height of one line of a tick's text. */
 const TICK_LINE = 14;
@@ -668,6 +678,8 @@ function fittedTick<T extends object, K extends keyof T>(
   detailOf: ((row: T) => string) | undefined,
   beside: boolean,
   labelWidth?: number,
+  /** The most lines a name takes: under a column, one unless the page's columns are few enough to wrap (nameLines). */
+  lines = 1,
 ) {
   const rows = new Map<T[K], T>();
   for (const row of data) if (!rows.has(row[xKey])) rows.set(row[xKey], row);
@@ -726,9 +738,11 @@ function fittedTick<T extends object, K extends keyof T>(
         textAnchor={beside ? "end" : "middle"}
         className="recharts-cartesian-axis-tick-value fill-muted-foreground"
       >
-        <tspan x={x} dy={12}>
-          {name}
-        </tspan>
+        {(lines > 1 && labelWidth ? wrap(name, labelWidth) : [name]).map((line, index) => (
+          <tspan key={line} x={x} dy={index === 0 ? 12 : TICK_LINE}>
+            {line}
+          </tspan>
+        ))}
         {detail !== null && (
           <tspan x={x} dy={15} className="tabular-nums">
             {detail}
@@ -931,9 +945,15 @@ function useSharedEdges(group: string | undefined, own: Edges): Edges {
   return { left: Math.max(own.left, left), right: Math.max(own.right, right) };
 }
 
-// Past the widest tick label, Recharts' tick size and margin; beside a value axis' title, its line and gap.
-const TICK_ROOM = 8;
-const TITLE_ROOM = 20;
+const axisWidthOf = (
+  ticks: readonly number[],
+  tickText: (value: number, ticks: readonly number[]) => string,
+  titled: boolean,
+): number =>
+  valueAxisWidth(
+    ticks.map((value) => tickText(value, ticks)),
+    titled,
+  );
 
 interface AxisWidthProps {
   yAxisId?: string | number | undefined;
@@ -943,16 +963,13 @@ interface AxisWidthProps {
 }
 
 /**
- * Reports the width a value axis needs, from its tick labels' text in the page face: what Recharts' "auto" measures
- * from the drawn labels. Read from the text, it does not move when the axis is given a width, as a measure of the
- * drawn axis does while Recharts redraws it.
+ * Reports the width a value axis needs when Recharts picks its ticks, from their text in the page face: what Recharts'
+ * "auto" measures from the drawn labels. Read from the text, it does not move when the axis is given a width, as a
+ * measure of the drawn axis does while Recharts redraws it.
  */
 function AxisWidth({ yAxisId, tickText, titled, onWidth }: AxisWidthProps) {
   const ticks = (useYAxisTicks(yAxisId) ?? []).map(({ value }) => Number(value));
-  const width =
-    ticks.length === 0
-      ? undefined
-      : Math.max(...ticks.map((value) => textWidth(tickText(value, ticks)))) + TICK_ROOM + (titled ? TITLE_ROOM : 0);
+  const width = ticks.length === 0 ? undefined : axisWidthOf(ticks, tickText, titled);
   useLayoutEffect(() => {
     if (width !== undefined) onWidth(width);
   }, [width, onWidth]);
@@ -973,6 +990,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
   onClick,
   tooltipRow,
   legend,
+  hideLegend = false,
   title,
   description,
   action,
@@ -1043,7 +1061,8 @@ export function ChartFrame<T extends object, K extends keyof T>({
     textLines > 1 ? textLines * TICK_LINE + 8 + (xTickDetail ? DETAIL_GAP : 0) : 0,
   );
   // One series with its figure at each bar's end is named by the card's title: a legend chip would repeat it.
-  const legendRepeatsTitle = barEndValues && series.length === 1 && !series[0]?.negativeLabel && !lines?.length;
+  const legendRepeatsTitle =
+    hideLegend || (barEndValues && series.length === 1 && !series[0]?.negativeLabel && !lines?.length);
   // A sideways benchmark is named above its rule, clear of the first row's bar.
   const topMargin = horizontal && benchmark ? 20 : compactRows ? 4 : 12;
   const height =
@@ -1066,7 +1085,13 @@ export function ChartFrame<T extends object, K extends keyof T>({
   const labelRoom = endLabels && !hasRightAxis && !showTopLegend ? endLabelRoom(names) : 0;
   // The names are measured as drawn, and again when a font load changes their room: the fallback's widths are not
   // Geist's.
-  useRenderWhenFontsLoad(() => (endLabels && !hasRightAxis && !showTopLegend ? endLabelRoom(names) : 0));
+  useRenderWhenFontsLoad(() =>
+    [
+      endLabels && !hasRightAxis && !showTopLegend ? endLabelRoom(names) : 0,
+      // The categories, where their widths decide how the axis names them or how wide the chart is.
+      ...(xDomain && !xTicks ? [] : data.map((row) => Math.round(textWidth(xFormatter(row[xKey]))))),
+    ].join(),
+  );
   // The plot's height under the card's top margin and the x axis: the names must fit it 14px apart.
   const plotHeight = height - 12 - (xTickDetail ? 40 : 30) - (xLabel ? 18 : 0);
   // A right axis occupies the right gutter, and legendPosition="top" opts into the top legend strip instead of end labels.
@@ -1136,14 +1161,44 @@ export function ChartFrame<T extends object, K extends keyof T>({
           bars: Chart === BarChart && rightSeries.length > 0,
           lines: rightLines,
         });
+  // What the plot leaves beside it for the value axes, before they are drawn.
+  const axisRoom = hasRightAxis ? 96 : 64;
+  // Every named tick is drawn, so a chart too narrow for them scrolls sideways. A few columns never do: their names
+  // wrap instead, as a phone's reader has nothing to say that a bar lies past the edge.
   let minWidth: number | undefined;
+  let nameLines = 1;
+  const slot = contentWidth > 0 ? (contentWidth - axisRoom) / Math.max(1, data.length) : 0;
   if (!horizontal && (xTicks || xTickDetail)) {
-    const labelledValues = xTicks ?? data.map((row) => row[xKey]);
-    let tickWidth = 0;
-    for (const value of labelledValues) tickWidth = Math.max(tickWidth, textWidth(xFormatter(value)));
-    if (xTickDetail) for (const row of data) tickWidth = Math.max(tickWidth, xTickDetail(row).length * GEIST_WIDTH);
-    minWidth = Math.ceil((tickWidth + 12) * labelledValues.length + (hasRightAxis ? 96 : 64));
+    const labels = (xTicks ?? data.map((row) => row[xKey])).map((value) => xFormatter(value));
+    const details = xTickDetail ? data.map((row) => xTickDetail(row)) : [];
+    const needed = Math.ceil((Math.max(widest(labels), widest(details)) + 12) * labels.length + axisRoom);
+    if (needed > contentWidth && !xTicks && data.length <= FEW_COLUMNS && widest(details) <= slot) {
+      const wrapped = labels.map((label) => wrap(label, slot - 4));
+      const most = Math.max(...wrapped.map((each) => each.length));
+      if (most <= 3 && widest(wrapped.flat()) <= slot) nameLines = most;
+    }
+    if (nameLines === 1) minWidth = needed;
   }
+  // A page that names no ticks gets every one that fits, or else every second, third or so, at one even step back
+  // from the latest: Recharts drops whichever would collide, which left Nov, Jan, Feb, Apr, Jun, Jul.
+  const tickStep =
+    horizontal || xTicks || xTickDetail || xDomain || slot <= 0
+      ? 0
+      : Math.max(1, Math.ceil((widest(data.map((row) => xFormatter(row[xKey]))) + 12) / slot));
+  // One array until the data or the step changes: Recharts takes a new one for new ticks and lays the chart out again.
+  const evenTicks = useMemo(
+    () =>
+      tickStep > 0
+        ? everyNth(
+            data.map((row) => row[xKey]),
+            tickStep,
+          )
+        : undefined,
+    [data, xKey, tickStep],
+  );
+  const drawnTicks = xTicks ?? evenTicks;
+  // An axis title under a second line of ticks takes 6px more, or its letters touch that line's.
+  const xAxisHeight = (xTickDetail ? 40 : 30) + (nameLines - 1) * TICK_LINE + (xLabel ? (xTickDetail ? 24 : 18) : 0);
   const plotStyle: CSSProperties = {
     height,
     minWidth,
@@ -1159,7 +1214,14 @@ export function ChartFrame<T extends object, K extends keyof T>({
   const sideTickText = horizontal && yTickFormatter ? valueTickText(yTickFormatter) : undefined;
   const sideTickLabel = sideTickText && ((value: number) => sideTickText(value, sideTicks));
   const endRight =
-    !horizontal && xTicks ? endRoom(xFormatter, xTicks) : sideTickLabel ? endRoom(sideTickLabel, sideTicks) : 8;
+    !horizontal && xTicks
+      ? endRoom(xFormatter, xTicks)
+      : sideTickLabel
+        ? endRoom(sideTickLabel, sideTicks)
+        : evenTicks
+          ? // The last label centres under its column, or under the plot's edge where a line ends on it.
+            Math.max(8, endRoom(xFormatter, evenTicks) - (Chart === BarChart ? slot / 2 : 0))
+          : 8;
   const [axisWidth, setAxisWidth] = useState(0);
   const [rightAxisWidth, setRightAxisWidth] = useState(0);
   const yTickText = yTickFormatter
@@ -1169,12 +1231,20 @@ export function ChartFrame<T extends object, K extends keyof T>({
     ? valueTickText(rightAxis.tickFormatter, false)
     : (value: number) => rightFormatValue(value);
   const synced = syncId !== undefined && !horizontal;
-  const rightRoom = synced && hasRightAxis ? rightAxisWidth : 0;
+  // A value axis is as wide as its labels, from the first draw where its ticks are known; one whose ticks Recharts
+  // picks reports them (AxisWidth).
+  const leftTicks = log?.ticks ?? (yTicks as readonly number[] | undefined) ?? linear?.ticks;
+  const rightTicks = (rightAxis?.ticks as readonly number[] | undefined) ?? rightLinear?.ticks;
+  const leftWidth = leftTicks ? axisWidthOf(leftTicks, yTickText, yLabel !== undefined) : axisWidth;
+  const rightWidth = rightTicks
+    ? axisWidthOf(rightTicks, rightTickText, rightAxis?.label !== undefined)
+    : rightAxisWidth;
+  const rightRoom = hasRightAxis ? rightWidth : 0;
   // When a right YAxis is drawn, Recharts places it to the right of the plot; include its width in the shared right
   // edge so a synced single-axis chart below aligns its plot edge with the dual-axis chart above.
   const ownRight = hasRightAxis ? rightRoom + 8 : ends ? Math.max(labelRoom, endRight) : endRight;
   const edges = useSharedEdges(synced ? syncId : undefined, {
-    left: hasLeftAxis ? axisWidth : 0,
+    left: hasLeftAxis ? leftWidth : 0,
     right: ownRight,
   });
   // The values a row's marks span along each value axis: its values, a stack's ends, and zero under bars.
@@ -1218,7 +1288,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
     <Card data-stale={stale ? "" : undefined}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
+        {description && <CardDescription>{keepAmounts(description)}</CardDescription>}
         {stale && <StaleNote since={stale} />}
         {(action || valueAxis.buttons) && (
           <CardAction className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -1276,10 +1346,10 @@ export function ChartFrame<T extends object, K extends keyof T>({
                   right: hasRightAxis ? Math.max(8, edges.right - rightRoom) : edges.right,
                 }}
               >
-                {synced && hasLeftAxis && (
+                {!horizontal && hasLeftAxis && !leftTicks && (
                   <AxisWidth tickText={yTickText} titled={yLabel !== undefined} onWidth={setAxisWidth} />
                 )}
-                {synced && hasRightAxis && (
+                {hasRightAxis && !rightTicks && (
                   <AxisWidth
                     yAxisId={RIGHT_AXIS}
                     tickText={rightTickText}
@@ -1326,17 +1396,21 @@ export function ChartFrame<T extends object, K extends keyof T>({
                       dataKey={xKey as string}
                       type={xDomain ? "number" : "category"}
                       domain={xDomain}
-                      ticks={xTicks as (number | string)[] | undefined}
-                      height={(xTickDetail ? 40 : 30) + (xLabel ? 18 : 0)}
+                      ticks={drawnTicks as (number | string)[] | undefined}
+                      height={xAxisHeight}
                       label={xLabel ? { value: xLabel, position: "insideBottom", className: AXIS_TITLE } : undefined}
                       tickLine={false}
                       axisLine={false}
                       tickMargin={8}
                       tickFormatter={(value: T[K]) => xFormatter(value)}
-                      tick={xTickDetail || xTicks ? fittedTick(data, xKey, xFormatter, xTickDetail, false) : TICK}
-                      // Recharts' default drops a tick it thinks would collide or overflow; a page that
-                      // names its ticks, or gives each a second line, wants every one drawn.
-                      interval={xTickDetail || xTicks ? 0 : undefined}
+                      tick={
+                        xTickDetail || xTicks
+                          ? fittedTick(data, xKey, xFormatter, xTickDetail, false, slot - 4, nameLines)
+                          : TICK
+                      }
+                      // Recharts' default drops a tick it thinks would collide or overflow; these are the page's own,
+                      // each with a second line, or chosen to fit.
+                      interval={xTickDetail || drawnTicks ? 0 : undefined}
                     />
                     {/* Value ticks step by 1, 2, 2.5 or 5 × 10ⁿ: ₹0.5L, ₹1L, ₹1.5L, never ₹0.95L. */}
                     <YAxis
@@ -1345,8 +1419,11 @@ export function ChartFrame<T extends object, K extends keyof T>({
                       niceTicks={log || linear ? undefined : "snap125"}
                       tickLine={false}
                       axisLine={false}
-                      // Linked charts take the widest axis of their group (useSharedEdges); others fit their labels.
-                      width={synced && edges.left > 0 ? edges.left : "auto"}
+                      // As wide as its labels, or as the widest axis of a linked group (useSharedEdges).
+                      // "auto" only until that is known: Recharts starts each redraw of an auto axis from 60px, so a
+                      // plot swung between two widths, and a note that fitted one and not the other redrew the chart
+                      // without end.
+                      width={edges.left > 0 ? edges.left : "auto"}
                       domain={log?.domain ?? linear?.domain ?? yDomain}
                       ticks={log?.ticks ?? (yTicks as number[] | undefined) ?? linear?.ticks}
                       label={
@@ -1374,7 +1451,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
                         niceTicks={rightLinear ? undefined : "snap125"}
                         tickLine={false}
                         axisLine={false}
-                        width={synced && rightAxisWidth > 0 ? rightAxisWidth : "auto"}
+                        width={rightWidth > 0 ? rightWidth : "auto"}
                         domain={rightLinear?.domain ?? rightAxis?.domain}
                         ticks={(rightAxis?.ticks as number[] | undefined) ?? rightLinear?.ticks}
                         label={
@@ -1409,13 +1486,21 @@ export function ChartFrame<T extends object, K extends keyof T>({
                     <ReferenceLine y={0} stroke="var(--border)" />
                   ))}
                 {referenceLines.map((line) => {
-                  const { label, emphasis = "muted", labelPosition = "insideTopLeft", yAxis, ...at } = line;
+                  const {
+                    label,
+                    emphasis = "muted",
+                    labelPosition = "insideTopLeft",
+                    yAxis,
+                    edge = "middle",
+                    ...at
+                  } = line;
                   return (
                     <ReferenceLine
                       key={`${at.x ?? ""}:${at.y ?? ""}:${yAxis ?? ""}:${label ?? ""}`}
                       // Sideways, a value level runs down the plot and a category mark across it.
                       {...(horizontal ? { x: at.y, y: at.x } : at)}
                       yAxisId={!horizontal && yAxis === "right" ? RIGHT_AXIS : undefined}
+                      position={edge}
                       stroke={emphasis === "strong" ? "var(--foreground)" : "var(--muted-foreground)"}
                       shape={haloLine}
                       strokeDasharray={at.y === undefined ? undefined : "4 4"}

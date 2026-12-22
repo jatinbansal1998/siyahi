@@ -1,3 +1,4 @@
+import { segmentHitsBox } from "@siyahi/ui/lib/boxes";
 import type { AxisScale } from "@siyahi/ui/lib/ticks";
 import type { Tone } from "@siyahi/ui/lib/tone";
 
@@ -55,8 +56,9 @@ const overlaps = (a: Box, b: Box, pad = 0) =>
 /**
  * Names beside dots, in the candidates' order, up to `limit`: each tries the right of its dot, then the left, above,
  * below, the four corners, and clamped above/below for long names near the plot's side edges, taking the first spot
- * inside the plot that covers no other label, no other dot and nothing `reserved` (such as a quadrant's name). A name
- * that finds no spot is left to the tooltip, so labels never sit on top of each other.
+ * inside the plot that covers no other label, no other dot and nothing `reserved` (such as a quadrant's name), and
+ * stands clear of every line in `lines`, such as the points' trails; where no spot does, one that a line crosses. A name
+ * that finds no spot is left out, so labels never sit on top of each other.
  */
 export function placeLabels(
   candidates: readonly LabelCandidate[],
@@ -64,6 +66,8 @@ export function placeLabels(
   limit: number,
   { size, measure }: LabelType,
   reserved: readonly Box[] = [],
+  /** Lines drawn on the plot, as x and y of each end. */
+  lines: readonly (readonly [number, number, number, number])[] = [],
 ): PlacedLabel[] {
   const line = (size * 4) / 3;
   const dots = candidates.map(({ key, cx, cy, r }) => ({
@@ -93,7 +97,7 @@ export function placeLabels(
           ]
         : []),
     ];
-    const spot = spots.find(
+    const free = spots.filter(
       (box) =>
         box.x >= plot.x &&
         box.y >= plot.y &&
@@ -102,6 +106,11 @@ export function placeLabels(
         !taken.some((other) => overlaps(box, other, LABEL_PAD)) &&
         !dots.some((dot) => dot.key !== key && overlaps(box, dot.box)),
     );
+    const spot =
+      free.find(({ x, y, width: wide, height }) => {
+        const box = { left: x, right: x + wide, top: y, bottom: y + height };
+        return !lines.some(([x0, y0, x1, y1]) => segmentHitsBox(x0, y0, x1, y1, box, 0, 0));
+      }) ?? free[0];
     if (!spot) continue;
     taken.push(spot);
     placed.push({ key, text, x: spot.x + HALO, y: spot.y + size });

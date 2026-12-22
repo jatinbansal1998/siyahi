@@ -102,7 +102,7 @@ and support one keyboard entry with arrow navigation. `WeekdayHeatmap` accepts
 
 Data blocks sit open on the page: a `Card` has no fill, box or rule, and no
 padding, so a block's content sits level with the page's text. Space parts
-the blocks: 16px across and 12px down in a `PanelGrid`. The rest of the look
+the blocks: 24px across and 32px down in a `PanelGrid`. The rest of the look
 is stock shadcn, set by the theme's tokens; `DESIGN.md` has the masthead and
 exception tones.
 

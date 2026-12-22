@@ -97,6 +97,23 @@ describe("placeMarks", () => {
     ]);
   });
 
+  it("lets no line strike through a name, dropping it a line where the clear side is taken", () => {
+    // Two marks a pixel apart left of a third: right of either, its name would run across the third's line.
+    const placed = placeMarks(
+      [
+        { x: 200, label: "index" },
+        { x: 201, label: "median" },
+        { x: 212, label: "zero" },
+      ],
+      plot,
+    );
+    expect(placed.map(({ label, side, row }) => [label, side, row])).toEqual([
+      ["index", "left", 0],
+      ["median", "left", 1],
+      ["zero", "right", 0],
+    ]);
+  });
+
   it("keeps a name beside a mark at the plot's edge on the plot", () => {
     const [left] = placeMarks([{ x: 42, label: "today" }], plot);
     const [right] = placeMarks([{ x: 338, label: "p99" }], plot);

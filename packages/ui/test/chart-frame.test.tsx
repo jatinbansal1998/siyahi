@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   QuietLegend,
   axisValues,
+  everyNth,
   linearValueAxis,
   logValueAxis,
   normalizePercentStack,
@@ -15,6 +16,16 @@ const row = seriesRow<{ month: string; value: number | null }>(
   [{ key: "value", label: "Value", color: "var(--chart-1)" }],
   (value) => `₹${value}`,
 );
+
+describe("everyNth", () => {
+  const months = ["Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May"];
+
+  it("steps evenly back from the latest value, which it always keeps", () => {
+    expect(everyNth(months, 1)).toEqual(months);
+    expect(everyNth(months, 2)).toEqual(["Nov", "Jan", "Mar", "May"]);
+    expect(everyNth(months, 4)).toEqual(["Jan", "May"]);
+  });
+});
 
 describe("seriesRow", () => {
   it("shows a series' value through the page's formatter", () => {

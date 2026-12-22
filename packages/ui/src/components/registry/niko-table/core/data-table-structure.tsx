@@ -14,6 +14,8 @@
 // Siyahi edit: `getRowTone` on DataTableBody marks the row that needs a look
 // with data-tone, as a page marks a plain TableRow, and a pinned cell carries
 // data-pinned, so the theme washes it with the rest of its row.
+// Siyahi edit: on a phone, the first column of a table that keeps chosen columns
+// wraps, so a long name no longer pushes the column beside it off the edge.
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
 // Siyahi edit: the primary sorted column's head carries aria-sort, so a screen
@@ -42,6 +44,7 @@ import { useResolvedRowContextMenuRenderer } from "../components/data-table-row-
 import { resolveGroupedRowsSlot } from "../components/data-table-grouped-rows"
 import { GroupedBodyRow } from "./data-table-grouped-row"
 // Siyahi edit: header, leaf and group layouts suspend horizontal freezing in narrow containers.
+import { DETAILS_COLUMN_ID } from "@siyahi/ui/lib/compact-columns"
 import { DataTableColumnResizeHandle } from "../lib/column-resize-handle"
 import { isGlobalFilterActive } from "../lib/filter-functions"
 import {
@@ -214,6 +217,8 @@ interface BodyRowProps {
    * specific row out of having a menu.
    */
   renderRowContextMenu?: ((row: unknown) => React.ReactNode) | undefined
+  /** The column whose text wraps: on a phone, the row's name, so a long one does not push the rest off the edge. */
+  wrapColumnId: string | undefined
   /** The page's exception tone for this row; the theme washes the row in it. */
   tone: "negative" | "warning" | undefined
 }
@@ -233,6 +238,7 @@ const BodyRow = React.memo(function BodyRow({
   isRowFlashing,
   flashingCellKeys,
   renderRowContextMenu,
+  wrapColumnId,
   tone,
 }: BodyRowProps) {
   const expandCell =
@@ -284,7 +290,8 @@ const BodyRow = React.memo(function BodyRow({
               // on top of shadcn TableCell's `whitespace-nowrap` so shrink-via-
               // resize doesn't paint into neighboring columns. Skip on grouped
               // cells so the expand control + count stay visible.
-              !cell.getIsGrouped() && "truncate",
+              !cell.getIsGrouped() &&
+                (cell.column.id === wrapColumnId ? "min-w-28 whitespace-normal" : "truncate"),
               // The opaque colour is inline (getCommonPinningStyles); the
               // tint is a gradient layer over it, so nothing shows through.
               pinned &&
@@ -388,8 +395,13 @@ export function DataTableBody<TData extends RowData>({
     registerRowScroller,
     headerMinWidths,
     isCompact,
+    compactColumns,
   } = useDataTable<TData>()
   const { rows } = table.getRowModel()
+  const wrapColumnId =
+    isCompact && compactColumns?.collapsed
+      ? table.getVisibleLeafColumns().find((column) => column.id !== DETAILS_COLUMN_ID)?.id
+      : undefined
   const containerRef = React.useRef<HTMLTableSectionElement>(null)
 
   // Register a scroll handle SCOPED to this table's own container, so
@@ -654,6 +666,7 @@ export function DataTableBody<TData extends RowData>({
                   resolvedRenderRowContextMenu as
                     ((row: unknown) => React.ReactNode) | undefined
                 }
+                wrapColumnId={wrapColumnId}
                 tone={getRowTone?.(row.original as TData)}
               />
             ),

@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
   ChangeBar,
+  changeBarMax,
   DataTable,
   DataTableBody,
   DataTableCompactColumnsToggle,
@@ -693,7 +694,7 @@ const rows: Row[] = holdings.map((h, index) => {
   return Object.assign({ since, weekly }, h);
 });
 
-const largestGain = Math.max(...rows.map((r) => Math.abs(r.gain)));
+const largestGain = changeBarMax(rows.map((r) => r.gain));
 // The page's rule for a holding that needs a look: in the bottom tenth of its 52-week range.
 const tone = (row: Row): "warning" | undefined =>
   (row.price - row.low) / (row.high - row.low) < 0.1 ? "warning" : undefined;

@@ -5,6 +5,7 @@ import {
   CardHeader,
   CardTitle,
   ChangeBar,
+  changeBarMax,
   Table,
   TableBody,
   TableCell,
@@ -22,7 +23,7 @@ const region = (name: string, january: number, february: number) => ({
 });
 const regions = [region("North", 64, 70), region("West", 58, 61), region("East", 71, 71), region("South", 66, 59)];
 
-const largest = Math.max(...regions.map((row) => Math.abs(row.change)));
+const largest = changeBarMax(regions.map((row) => row.change));
 const [rose] = regions.toSorted((a, b) => b.change - a.change);
 const [fell] = regions.toSorted((a, b) => a.change - b.change);
 

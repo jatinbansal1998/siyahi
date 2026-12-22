@@ -2,6 +2,38 @@
 
 ## 0.1.9
 
+- Charts now measure their labels in the page's own face instead of counting 7px a
+  character, which was the old mono's width and up to a third too wide: fewer
+  names are cut or dropped, and the value axis is as wide as its figures. With
+  reduced motion on, a scatter chart's vertical title no longer runs over its figures.
+- Fixed a chart with event notes redrawing without end, and freezing its page, at
+  some widths: the value axis swung between two widths, and a note that fitted
+  one and not the other started the next redraw.
+- A `BarChartCard`, `LineChartCard` or `AreaChartCard` of up to six columns with
+  `xTickDetail` fits a phone, its names wrapped onto a second line, instead of
+  scrolling its last bars out of sight. A chart that does scroll fades at the edge.
+- Categories are named at one even step back from the latest (every second or third
+  month), where the library dropped whichever labels would collide.
+- Added `edge: "start"` to a `referenceLines` event, for a boundary such as a new
+  financial year: the line stands between the bars rather than through one.
+- `TimeSeriesChart` writes a level's label at the end of its line that is clear of
+  the series, as plain text, where a box used to cover the newest bars and any trade
+  marked on them. A label that repeats the axis' tag is left out.
+- `HistogramChartCard` counts in whole numbers, keeps other marks' lines out of a
+  mark's name, and drops the legend its axis title repeated.
+- `ScatterChartCard` names every point it has room for (was twelve), writes up to
+  twelve more under the plot, and keeps names off the points' trails. Pass `labels`
+  to cap them as before.
+- `ChangeBar` draws its bar beside the figure, in the change's colour, so the figure
+  keeps the row's line. New `changeBarMax(values)` gives a column its scale without
+  the one change far past the rest; such a change fills its bar with a cut through it.
+- `Treemap` lists many small tiles as what fell and rose most, with the rest one
+  press away, instead of a paragraph of names.
+- A signed amount in a chart's description or a `MetricStrip` note never breaks
+  between its sign and its figure.
+- On a phone, a `DataTable` that keeps chosen columns wraps long names and gives the
+  details button less of the row, so the columns beside a name stay in view.
+
 - `siyahi-shots --widths` takes a width in one scheme, `1440-light,390-dark`, for
   a run that needs each layout and each scheme once. A width alone still runs in
   both.

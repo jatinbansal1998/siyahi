@@ -11,8 +11,9 @@ For any UI need, take the first of these that works:
 2. An item from a shadcn-format registry in the
    [directory](https://ui.shadcn.com/r/registries.json).
 3. A composition of those with props, shown in the catalogue.
-4. Our own component in `packages/ui/src/components/siyahi`, kept under about
-   60 lines. Say in the pull request why nothing above would do.
+4. Our own component in `packages/ui/src/components/siyahi`, as short as its job
+   allows: most are under 60 lines, and the charts are not. Say in the pull
+   request why nothing above would do.
 
 ## The look is global
 

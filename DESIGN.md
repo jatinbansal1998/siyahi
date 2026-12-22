@@ -402,8 +402,17 @@ from the catalogue.
   above), right of sideways bars, and inside the plot, so the reader can still
   compare the hovered category with the ones beside it.
 - **A name on a mark is never on hover alone**: a phone has no hover. A
-  treemap tile too small for its name and figure has them written out under
-  the map.
+  scatter chart names every dot it has room for and writes the few left over
+  under the plot; a treemap's tiles too small for their name and figure are
+  written out under the map, many of them as what fell and rose most.
+- **A label never hides data.** It stands clear of the marks, its own trail
+  and other marks' lines: a level's name sits at the end of its line where the
+  price is not. One that only repeats the axis ("50%" at 50%) is left out.
+- **A chart of a few bars fits its card.** Up to six columns wrap their names
+  onto a second line on a phone rather than scroll; a chart that must scroll
+  fades at the edge with more behind it. Months are named at one even step back
+  from the latest, and a line for a new financial year stands between two bars
+  (`edge: "start"`), never through one.
 - Gridlines are solid hairlines, the scatter chart's too. Lines draw in left to right over 1.3s on
   first draw, a stack's fills revealed with them; then the names fade in, and
   each end dot as its line finishes; bars fade in rather than grow. Reduced

@@ -25,6 +25,7 @@ async function render<T extends TreemapItem>(props: TreemapProps<T>): Promise<vo
   await mount(<Treemap {...props} />);
 }
 
+const written = () => document.querySelector('[data-slot="treemap-unlabelled"]');
 const tiles = () => [...document.querySelectorAll<SVGSVGElement>('[data-slot="treemap-tile"]')];
 const tile = (name: string) => tiles().find((t) => t.querySelector("tspan")?.textContent === name);
 const fill = (name: string) => tile(name)?.querySelector("rect")?.style.fill;
@@ -138,6 +139,20 @@ describe("Treemap", () => {
     expect(document.querySelector('[data-slot="treemap-unlabelled"]')?.textContent).toBe(
       "Too small to label: SLIM\u00a0\u221220.0%, NEW\u00a0—",
     );
+  });
+
+  it("ranks many small tiles as what fell and rose most, with the rest one press away", async () => {
+    // Twenty slivers beside one large tile, from −10% to +9%.
+    const small = Array.from({ length: 20 }, (_, i) => ({ name: `S${i}`, weight: 1, change: (i - 10) / 100 }));
+    await render({ height: 300, items: [{ name: "BIG", weight: 5000, change: 0.01 }, ...small] });
+    const lists = () =>
+      [...(written()?.querySelectorAll("ul") ?? [])].map((ul) => [...ul.children].map((li) => li.textContent));
+    expect(lists().map((list) => list.length)).toEqual([8, 8]);
+    expect(lists().map((list) => list[0])).toEqual(["S0\u221210.0%", "S19+9.0%"]);
+    const button = written()?.querySelector("button");
+    expect(button?.textContent).toBe("Show all 20");
+    await act(async () => button?.click());
+    expect(lists().map((list) => list.length)).toEqual([10, 10]);
   });
 
   it("paints the smallest change at the first heat step, whose share each scheme sets", async () => {

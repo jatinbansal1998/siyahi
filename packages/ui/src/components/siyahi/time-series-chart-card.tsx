@@ -18,6 +18,7 @@ import {
 } from "@siyahi/ui/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@siyahi/ui/components/ui/toggle-group";
 import type { SeriesChartProps, ValueScaleProps } from "@siyahi/ui/lib/chart-series";
+import { keepAmounts } from "@siyahi/ui/lib/keep-amounts";
 import { fitsLog } from "@siyahi/ui/lib/ticks";
 
 const RANGES: readonly TimeSeriesChartRange[] = ["1M", "6M", "1Y", "All"];
@@ -97,7 +98,7 @@ export function TimeSeriesChartCard({
     <Card data-stale={stale ? "" : undefined}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
+        {description && <CardDescription>{keepAmounts(description)}</CardDescription>}
         {stale && <StaleNote since={stale} />}
         {(action || ranges || valueAxis.buttons) && (
           <CardAction className="flex flex-wrap items-center gap-x-3 gap-y-2">

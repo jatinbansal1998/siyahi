@@ -5,6 +5,7 @@ import {
   CardHeader,
   CardTitle,
   ChangeBar,
+  changeBarMax,
   DataTable,
   DataTableBody,
   DataTableCompactColumnsToggle,
@@ -42,7 +43,7 @@ const regions: Region[] = [
 ];
 
 // Every bar is a share of the column's largest move, and the column holds gains and losses, so the bars diverge.
-const largestChange = Math.max(...regions.map((r) => Math.abs(r.change)));
+const largestChange = changeBarMax(regions.map((r) => r.change));
 const diverging = regions.some((r) => r.change < 0) && regions.some((r) => r.change > 0);
 
 function Money({ amount, muted = false }: { amount: number; muted?: boolean }) {

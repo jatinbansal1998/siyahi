@@ -101,7 +101,7 @@
   },
   {
     "need": "A table column of changes that should rank by eye, and a note on how to read the table",
-    "guidance": "`ChangeBar` in the column's cell, `diverging` when it holds both signs; `DataTableFootnote` after `DataTableBody`"
+    "guidance": "`ChangeBar` in the column's cell with `max` from `changeBarMax`, `diverging` when it holds both signs; `DataTableFootnote` after `DataTableBody`"
   },
   {
     "need": "Figures against their targets, such as spend against budget",

@@ -38,6 +38,15 @@ export function linearTicks(min: number, max: number, count = 5): number[] {
   return Array.from({ length: last - first + 1 }, (_, i) => clean((first + i) * step));
 }
 
+/** Ticks for an axis that counts things, from zero to just past `max` in whole steps of 1, 2 or 5 times a power of ten. */
+export function countTicks(max: number): number[] {
+  if (!(max > 0) || !Number.isFinite(max)) return [];
+  const rough = Math.max(1, max / 5);
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = ([1, 2, 5, 10].find((m) => m * power >= rough * (1 - 1e-9)) ?? 10) * power;
+  return Array.from({ length: Math.ceil(max / step - 1e-9) + 1 }, (_, i) => i * step);
+}
+
 /** The smallest and largest value, by a loop: Math.min(...values) overflows the call stack past about 100,000. */
 function extent(values: readonly number[]): [number, number] {
   let low = Number.POSITIVE_INFINITY;

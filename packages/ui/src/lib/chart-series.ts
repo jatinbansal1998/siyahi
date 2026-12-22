@@ -57,8 +57,18 @@ export type ChartReferenceLine = (
       x?: never | undefined;
       /** Which value axis this level sits on; "left" by default. */
       yAxis?: "left" | "right" | undefined;
+      edge?: never | undefined;
     }
-  | { x: number | string; y?: never | undefined; yAxis?: never | undefined }
+  | {
+      x: number | string;
+      y?: never | undefined;
+      yAxis?: never | undefined;
+      /**
+       * Where the rule stands on a category: through its middle, for an event in that month, or at its "start", for a
+       * boundary such as a new financial year, which no bar should be struck through by.
+       */
+      edge?: "start" | "middle" | undefined;
+    }
 ) & {
   label?: string | undefined;
   /** "strong" draws it in the text colour, for the line that matters most; "muted" by default. */
