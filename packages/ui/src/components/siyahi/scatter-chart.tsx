@@ -26,8 +26,9 @@ import {
   useXAxisScale,
   useYAxisScale,
 } from "recharts";
-import { textWidth } from "@siyahi/ui/lib/fit-text";
+import { textWidth, textXs, valueAxisWidth } from "@siyahi/ui/lib/fit-text";
 import { useFormat } from "@siyahi/ui/lib/format";
+import { keepAmounts } from "@siyahi/ui/lib/keep-amounts";
 import {
   Card,
   CardAction,
@@ -55,7 +56,7 @@ import {
 } from "@siyahi/ui/lib/scatter";
 import type { Tone } from "@siyahi/ui/lib/tone";
 import { fitsLog, ticksFor, type AxisScale } from "@siyahi/ui/lib/ticks";
-import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
+import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 import { fittedChartHeight } from "@siyahi/ui/lib/chart-series";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
 
@@ -120,7 +121,10 @@ export interface ScatterChartCardProps<T extends ScatterPoint> {
   xFormatter?: ((value: number) => string) | undefined;
   /** The y ticks and the tooltip's y figure. Defaults to useFormat().number. */
   yFormatter?: ((value: number) => string) | undefined;
-  /** How many points get their name beside the dot, at most; a name with no free spot is left to the tooltip. */
+  /**
+   * How many points get their name beside the dot, at most. Left out, every point does where there is room, and the
+   * few with none are written out under the plot, as a phone's reader has no hover to find them by.
+   */
   labels?: number | undefined;
   /** The tooltip's rows under the point's name, and what a screen reader hears. Defaults to the two axes' figures. */
   details?: ((point: T) => readonly ScatterDetail[]) | undefined;
@@ -216,7 +220,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
   yScaleToggle = false,
   xFormatter,
   yFormatter,
-  labels = 12,
+  labels = Number.POSITIVE_INFINITY,
   details,
   selected,
   onSelect,
@@ -264,13 +268,15 @@ export function ScatterChartCard<T extends ScatterPoint>({
   );
   const byKey = useMemo(() => new Map(drawn.map((p) => [keyOf(p), p])), [drawn]);
   // The names are placed by widths measured on a canvas (labelType), again when a font load changes them: the drawn
-  // points' names when any are named, and the corners'.
+  // points' names when any are named, and the corners'. A digit stands for the axis' figures, which set its width.
   useRenderWhenFontsLoad(() => {
     const { measure } = labelType();
-    return [...(labels > 0 ? drawn.map(({ name }) => name) : []), ...Object.values(quadrants?.labels ?? {})]
+    return [...(labels > 0 ? drawn.map(({ name }) => name) : []), ...Object.values(quadrants?.labels ?? {}), "0"]
       .map((name) => (name ? measure(name) : 0))
       .join();
   });
+  const [unnamedKeys, setUnnamedKeys] = useState("");
+  const unnamed = unnamedKeys ? unnamedKeys.split("\n").flatMap((key) => byKey.get(key) ?? []) : [];
   const trails = useMemo(() => new Map(drawn.map((p) => [keyOf(p), trailSteps(p)])), [drawn]);
   const hasTrails = useMemo(() => [...trails.values()].some((steps) => steps.length >= 2), [trails]);
   const allTrailPoints = useMemo(() => [...trails.values()].flat(), [trails]);
@@ -586,7 +592,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
+        {description && <CardDescription>{keepAmounts(description)}</CardDescription>}
         {(action || across.buttons || up.buttons) && (
           <CardAction className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {action}
@@ -641,7 +647,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
                   padding={yPadding}
                   tickLine={false}
                   axisLine={false}
-                  width="auto"
+                  width={valueAxisWidth(yTicks.map(formatY), true)}
                   tick={TICK}
                   tickFormatter={yTickFormatter}
                   label={yAxisLabel}
@@ -687,7 +693,14 @@ export function ScatterChartCard<T extends ScatterPoint>({
                   content={hoveredTrail ? () => null : <PointTooltip details={rows} />}
                 />
                 <Scatter data={painted} fill="var(--chart-1)" isAnimationActive={false} shape={DOT_SHAPE} />
-                <PointLabels points={drawn} limit={labels} radiusOf={radiusOf} quadrants={split} />
+                <PointLabels
+                  points={drawn}
+                  trails={trails}
+                  limit={labels}
+                  radiusOf={radiusOf}
+                  quadrants={split}
+                  onUnnamed={setUnnamedKeys}
+                />
               </ScatterChart>
             </ChartContainer>
           </DotContext.Provider>
@@ -706,6 +719,18 @@ export function ScatterChartCard<T extends ScatterPoint>({
             />
           )}
         </div>
+        {unnamed.length > 0 && unnamed.length <= MAX_WRITTEN && (
+          <ul data-slot="scatter-unnamed" className="mt-2 flex flex-wrap gap-x-4 text-xs text-muted-foreground">
+            {unnamed.map((point) => (
+              <li key={keyOf(point)}>
+                <span className="font-medium text-foreground">{point.name}</span>{" "}
+                <span className="tabular-nums">
+                  {formatX(point.x)}, {point.y === null ? "—" : formatY(point.y)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </CardContent>
       {footer && <CardFooter className="flex-col items-start gap-2 text-sm">{footer}</CardFooter>}
     </Card>
@@ -809,39 +834,17 @@ function Dot({ cx, cy, payload, index, "data-recharts-item-id": itemId }: DotPro
   );
 }
 
+/** The most points written out under the plot: past these the list says less than the cloud above it does. */
+const MAX_WRITTEN = 12;
+
 // Constant element so <Scatter>'s shape prop stays reference-equal across hover/selection renders and Recharts does not
 // bump animationId and remount every <circle> under the pointer (which drops mouseleave in Safari).
 const DOT_SHAPE = <Dot />;
 
-/**
- * A name's width in the labels' type, measured on a canvas once per font and name, and again after each font load:
- * the font string is the same before and after Geist arrives, and a width measured before was the fallback's.
- */
-const widths = new Map<string, number>();
-let widthsAfter = 0;
-let canvas: CanvasRenderingContext2D | null | undefined;
-
-/** The labels' type as the page sets it: text-xs is three quarters of the root size, which a reader may enlarge. */
+/** The labels' type: text-xs at a medium weight, measured in the page's face. */
 function labelType(): LabelType {
-  if (typeof document === "undefined") return { size: 12, measure: (text) => text.length * 7 };
-  const size = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.75;
-  const font = `500 ${size}px ${getComputedStyle(document.body).fontFamily}`;
-  canvas ??= document.createElement("canvas").getContext("2d");
-  if (fontLoads() !== widthsAfter) {
-    widths.clear();
-    widthsAfter = fontLoads();
-  }
-  const measure = (text: string) => {
-    const id = `${font}\n${text}`;
-    let width = widths.get(id);
-    if (width === undefined && canvas) {
-      canvas.font = font;
-      width = canvas.measureText(text).width;
-      widths.set(id, width);
-    }
-    return width ?? text.length * size * 0.6;
-  };
-  return { size, measure };
+  const size = textXs();
+  return { size, measure: (text) => textWidth(text, { size, weight: 500 }) };
 }
 
 /** The leading points' names, placed from the axes' scales once the chart has laid them out. */
@@ -1120,39 +1123,65 @@ function QuadrantNames({ quadrants }: { quadrants: ScatterQuadrants }) {
 
 function PointLabels({
   points,
+  trails,
   limit,
   radiusOf,
   quadrants,
+  onUnnamed,
 }: {
   points: readonly ScatterPoint[];
+  trails: ReadonlyMap<string, ScatterTrailStep[]>;
   limit: number;
   radiusOf: (point: ScatterPoint) => number;
   quadrants: ScatterQuadrants | undefined;
+  /** The keys of the points left with no name, joined by newlines, each time they change. */
+  onUnnamed: (keys: string) => void;
 }) {
   const x = useXAxisScale();
   const y = useYAxisScale();
   const plot = usePlotArea();
   const split = useSplit(quadrants);
-  if (!x || !y || !plot || limit <= 0) return null;
   const type = labelType();
-  const candidates = points.map((p) => ({
-    key: keyOf(p),
-    text: p.name,
-    cx: Number(x(p.x)),
-    cy: Number(y(p.y)),
-    r: radiusOf(p) + EDGE,
-  }));
-  // Recharts draws dots in a layer of their own; the names go in the label layer above it.
-  return (
-    <ZIndexLayer zIndex={DefaultZIndexes.label}>
-      <g data-slot="scatter-labels" pointerEvents="none">
-        {placeLabels(
+  const candidates =
+    x && y
+      ? points.map((p) => ({
+          key: keyOf(p),
+          text: p.name,
+          cx: Number(x(p.x)),
+          cy: Number(y(p.y)),
+          r: radiusOf(p) + EDGE,
+        }))
+      : [];
+  // Each trail runs from step to step and on to its dot, which a name must not be struck through by.
+  const lines = candidates.flatMap(({ key, cx, cy }) => {
+    const steps = (trails.get(key) ?? []).map((step) => [Number(x?.(step.x)), Number(y?.(step.y))] as const);
+    const path = [...steps, [cx, cy] as const];
+    return path.slice(1).map(([x1, y1], i) => [path[i]?.[0] ?? x1, path[i]?.[1] ?? y1, x1, y1] as const);
+  });
+  const placed =
+    plot && limit > 0
+      ? placeLabels(
           candidates,
           plot,
           limit,
           type,
           corners(plot, quadrants?.labels, split, type).map(({ box }) => box),
-        ).map((label) => (
+          lines,
+        )
+      : [];
+  const named = new Set(placed.map(({ key }) => key));
+  // A page that sets how many names to draw has said the rest go unnamed.
+  const unnamed =
+    plot && limit === Number.POSITIVE_INFINITY
+      ? candidates.flatMap(({ key }) => (named.has(key) ? [] : [key])).join("\n")
+      : "";
+  useLayoutEffect(() => onUnnamed(unnamed), [unnamed, onUnnamed]);
+  if (placed.length === 0) return null;
+  // Recharts draws dots in a layer of their own; the names go in the label layer above it.
+  return (
+    <ZIndexLayer zIndex={DefaultZIndexes.label}>
+      <g data-slot="scatter-labels" pointerEvents="none">
+        {placed.map((label) => (
           <text
             key={label.key}
             x={label.x}

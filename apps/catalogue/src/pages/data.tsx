@@ -56,9 +56,10 @@ const SERIES_PROPS: PropRow[] = [
   },
   {
     name: "yTickFormatter",
-    type: "(value: number) => string",
+    type: "(value: number, scale: number) => string",
     default: "valueFormatter",
-    purpose: "Shorter y ticks than the tooltip's figures: moneyCompact against money.",
+    purpose:
+      "Shorter y ticks than the tooltip's figures: moneyCompact against money. scale is the axis' largest tick, so every tick is written in one unit.",
   },
   {
     name: "xFormatter",
@@ -458,6 +459,13 @@ export const data: Page = {
           purpose: "A limit is { y } and dashed, an event { x } and solid; label names it.",
         },
         {
+          name: "referenceLines[].edge",
+          type: '"middle" | "start"',
+          default: '"middle"',
+          purpose:
+            'Where an { x } line stands on its category: through its middle for an event in that month, or at its "start" for a boundary such as a new financial year, clear of the bars.',
+        },
+        {
           name: "referenceLines[].labelPosition",
           type: '"insideTopLeft" | "insideTopRight" | "insideBottomLeft" | "insideBottomRight"',
           default: "insideTopLeft; an event's placed by the chart",
@@ -492,6 +500,11 @@ export const data: Page = {
           name: "chart-line-events",
           caption:
             "Memory pressure every 15 s, with dashed limits, solid events and a fixed 0–100% axis. On a phone the last event's note has no room beside its rule and is written under the chart.",
+        },
+        {
+          name: "chart-bar-year-starts",
+          caption:
+            'Two years of months with a line at the start of each financial year, edge: "start", which stands between the bars. Every other month is named, back from the latest.',
         },
         {
           name: "chart-line-timeline",
@@ -951,14 +964,15 @@ export const data: Page = {
     {
       id: "change-bar",
       title: "Change bars",
-      lead: "ChangeBar sets a cell's Delta over a thin bar of its size, so a column of changes ranks by eye; DataTableFootnote says how to read it.",
-      imports: ["ChangeBar", "DataTableFootnote"],
+      lead: "ChangeBar sets a bar of the change's size beside a cell's Delta, so a column of changes ranks by eye; DataTableFootnote says how to read it.",
+      imports: ["ChangeBar", "changeBarMax", "DataTableFootnote"],
       props: [
         { name: "value", type: "number", purpose: "The signed change, as Delta takes it; for pct a fraction." },
         {
           name: "max",
           type: "number",
-          purpose: "The column's largest change by size: Math.max(...rows.map((r) => Math.abs(r.change))).",
+          purpose:
+            "The change that fills the bar: changeBarMax(rows.map((r) => r.change)), the column's largest but for one far past the rest. A larger change fills its bar with a cut through the end.",
         },
         {
           name: "diverging",
@@ -981,8 +995,8 @@ export const data: Page = {
         },
       ],
       rules: [
-        "The bar is neutral because it shows size; the Delta above it carries the gain or loss colour. Do not also colour the bar.",
-        "Every row draws to the column's largest change, so give each cell the same max.",
+        "The bars start at the cell's left edge and the figures end at its right, so both line up down the column.",
+        "Every row draws to one scale, so give each cell the same max.",
         "The footnote stays at the card's width while a wide table scrolls under it.",
       ],
       examples: [
@@ -1432,7 +1446,7 @@ export const data: Page = {
         "Items with a group sit together under its name, which draws even for a group of one.",
         "Give items a key when names repeat, such as one city selling through two channels.",
         "A phone has no hover, so a tap selects a tile. The selection is the page's state, so a filter that drops the item drops its ring too.",
-        "A tile too small for its name and change is written out under the map, so neither needs a hover.",
+        "A tile too small for its name and change is written out under the map, so neither needs a hover: a few in a line, more as what fell and what rose most, with the rest one press away.",
         "TreemapLegend draws five steps of loss, no change and five of gain, each swatch naming its span on hover.",
       ],
       examples: [
@@ -1522,8 +1536,9 @@ export const data: Page = {
         {
           name: "labels",
           type: "number",
-          default: "12",
-          purpose: "How many points get their name beside the dot, at most.",
+          default: "every point",
+          purpose:
+            "How many points get their name beside the dot, at most. Left out, up to twelve with no room are written out under the plot.",
         },
         {
           name: "details",

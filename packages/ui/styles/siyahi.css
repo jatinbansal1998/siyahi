@@ -971,7 +971,7 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
 }
 
 /*
- * A table, a page's section strip, or a floating bar that scrolls sideways fades at the edge
+ * A table, a chart, a page's section strip, or a floating bar that scrolls sideways fades at the edge
  * with more behind it,
  * so a phone reader sees there is more without a visible scrollbar. The fade
  * follows the scroll position; one that fits has no timeline and no fade.
@@ -1002,7 +1002,12 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
   }
 }
 @layer base {
-  :is([data-slot="table-container"], [data-slot="page-toc"] > div, [data-slot="floating-bar-content"]) {
+  :is(
+    [data-slot="table-container"],
+    [data-slot="card-content"][role="region"],
+    [data-slot="page-toc"] > div,
+    [data-slot="floating-bar-content"]
+  ) {
     mask-image: linear-gradient(
       to right,
       rgb(0 0 0 / 0.2),
@@ -1015,7 +1020,12 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
   }
   /* Scroll position, not motion: the reduced-motion reset above must not collapse it. */
   @media (prefers-reduced-motion: reduce) {
-    :is([data-slot="table-container"], [data-slot="page-toc"] > div, [data-slot="floating-bar-content"]) {
+    :is(
+      [data-slot="table-container"],
+      [data-slot="card-content"][role="region"],
+      [data-slot="page-toc"] > div,
+      [data-slot="floating-bar-content"]
+    ) {
       animation-duration: auto !important;
     }
   }

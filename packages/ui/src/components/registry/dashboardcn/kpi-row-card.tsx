@@ -47,10 +47,13 @@
 // debt, a fear gauge), so its Delta and sparkline take the loss colour on a rise.
 // Siyahi edit: a figure is at most FIGURE_MAX wide, so on a very wide block a
 // strip's figures, and a lead's supporting ones, keep together at its start.
+// Siyahi edit: a note or description never breaks a line between a sign or
+// currency and its number (`keepAmounts`).
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
 import * as React from "react"
 
+import { keepAmounts } from "@siyahi/ui/lib/keep-amounts"
 import { cn } from "@siyahi/ui/lib/utils"
 import type { ChartColor } from "@siyahi/ui/lib/chart-series"
 import {
@@ -218,7 +221,7 @@ function MetricStrip({
         )}
       >
         {item.change !== undefined && <Delta value={item.change} format={item.changeFormat} rise={item.rise} />}
-        {item.note && <span className="text-muted-foreground">{item.note}</span>}
+        {item.note && <span className="text-muted-foreground">{keepAmounts(item.note)}</span>}
         {item.stale && <StaleNote since={item.stale} />}
       </div>
       {strip &&
@@ -236,7 +239,7 @@ function MetricStrip({
       {(title || description || action) && (
         <CardHeader>
           {title && <CardTitle>{title}</CardTitle>}
-          {description && <CardDescription>{description}</CardDescription>}
+          {description && <CardDescription>{keepAmounts(description)}</CardDescription>}
           {action && <CardAction>{action}</CardAction>}
         </CardHeader>
       )}

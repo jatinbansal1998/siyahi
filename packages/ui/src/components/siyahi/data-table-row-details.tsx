@@ -16,6 +16,8 @@ function DetailsToggle<TData extends RowData>({ row }: { row: DataTableRow<TData
     <Button
       variant="ghost"
       size="icon-xs"
+      // Into the cell's own padding, so a phone's 44px target takes 44px of the row and no more.
+      className="-mx-2"
       aria-expanded={open}
       aria-label={open ? "Hide details" : "Show details"}
       onClick={() => row.toggleExpanded()}

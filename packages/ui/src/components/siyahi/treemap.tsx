@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { Button } from "@siyahi/ui/components/ui/button";
 import { signed, useFormat } from "@siyahi/ui/lib/format";
 import { cn } from "cn";
 import { HEAT_STEPS, heat, heatFill, heatRange } from "@siyahi/ui/lib/heat";
@@ -73,7 +74,7 @@ export function Treemap<T extends TreemapItem>({
   // A phone has no hover, so a tile that cannot show its whole name and figure is written out under the map.
   const unlabelled = tiles.filter(
     ({ item, width: wide, height: tall }) =>
-      wide < MIN_LABEL_WIDTH || tall < TWO_LINE_HEIGHT || fit(item.name, wide - 16) !== item.name,
+      wide < MIN_LABEL_WIDTH || tall < TWO_LINE_HEIGHT || fit(item.name, wide - 16, NAME) !== item.name,
   );
   // Each label sits in a nested <svg>, which clips it to its tile or group row.
   return (
@@ -97,7 +98,7 @@ export function Treemap<T extends TreemapItem>({
             <rect width="100%" height="100%" fill="none" pointerEvents="all" />
             <title>{group}</title>
             {/* A name cut to "Co…" reads as a different word; a group too narrow for its name drops it to the tooltip. */}
-            {textWidth(group) <= box.width - 4 && (
+            {textWidth(group, NAME) <= box.width - 4 && (
               <text x={2} y={12} className="fill-muted-foreground font-medium">
                 {group}
               </text>
@@ -173,7 +174,7 @@ export function Treemap<T extends TreemapItem>({
               )}
               {box.width >= MIN_LABEL_WIDTH && box.height >= MIN_LABEL_HEIGHT && (
                 <text x={8} y={18} className="fill-foreground">
-                  <tspan className="font-medium">{fit(item.name, box.width - 16)}</tspan>
+                  <tspan className="font-medium">{fit(item.name, box.width - 16, NAME)}</tspan>
                   {box.height >= TWO_LINE_HEIGHT && (
                     <tspan x={8} dy={16}>
                       {change(item.change)}
@@ -185,13 +186,63 @@ export function Treemap<T extends TreemapItem>({
           );
         })}
       </svg>
-      {unlabelled.length > 0 && (
-        // Not a <p>: the theme sets paragraphs in the prose face, and these are figures, set as the tiles' are.
-        <div data-slot="treemap-unlabelled" className="mt-2 text-xs">
-          <span className="text-muted-foreground">Too small to label: </span>
-          {/* A tile's name and change stay on one line. */}
-          {unlabelled.map(({ item }) => `${item.name}\u00a0${change(item.change)}`).join(", ")}
-        </div>
+      {unlabelled.length > 0 && <SmallTiles items={unlabelled.map(({ item }) => item)} change={change} />}
+    </div>
+  );
+}
+
+/** How a tile's and a group's name are set. */
+const NAME = { weight: 500 } as const;
+
+/** Up to this many small tiles are written out in a line; more take two ranked lists of `RANKED` each. */
+const IN_A_LINE = 6;
+const RANKED = 8;
+
+/**
+ * The tiles too small to hold their name and figure. A few run on in a line. A phone's map leaves most of an index
+ * there, and forty names in a paragraph answer nothing, so those take what fell and what rose most, with the rest a
+ * tap away.
+ */
+function SmallTiles({ items, change }: { items: readonly TreemapItem[]; change: (value: number | null) => string }) {
+  const [all, setAll] = useState(false);
+  if (items.length <= IN_A_LINE)
+    return (
+      // Not a <p>: the theme sets paragraphs in the prose face, and these are figures, set as the tiles' are.
+      <div data-slot="treemap-unlabelled" className="mt-2 text-xs">
+        <span className="text-muted-foreground">Too small to label: </span>
+        {/* A tile's name and change stay on one line. */}
+        {items.map((item) => `${item.name}\u00a0${change(item.change)}`).join(", ")}
+      </div>
+    );
+  const ranked = items.toSorted((a, b) => (a.change ?? 0) - (b.change ?? 0));
+  const fell = ranked.filter((item) => (item.change ?? 0) < 0);
+  const rose = ranked.filter((item) => (item.change ?? 0) >= 0).toReversed();
+  const lists = [
+    { title: "Fell most", items: fell },
+    { title: "Rose most", items: rose },
+  ].filter((list) => list.items.length > 0);
+  const hidden = lists.some((list) => list.items.length > RANKED);
+  return (
+    <div data-slot="treemap-unlabelled" className="mt-3 flex max-w-lg flex-col items-start gap-2 text-xs">
+      <div className="grid w-full grid-cols-2 gap-x-6">
+        {lists.map(({ title, items: tiles }) => (
+          <div key={title}>
+            <p className="pb-1 text-muted-foreground">{title}, too small to label</p>
+            <ul>
+              {(all ? tiles : tiles.slice(0, RANKED)).map((item) => (
+                <li key={item.key ?? item.name} className="flex justify-between gap-2 border-t py-1">
+                  <span className="min-w-0 truncate">{item.name}</span>
+                  <span className="tabular-nums">{change(item.change)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {hidden && (
+        <Button variant="outline" size="sm" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${items.length}`}
+        </Button>
       )}
     </div>
   );

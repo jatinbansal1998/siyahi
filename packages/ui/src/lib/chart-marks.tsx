@@ -1,5 +1,6 @@
 import { useLayoutEffect } from "react";
 import { DefaultZIndexes, ZIndexLayer, usePlotArea, useXAxisScale, useYAxisScale, type PlotArea } from "recharts";
+import { segmentHitsBox, type Box } from "@siyahi/ui/lib/boxes";
 import { textWidth } from "@siyahi/ui/lib/fit-text";
 import type { ChartAnnotation, ChartPeriod, ChartReferenceLine, ChartSeries } from "@siyahi/ui/lib/chart-series";
 
@@ -13,23 +14,11 @@ export function drawOrder<T>(series: ChartSeries<T>): ChartSeries<T> {
 
 // A name starts 24px right of the plot, past its leader and colour square, in the page's 11px sans.
 const NAME_START = 24;
-// Without a canvas to measure on (a test's DOM), a wide guess per character.
-const NAME_WIDTH_GUESS = 7.5;
 // Names whose lines end close together are spread to this many pixels apart.
 const NAME_GAP = 14;
 
-let measure: CanvasRenderingContext2D | null | undefined;
-
-/** A name's width as the browser draws it, measured on a canvas; a wide guess where there is none. */
-function nameWidth(name: string): number {
-  if (measure === undefined) {
-    measure = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
-  }
-  if (!measure) return name.length * NAME_WIDTH_GUESS;
-  // The page's own stack, so a name is measured in the face it is drawn in: San Francisco on an Apple device.
-  measure.font = `500 11px ${getComputedStyle(document.body).fontFamily}`;
-  return measure.measureText(name).width;
-}
+/** A name's width as the line ends set it. */
+const nameWidth = (name: string) => textWidth(name, { size: 11, weight: 500 });
 
 /** Room the names need right of the plot: the widest name as drawn, after its leader and colour square. */
 export function endLabelRoom(names: readonly string[]): number {
@@ -172,6 +161,8 @@ export function EndLabels<T extends object, K extends keyof T>({ data, xKey, ser
 
 // Pixels. An event's note is a line of text-xs mono beside its rule, as TimeSeriesChart's notes are (lib/chart-notes).
 const NOTE_HEIGHT = 12;
+/** The face a chart's notes are set in. */
+const MONO = { face: "mono" } as const;
 /** Between a note and its own rule, and the least between a note and any other rule. */
 const NOTE_GAP = 4;
 /** Between a note and the marks under it. */
@@ -187,14 +178,6 @@ export interface EventNote {
   index: number;
   x: number;
   text: string;
-}
-
-/** A box on the plot, in pixels. */
-export interface Box {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
 }
 
 /** A note placed beside its rule, with its text's box. */
@@ -220,7 +203,7 @@ export function placeNotes(
   const crowded: EventNote[] = [];
   const floor = plot.y + plot.height;
   for (const note of notes.toSorted((a, b) => a.text.length - b.text.length)) {
-    const width = textWidth(note.text);
+    const width = textWidth(note.text, MONO);
     const places = [note.x + NOTE_GAP, note.x - NOTE_GAP - width].flatMap((left) => {
       const right = left + width;
       if (left < plot.x || right > plot.x + plot.width) return [];
@@ -289,20 +272,22 @@ export function EventNotes<T extends object>({
   const yScale = useYAxisScale();
   const rightYScale = useYAxisScale("right");
   const plot = usePlotArea();
-  const at = (x: unknown) => xScale?.(x, { position: "middle" }) ?? Number.NaN;
+  const at = (x: unknown, position: "start" | "middle" = "middle") => xScale?.(x, { position }) ?? Number.NaN;
   const notes: EventNote[] = [];
   const rules: number[] = [];
   const taken: Box[] = [];
-  referenceLines.forEach(({ x, y, yAxis, label, labelPosition }, index) => {
+  referenceLines.forEach((line, index) => {
+    const { x, y, yAxis, label, labelPosition } = line;
     if (y !== undefined && plot) {
       const level = (yAxis === "right" ? rightYScale : yScale)?.(y);
       if (level === undefined || !Number.isFinite(level)) return;
       taken.push({ left: plot.x, right: plot.x + plot.width, top: level - 1, bottom: level + 1 });
       if (label !== undefined) taken.push(levelLabel(label, labelPosition ?? "insideTopLeft", level, plot));
     }
-    if (x === undefined || !Number.isFinite(at(x))) return;
-    rules.push(at(x));
-    if (label !== undefined && labelPosition === undefined) notes.push({ index, x: at(x), text: label });
+    const rule = x === undefined ? Number.NaN : at(x, line.edge);
+    if (!Number.isFinite(rule)) return;
+    rules.push(rule);
+    if (label !== undefined && labelPosition === undefined) notes.push({ index, x: rule, text: label });
   });
   // Each row's highest mark across both value axes, left to right.
   const tops = data
@@ -464,9 +449,14 @@ function resolvePeriods<T extends object, K extends keyof T>(
     const right = Math.min(plot.x + plot.width, Math.max(rawLeft, rawRight));
     const width = right - left;
     if (!(width > 0)) return [];
-    const showLabel = label !== undefined && textWidth(label) + 10 <= width;
+    const showLabel = label !== undefined && textWidth(label, MONO) + 10 <= width;
     const labelBox: Box | undefined = showLabel
-      ? { left: right - 5 - textWidth(label), right: right - 5, top: plot.y + 4, bottom: plot.y + 4 + NOTE_HEIGHT }
+      ? {
+          left: right - 5 - textWidth(label, MONO),
+          right: right - 5,
+          top: plot.y + 4,
+          bottom: plot.y + 4 + NOTE_HEIGHT,
+        }
       : undefined;
     return [
       { key: `${String(from)}-${String(endKey)}-${label ?? ""}`, left, right, width, label, showLabel, labelBox },
@@ -540,30 +530,6 @@ interface PointAnnotationsProps<T extends object, K extends keyof T> {
   annotations: readonly ChartAnnotation<T[K]>[];
   /** Indexes in `annotations` that could not fit cleanly on the plot, as "0,2". */
   onCrowded: (indexes: string) => void;
-}
-
-/** Whether a line segment crosses a padded box (for keeping callouts off lines without blocking open space below them). */
-function segmentHitsBox(x0: number, y0: number, x1: number, y1: number, box: Box, padX = 2, padY = 3): boolean {
-  const minX = Math.min(x0, x1);
-  const maxX = Math.max(x0, x1);
-  const left = box.left - padX;
-  const right = box.right + padX;
-  if (maxX < left || minX > right) return false;
-  const dx = x1 - x0;
-  let segMinY: number;
-  let segMaxY: number;
-  if (Math.abs(dx) < 1e-6) {
-    segMinY = Math.min(y0, y1);
-    segMaxY = Math.max(y0, y1);
-  } else {
-    const t0 = Math.max(0, Math.min(1, (left - x0) / dx));
-    const t1 = Math.max(0, Math.min(1, (right - x0) / dx));
-    const ya = y0 + (y1 - y0) * t0;
-    const yb = y0 + (y1 - y0) * t1;
-    segMinY = Math.min(ya, yb);
-    segMaxY = Math.max(ya, yb);
-  }
-  return segMaxY >= box.top - padY && segMinY <= box.bottom + padY;
 }
 
 /**
@@ -673,7 +639,7 @@ export function PointAnnotations<T extends object, K extends keyof T>({
         if (ys.length > 0) ay = Math.min(...ys);
       }
       if (ay === undefined || !Number.isFinite(ay)) return;
-      const width = textWidth(label);
+      const width = textWidth(label, MONO);
       if (width + 4 > plot.width) {
         crowded.push(index);
         return;

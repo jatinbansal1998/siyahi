@@ -4,7 +4,7 @@ import { ChartFrame, barFill, haloLine } from "@siyahi/ui/lib/chart-frame";
 import type { SeriesChartProps } from "@siyahi/ui/lib/chart-series";
 import { textWidth } from "@siyahi/ui/lib/fit-text";
 import { useFormat } from "@siyahi/ui/lib/format";
-import { decimalsOf, linearTicks } from "@siyahi/ui/lib/ticks";
+import { countTicks, decimalsOf, linearTicks } from "@siyahi/ui/lib/ticks";
 
 /** One bucket: the values from `from` up to, not including, `to`; the last bucket takes its upper edge too. */
 export interface HistogramBin {
@@ -77,8 +77,9 @@ const MARK_GAP = 4;
 
 /**
  * Where each mark's name goes. A name sits beside its own line, on the side where it stays on the plot and runs
- * across no other mark's line, so "zero" and "median" a few pixels apart point away from each other. A name that
- * would run into one already placed drops to the next line down. Marks are placed left to right.
+ * across no other mark's line, so "zero" and "median" a few pixels apart point away from each other. A name that would
+ * run into one already placed drops to the next line down, rather than turn to a side where a line strikes through it.
+ * Marks are placed left to right.
  */
 export function placeMarks(
   marks: readonly { x: number; label: string }[],
@@ -93,11 +94,16 @@ export function placeMarks(
         ? [mark.x + MARK_GAP, mark.x + MARK_GAP + width]
         : [mark.x - MARK_GAP - width, mark.x - MARK_GAP];
     const onPlot = ([from, to]: [number, number]) => from >= plot.x && to <= plot.x + plot.width;
+    // A line between the mark and its name's far end, and one that runs through the name itself.
     const crosses = ([from, to]: [number, number]) =>
       ordered.some((other) => other !== mark && other.x >= Math.min(from, mark.x) && other.x <= Math.max(to, mark.x));
-    const sides = (["right", "left"] as const).filter((side) => onPlot(span(side)));
+    const struck = ([from, to]: [number, number]) =>
+      ordered.some((other) => other !== mark && other.x >= from && other.x <= to);
+    let sides = (["right", "left"] as const).filter((side) => onPlot(span(side)));
     // A name too long for either side of its line still goes on the roomier one.
     if (sides.length === 0) sides.push(mark.x - plot.x > plot.x + plot.width - mark.x ? "left" : "right");
+    const clear = sides.filter((side) => !struck(span(side)));
+    if (clear.length > 0) sides = clear;
     sides.sort((a, b) => Number(crosses(span(a))) - Number(crosses(span(b))));
     for (let row = 0; ; row++) {
       const taken = (rows[row] ??= []);
@@ -235,6 +241,8 @@ export function HistogramChartCard({
   const format = valueFormatter ?? ((value: number) => fixed(value, digits));
   const byMiddle = new Map(bins.map((bin) => [bin.middle, bin]));
   const tickFormat = tickFormatter ?? format;
+  // Whole numbers only: an axis of stocks by 2.5 names a count no bucket can hold.
+  const counts = countTicks(Math.max(0, ...bins.map(({ count }) => count)));
   // Until the chart has drawn, a phone's.
   const [chartWidth, setChartWidth] = useState(320);
   return (
@@ -251,7 +259,10 @@ export function HistogramChartCard({
         const bin = byMiddle.get(middle);
         return bin ? `${format(bin.from)}–${format(bin.to)}` : format(middle);
       }}
+      yDomain={counts.length > 1 ? [0, counts.at(-1) ?? 0] : undefined}
+      yTicks={counts.length > 1 ? counts : undefined}
       series={[{ key: "count", label: countLabel, color: "var(--chart-1)" }]}
+      hideLegend
       footer={
         marked.length > 0 || props.footer ? (
           <>

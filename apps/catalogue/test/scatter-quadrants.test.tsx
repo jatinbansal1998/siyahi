@@ -122,6 +122,32 @@ describe("ScatterChartCard with size and quadrants", { timeout: 60_000 }, () => 
 const trailsCard = () => page.locator('[data-slot="card"]', { hasText: "Sector rotation against Nifty 50" });
 
 describe("ScatterChartCard with trails and quadrant washes", { timeout: 60_000 }, () => {
+  // For a reader who asks for less motion, Recharts' own axis width came out short on a page opened from another, and the
+  // title ran over the figures.
+  it("keeps the vertical axis' figures clear of its title on a page opened from another", async () => {
+    const other = await openCatalogue("data/histogram-chart", { reducedMotion: "reduce" });
+    try {
+      await chartDrawn(other.page.locator('[data-slot="card"]').first(), ".recharts-yAxis-tick-labels text");
+      await other.page.evaluate(() => {
+        location.hash = "#/data/scatter-chart";
+      });
+      const card = other.page.locator('[data-slot="card"]', { hasText: "Sector rotation against Nifty 50" });
+      await chartDrawn(card, '[data-slot="scatter-point"]');
+      const { title, figures } = await card.evaluate((el) => ({
+        title: [...el.querySelectorAll("svg text")]
+          .find((text) => text.textContent === "Relative strength momentum")
+          ?.getBoundingClientRect().right,
+        figures: [...el.querySelectorAll(".recharts-yAxis-tick-labels text")].map(
+          (text) => text.getBoundingClientRect().left,
+        ),
+      }));
+      expect(figures.length).toBeGreaterThan(2);
+      for (const left of figures) expect(left).toBeGreaterThan(title ?? Number.NaN);
+    } finally {
+      await other.close();
+    }
+  });
+
   it("draws four toned quadrant washes, connected trails with progressive dots, and dims other trails on selection", async () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     const card = trailsCard();

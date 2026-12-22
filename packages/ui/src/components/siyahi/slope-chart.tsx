@@ -85,7 +85,10 @@ export function SlopeChart({
   // names and the left values take what the lines and that column leave, up to 240px, and the lines keep at least
   // 96px, so a phone gives the names most of its width.
   const rightTexts = [toLabel, ...items.map(({ to }) => format(to))];
-  const column = Math.min(Math.ceil(Math.max(...rightTexts.map(textWidth)) * 1.1) + 8, Math.round(width * 0.4));
+  const column = Math.min(
+    Math.ceil(Math.max(...rightTexts.map((text) => textWidth(text))) * 1.1) + 8,
+    Math.round(width * 0.4),
+  );
   const left = Math.min(Math.max(Math.round(width * 0.45), width - column - 96), 240);
   const right = width - column;
   const lefts = spread(

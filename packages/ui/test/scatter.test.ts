@@ -40,6 +40,14 @@ describe("placeLabels", () => {
         expect(a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom).toBe(false);
   });
 
+  it("turns a name away from a trail that would strike it through, but keeps it where every side is crossed", () => {
+    const right: [number, number, number, number] = [100, 100, 200, 100];
+    const [clear] = placeLabels([dot("Kochi", 100, 100)], plot, 12, type, [], [right]);
+    expect(clear?.x).toBeLessThan(100);
+    const grid = Array.from({ length: 60 }, (_, i): [number, number, number, number] => [0, i * 5, 400, i * 5]);
+    expect(placeLabels([dot("Kochi", 100, 100)], plot, 12, type, [], grid)).toHaveLength(1);
+  });
+
   it("keeps a name off another dot", () => {
     // A dot just right of Kochi takes the right-hand spot, so the name goes left.
     const [label] = placeLabels([dot("Kochi", 100, 100), dot("x", 130, 100)], plot, 1, type);

@@ -270,4 +270,47 @@ describe("chart cards", { timeout: 60_000 }, () => {
     expect(await value.locator(".recharts-tooltip-cursor").count()).toBe(1);
     expect(await quarters.locator(".recharts-tooltip-cursor").count()).toBe(0);
   });
+
+  it("settles at every phone width, where a year's note fits one axis width and not the next", async () => {
+    await show("limits-and-events");
+    const chart = card("Cash kept each month, by financial year");
+    const size = page.viewportSize();
+    try {
+      // A chart that never settles throws React's "maximum update depth", which closing the catalogue reports.
+      for (let width = 320; width <= 460; width += 7) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect
+          .poll(() => chart.locator("svg.recharts-surface").first().getAttribute("width"))
+          .toBe(String(await chart.locator('[data-slot="chart"]').evaluate((box) => box.clientWidth)));
+      }
+    } finally {
+      if (size) await page.setViewportSize(size);
+    }
+    // Each year's line stands between two bars.
+    const [bars, rules] = await Promise.all(
+      [".recharts-bar-rectangle path", ".recharts-reference-line-line"].map((mark) =>
+        chart.locator(mark).evaluateAll((marks) =>
+          marks.map((each) => {
+            const { left, right } = each.getBoundingClientRect();
+            return { left, right };
+          }),
+        ),
+      ),
+    );
+    expect(rules).toHaveLength(2);
+    for (const rule of rules ?? [])
+      expect((bars ?? []).some(({ left, right }) => left < rule.left && right > rule.right)).toBe(false);
+  });
+
+  it("names every other month, evenly and with the latest, where they do not all fit", async () => {
+    await show("limits-and-events");
+    const ticks = card("Cash kept each month, by financial year").locator(
+      ".recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value",
+    );
+    await settled(ticks);
+    const names = await ticks.allTextContents();
+    expect(names.at(-1)).toBe("Oct 2026");
+    const months = names.map((name) => new Date(`1 ${name}`)).map((day) => day.getFullYear() * 12 + day.getMonth());
+    expect(new Set(months.slice(1).map((month, i) => month - (months[i] ?? 0))).size).toBe(1);
+  });
 });

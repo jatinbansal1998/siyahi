@@ -126,13 +126,13 @@ describe("endLabelsFit", () => {
 
   it("keeps the legend on a phone, for names too wide, and on a plot too short", () => {
     expect(endLabelsFit(["Nifty 50", "Gold"], 326, 214)).toBe(false);
-    // Thirty wide letters take more than 30% of the card; the room is measured, not guessed at 6px a letter.
-    expect(endLabelsFit(["W".repeat(30)], 788, 214)).toBe(false);
+    // Forty letters take more than 30% of the card, at the guess a test's DOM leaves in place of a measure.
+    expect(endLabelsFit(["W".repeat(40)], 788, 214)).toBe(false);
     expect(endLabelsFit(["A", "B", "C", "D", "E"], 788, 28)).toBe(false);
   });
 
   it("reserves room for the widest name after its leader and square", () => {
-    expect(endLabelRoom(["W".repeat(30)])).toBeGreaterThan(30 * 7);
+    expect(endLabelRoom(["W".repeat(30)])).toBeGreaterThan(24 + 30 * 6);
   });
 });
 

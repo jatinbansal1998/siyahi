@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vite-plus/test";
-import { fitsLog, linearAxis, linearTicks, logAxis, logTicks, ticksFor } from "../src/lib/ticks";
+import { countTicks, fitsLog, linearAxis, linearTicks, logAxis, logTicks, ticksFor } from "../src/lib/ticks";
+
+describe("countTicks", () => {
+  it("steps by whole numbers from zero to just past the largest count", () => {
+    expect(countTicks(11)).toEqual([0, 5, 10, 15]);
+    expect(countTicks(3)).toEqual([0, 1, 2, 3]);
+    expect(countTicks(46_800)).toEqual([0, 10_000, 20_000, 30_000, 40_000, 50_000]);
+  });
+
+  it("gives an empty chart no ticks", () => {
+    expect(countTicks(0)).toEqual([]);
+    expect(countTicks(Number.NaN)).toEqual([]);
+  });
+});
 
 describe("logTicks", () => {
   it("runs 1, 2, 5 from the largest at or under the smallest value to the smallest at or over the largest", () => {

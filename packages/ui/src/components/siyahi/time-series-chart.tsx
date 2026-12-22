@@ -23,6 +23,7 @@ import {
 } from "lightweight-charts";
 import { useLocale } from "@siyahi/ui/components/siyahi/siyahi-provider";
 import { ChartDividers, type ChartDivider } from "@siyahi/ui/lib/chart-dividers";
+import { ChartLevelLabels, type ChartLevelLabel } from "@siyahi/ui/lib/chart-level-labels";
 import { ChartNotes, type ChartNote } from "@siyahi/ui/lib/chart-notes";
 import { ChartPeriods, type ChartPeriod } from "@siyahi/ui/lib/chart-periods";
 import { ChartSessions } from "@siyahi/ui/lib/chart-sessions";
@@ -60,9 +61,13 @@ export interface TimeSeriesChartPoint {
 /** How a line is drawn: solid, or dashed or dotted for one that is provisional or only context. */
 export type TimeSeriesChartStroke = "solid" | "dashed" | "dotted";
 
-/** A dashed line across a pane at one value, with its label at the price axis. */
+/** A dashed line across a pane at one value, which its axis tags. */
 export interface TimeSeriesChartLevel {
   value: number;
+  /**
+   * Its name, such as "stop", written on the line at an end of the plot clear of the series. One that only repeats
+   * the axis' tag ("50%" at 50%) is left out.
+   */
   label?: string | undefined;
   /** The muted colour by default; a tone for a level that means something, such as "negative" for a stop. */
   tone?: "positive" | "negative" | "warning" | undefined;
@@ -545,6 +550,10 @@ function dayStarts(panes: TimeSeriesChartPane[], locale: SiyahiLocale): Time[] {
   return times.flatMap((time, i) => (i > 0 && days[i] !== days[i - 1] ? [chartTime(time)] : []));
 }
 
+/** Whether a level's label says no more than the tag its axis draws: "50%" at 50%, or "100" at 100.0. */
+const repeatsValue = (label: string, value: number, tag: string) =>
+  label === tag || Number(label.replace("−", "-")) === value;
+
 /**
  * The library's chart for one set of panes and series types, and what the component tells it: the data, the range
  * and the layout. It lives until the panes change shape, so the reader's zoom outlasts every change of data.
@@ -566,6 +575,7 @@ class Drawing {
   private readonly sessions: ChartSessions[];
   /** On intraday data, each day's first bar after the first day, in the provider's time zone. */
   private dayStarts: Time[] = [];
+  private readonly levelLabels: ChartLevelLabels[];
   private readonly notes: ChartNotes[];
   /** Each pane's notes that found no room on the plot. */
   private readonly crowded: ChartNote[][];
@@ -650,6 +660,11 @@ class Drawing {
       const divider = new ChartDividers();
       pane.attachPrimitive(divider);
       return divider;
+    });
+    this.levelLabels = this.lines.map((lines) => {
+      const pane = new ChartLevelLabels(lines);
+      lines[0]?.attachPrimitive(pane);
+      return pane;
     });
     this.crowded = this.lines.map(() => []);
     this.notes = this.lines.map((lines, p) => {
@@ -882,21 +897,25 @@ class Drawing {
       this.rules[p]?.forEach(([owner, rule]) => owner.removePriceLine(rule));
       const hostFor = (side: "left" | "right") =>
         this.lines[p]?.find((line, s) => this.sides[p]?.[s] === side && line.options().visible !== false);
-      this.rules[p] = levels.flatMap(({ value, label: title = "", tone, stroke = "dashed", yAxis = "right" }) => {
+      const names: ChartLevelLabel[] = [];
+      this.rules[p] = levels.flatMap(({ value, label, tone, stroke = "dashed", yAxis = "right" }) => {
         const host = hostFor(yAxis);
         if (!host) return [];
+        const ink = tone ? color(`--${tone}`) : muted;
+        if (label && !repeatsValue(label, value, host.priceFormatter().format(value)))
+          names.push({ series: host, value, text: label, color: ink });
         const pair: [ISeriesApi<SeriesType>, IPriceLine] = [
           host,
           host.createPriceLine({
             price: value,
-            title,
-            color: tone ? color(`--${tone}`) : muted,
+            color: ink,
             lineStyle: STROKES[stroke],
             lineWidth: 1,
           }),
         ];
         return [pair];
       });
+      this.levelLabels[p]?.set(names, halo, reserve);
     });
   }
 
