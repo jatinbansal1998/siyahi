@@ -15,6 +15,25 @@ afterAll(async () => catalogue?.close());
 
 const ariaSort = (column: string) => table.locator(`th[data-col-id="${column}"]`).getAttribute("aria-sort");
 
+it("shows a sort arrow on hover and on the sorted column, and faintly where there is no hover", async () => {
+  const { page } = catalogue;
+  const arrow = (column: string) =>
+    table.locator(`th[data-col-id="${column}"] svg`).evaluate((icon) => getComputedStyle(icon).opacity);
+  await page.mouse.move(0, 0);
+  expect(await arrow("units")).toBe("0");
+  await table.locator('th[data-col-id="units"]').hover();
+  expect(await arrow("units")).toBe("1");
+  await page.mouse.move(0, 0);
+
+  const phone = await openCatalogue("data/data-table", { hasTouch: true, isMobile: true });
+  try {
+    const head = phone.page.locator('#data-table [data-slot="example"] th[data-col-id="units"] svg').first();
+    expect(await head.evaluate((icon) => getComputedStyle(icon).opacity)).toBe("0.5");
+  } finally {
+    await phone.close();
+  }
+});
+
 it("marks the sorted column's header with aria-sort as the keyboard sorts, and only that header", async () => {
   const { page } = catalogue;
   const revenue = table.getByRole("button", { name: /^Revenue/ });
@@ -23,6 +42,8 @@ it("marks the sorted column's header with aria-sort as the keyboard sorts, and o
   await revenue.focus();
   await page.keyboard.press("Enter");
   expect(await ariaSort("revenue")).toBe("descending");
+  const sorted = table.locator('th[data-col-id="revenue"] svg');
+  expect(await sorted.evaluate((icon) => getComputedStyle(icon).opacity)).toBe("1");
   await page.keyboard.press("Space");
   expect(await ariaSort("revenue")).toBe("ascending");
   expect(await revenue.textContent()).toBe("Revenue, sorted ascending");

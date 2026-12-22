@@ -70,7 +70,6 @@ const PAIRS = [
     ["negative-foreground", "negative"],
     ["warning-foreground", "warning"],
     ["headline-foreground", "headline"],
-    ["headline-muted-foreground", "headline-muted"],
     ["sidebar-foreground", "sidebar"],
     ["sidebar-primary-foreground", "sidebar-primary"],
     ["sidebar-accent-foreground", "sidebar-accent"],
@@ -129,6 +128,9 @@ const PAIRS = [
   // losses takes --positive or --negative, as the MetricStrip rule says). A
   // tile's footer band sits over its wash, and a StatusBadge's dot on its own
   // wash over a row's.
+  // In a table a loss is written in --negative: on a hovered row (muted/50), a selected one (muted) and one the page
+  // marks, as well as on the page.
+  ...["muted", "muted/50", "negative/wash", "warning/wash"].map((bg) => ({ fg: "negative", bg, min: TEXT })),
   ...["negative@wash", "negative/wash", "warning@wash", "warning/wash"].flatMap((wash) => [
     { fg: "foreground", bg: wash, min: TEXT },
     { fg: "muted-foreground", bg: wash, min: TEXT },

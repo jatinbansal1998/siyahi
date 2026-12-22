@@ -65,7 +65,7 @@
   },
   {
     "need": "A multi-horizon performance heatmap with a benchmark row at the top, quadrant or regime status badges and sortable horizon columns",
-    "guidance": "`ChangeGrid` in a `Card` with untinted `headerRows`, per-row `status: { label, tone? }`, `statusLabel` and `sortable`"
+    "guidance": "`ChangeGrid` in a `Card` with untinted `headerRows`, per-row `status: { label, tone? }`, `statusLabel`, `sortable`, and `scale=\"column\"` so a short horizon is not washed out by a long one"
   },
   {
     "need": "Each item's value at two points or against a benchmark, such as share of sales last year and this, or our mix against the market's",

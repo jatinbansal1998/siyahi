@@ -155,7 +155,7 @@
   /* Tailwind green-700 and red-600, with their chroma lowered to the sRGB edge, and a mustard yellow. */
   --positive: oklch(0.527 0.145 150.069);
   --positive-foreground: oklch(0.985 0 0);
-  --negative: oklch(0.577 0.235 27.325);
+  --negative: oklch(0.573 0.233 27.325);
   --negative-foreground: oklch(0.985 0 0);
   /* Yellow, not amber: amber is the accent, so caution takes its own hue. */
   --warning: oklch(0.53 0.1 95);
@@ -187,13 +187,10 @@
   /* Terminal amber, deepened to burnt orange so it reads as text on the light page. */
   --link: oklch(0.55 0.13 58);
   /*
-   * A headline MetricStrip's blocks (variant "blocks"): the orange, then the text colour, then a grey, each with the
-   * ink its figures take on it.
+   * The first block of a headline MetricStrip (variant "blocks"), and the ink its figures take on it.
    */
   --headline: oklch(0.68 0.19 40);
   --headline-foreground: oklch(0.145 0 0);
-  --headline-muted: oklch(0.88 0 0);
-  --headline-muted-foreground: oklch(0.145 0 0);
   /*
    * Indigo, amber, plum, sky, teal: no green or red, so no series reads as a
    * gain or a loss. Each slot reaches 3:1 against the canvas, the card and the
@@ -278,8 +275,6 @@
     --link: oklch(0.8 0.13 65);
     --headline: oklch(0.7 0.19 40);
     --headline-foreground: oklch(0.145 0 0);
-    --headline-muted: oklch(0.27 0 0);
-    --headline-muted-foreground: oklch(0.922 0 0);
     --chart-1: oklch(0.58 0.2 275);
     --chart-2: oklch(0.88 0.08 75);
     --chart-3: oklch(0.58 0.16 335);
@@ -640,10 +635,11 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
 /*
  * A label over data reads as a terminal's column head: small capitals, muted. A table's column heads (a sort
  * header's button and a data table's column title take the head's type rather than their own), a sidebar group's
- * label, and a group's label in a menu, a select's or a combobox's list or the command palette.
+ * label, and a group's label in a menu, a select's or a combobox's list or the command palette. A row's own head
+ * (scope="row") is a name in the data, so it keeps the page's face.
  */
 :is(
-  [data-slot="table-head"],
+  [data-slot="table-head"]:not([scope="row"]),
   [data-slot="sidebar-group-label"],
   [data-slot$="menu-label"],
   [data-slot="menubar-label"],
@@ -657,6 +653,38 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
+}
+/*
+ * A sort header's arrow says something only on the sorted column. An unsorted one's keeps its place and shows on hover
+ * and focus, or faintly on a touchscreen, which has no hover to find it with. A number column's arrow stands before
+ * the name, so the name ends where its figures do.
+ */
+[data-slot="sort-icon-idle"] {
+  opacity: 0;
+  :is([data-slot="table-head"]:hover, :focus-visible) & {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    opacity: 0.5;
+  }
+}
+[data-slot="table-head"][data-numeric] [class~="group/button"]:has(> [data-slot^="sort-icon"]) {
+  flex-direction: row-reverse;
+  /* Out to the cell's edge, and no further, with the cell's own padding inside. */
+  margin-inline-end: -0.5rem;
+  padding-inline-end: 0.5rem;
+}
+/*
+ * In a table a change is its figure alone, bad news in red: a column of trend icons repeats what every sign says, and
+ * hides the few losses a reader looks for. A footer and a row's details are in the table too.
+ */
+[data-slot="table-cell"] [data-slot="delta"] {
+  & > svg {
+    display: none;
+  }
+  &[data-news="bad"] {
+    color: var(--negative);
+  }
 }
 
 /*
@@ -718,26 +746,24 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
   }
 }
 /*
- * A headline MetricStrip sets each figure on a solid block, in turn the headline orange, the text colour and a grey,
- * touching. Everything in a block takes the block's ink: its label, note and a change's trend icon would not read on
- * the fill in their own colours, and the sign still says gain or loss. A picked block's outline sits inside it.
+ * A headline MetricStrip sets its first figure, the one that matters most, on a solid orange block, and the rest beside
+ * it in blocks open to the page inside a hairline, so the one colour points at one figure. The hairline is drawn
+ * outside each block, in the 1px between them, and is opaque, as two neighbours' lines share that pixel. Everything in
+ * the orange takes its ink: a label, note and a change's trend icon would not read on the fill in their own colours,
+ * and the sign still says gain or loss. A picked block's outline sits inside it.
  */
 [data-slot="metric-strip"][data-variant="blocks"] [data-slot="metric-strip-item"] {
-  background-color: var(--headline);
-  color: var(--headline-foreground);
-  &:nth-child(3n + 2) {
-    background-color: var(--foreground);
-    color: var(--background);
-  }
-  &:nth-child(3n) {
-    background-color: var(--headline-muted);
-    color: var(--headline-muted-foreground);
-  }
-  & > * {
-    --foreground: currentColor;
-    --muted-foreground: currentColor;
-    --positive: currentColor;
-    --negative: currentColor;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 20%, var(--card));
+  &:first-child {
+    box-shadow: 0 0 0 1px var(--headline);
+    background-color: var(--headline);
+    color: var(--headline-foreground);
+    & > * {
+      --foreground: currentColor;
+      --muted-foreground: currentColor;
+      --positive: currentColor;
+      --negative: currentColor;
+    }
   }
   &[data-picked] {
     outline-offset: -4px;

@@ -63,8 +63,9 @@ export default function ChangeGridHeatmapExample() {
       <CardHeader>
         <CardTitle>Sector performance across horizons</CardTitle>
         <CardDescription>
-          Returns over each window against the untinted Nifty 50 benchmark at the top. Click any horizon heading to sort
-          the sectors. Made-up figures.
+          Returns over each window against the untinted Nifty 50 benchmark at the top. Each window is tinted on its own
+          scale, so a strong week shows beside a strong year. Click any horizon heading to sort the sectors. Made-up
+          figures.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -73,6 +74,7 @@ export default function ChangeGridHeatmapExample() {
           columns={horizons}
           headerRows={benchmark}
           rows={sectors}
+          scale="column"
           statusLabel="Quadrant"
           totalLabel="YTD"
           sortable

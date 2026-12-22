@@ -17,6 +17,17 @@ afterAll(async () => {
 });
 
 describe("ChangeGrid layout", { timeout: 60_000 }, () => {
+  it("writes a row's name in the page's face, and a column's head in small capitals", async () => {
+    const type = (selector: string) =>
+      page
+        .locator(`[data-slot="change-grid"] ${selector}`)
+        .first()
+        .evaluate((el) => [getComputedStyle(el).textTransform, getComputedStyle(el).fontSize]);
+    await page.locator('[data-slot="change-grid"] tbody th').first().waitFor();
+    expect(await type('tbody th[scope="row"]')).toEqual(["none", "14px"]);
+    expect(await type("thead th:nth-child(2)")).toEqual(["uppercase", "11px"]);
+  });
+
   it("keeps each row's label in view, over the cells, while a phone scrolls the months", async () => {
     await page.setViewportSize({ width: 390, height: 900 });
     const grid = page.locator('[data-slot="change-grid"]').first();

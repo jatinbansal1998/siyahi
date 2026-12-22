@@ -10,6 +10,9 @@ function read(value: number, format?: "pct" | "money", rise?: "good" | "bad") {
   return { text, icon };
 }
 
+const news = (value: number, rise?: "good" | "bad") =>
+  /data-news="([^"]+)"/.exec(renderToStaticMarkup(<Delta value={value} rise={rise} />))?.[1];
+
 describe("Delta", () => {
   it("writes the sign in the text and colours only the trend icon", () => {
     const up = read(0.023);
@@ -32,6 +35,11 @@ describe("Delta", () => {
     expect(tiny.text).toBe("0.0%");
     expect(tiny.icon).toContain("lucide-minus");
     expect(tiny.icon).toContain("text-muted-foreground");
+  });
+
+  it("says whether the change is good or bad news, which a table's theme colours the figure by", () => {
+    expect([news(0.02), news(-0.02), news(0)]).toEqual(["good", "bad", "none"]);
+    expect([news(0.02, "bad"), news(-0.02, "bad"), news(0, "bad")]).toEqual(["bad", "good", "none"]);
   });
 
   it("swaps the colours, not the sign or the arrow, when a rise is bad news", () => {

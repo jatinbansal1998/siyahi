@@ -1073,8 +1073,15 @@ export const data: Page = {
         {
           name: "range",
           type: "number",
-          default: "the grid's largest",
+          default: "the largest in scale",
           purpose: "The size that takes the deepest tint; give grids that sit together the same range.",
+        },
+        {
+          name: "scale",
+          type: '"grid" | "column"',
+          default: '"grid"',
+          purpose:
+            "What a tint is read against. column gives each column its own scale, for columns that differ in size, such as a week's return beside a year's; money then takes each column's own unit.",
         },
         {
           name: "rise",
@@ -1859,7 +1866,7 @@ export const data: Page = {
     {
       id: "delta",
       title: "Delta",
-      lead: "A signed figure in the text colour with its + or −, and a trend icon in --positive or --negative: the sign and the icon's shape carry the direction, so colour is never the only cue.",
+      lead: "A signed figure in the text colour with its + or −, and a trend icon in --positive or --negative: the sign and the icon's shape carry the direction, so colour is never the only cue. In a table it is the figure alone, bad news in red.",
       imports: ["Delta"],
       props: [
         { name: "value", type: "number", purpose: "The signed change; for pct a fraction, 0.025 is 2.5%." },
