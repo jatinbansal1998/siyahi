@@ -17,7 +17,7 @@
       },
     },
     "packages/tools": {
-      "entry": ["*.mjs", "test/**/*.test.mjs"],
+      "entry": ["*.mjs", "app-check/index.mjs", "test/**/*.test.mjs"],
       // oxlint is the plugin's host and siyahi-contrast this package's own bin;
       // the tests run both by path. siyahi-page's test builds a page that
       // imports @siyahi/ui, React and Tailwind from this package as its project.
