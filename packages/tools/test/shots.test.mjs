@@ -163,6 +163,21 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     expect(run.output).toContain("frozen columns occupy 300 of 358px");
   });
 
+  it("captures a width in the one scheme it names", async () => {
+    const run = await shoot('<main style="padding:16px"><h1>Two</h1></main>', PAGE_FONT, [
+      "--widths",
+      "1440-light,390-dark",
+    ]);
+    expect(run.status, run.output).toBe(0);
+    expect(run.output.match(/^ok {2} \S+/gm)).toEqual(["ok   1440-light", "ok   390-dark"]);
+  });
+
+  it("rejects a width that names no known scheme", async () => {
+    const run = await shoot("<main><h1>None</h1></main>", PAGE_FONT, ["--widths", "390-sepia"]);
+    expect(run.status).toBe(2);
+    expect(run.output).toContain("--widths must be");
+  });
+
   it("captures caller-selected intermediate widths in both schemes", async () => {
     const run = await shoot('<main style="padding:16px"><h1>Tablet</h1></main>', PAGE_FONT, ["--widths", "768,1366"]);
     expect(run.status, run.output).toBe(0);

@@ -59,6 +59,21 @@ PR is merged and CI is green on the current `main` commit. Merge PRs following
 the normal review rules; keep branches and worktrees until the user requests
 cleanup. Update the clean main checkout with `git pull --ff-only`.
 
+Then see what the batch does to the apps, on the Dell, where their checkouts and
+market-view's API are:
+
+```bash
+pnpm install --frozen-lockfile && pnpm check:apps
+```
+
+It builds The Book and market-view with the version each pins and with this
+checkout, and pictures every page of both. Open the report it names and look at
+every changed page. Dispatch only when each change is one the batch meant; a new
+layout fault (exit 1) or an unmeant change is fixed first. A change that should
+have reached an app and is missing from the report is a fault too. Never attach
+the report or its pictures to an issue or pull request here: the apps are
+private and this repository is public.
+
 ```bash
 cd ~/code/siyahi
 R=jatinbansal1998/siyahi

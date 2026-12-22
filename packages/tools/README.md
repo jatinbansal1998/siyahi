@@ -230,8 +230,9 @@ the edge by design). The font default, Geist, is Siyahi's page face where the de
 face; on an Apple device the system face that leads the stack passes the check. Pass another family for other
 pages. Run `npx playwright install chromium` once.
 
-Pass `--widths 320,390,440,768,1366,1920` to include small phones, tablets and laptops;
-each width runs in light and dark. The check also rejects a scrolling table whose
+Pass `--widths 320,390,440,768,1366,1920` to include small phones, tablets and laptops,
+each width runs in light and dark, or only in the scheme it names, as in
+`--widths 1440-light,390-dark`. The check also rejects a scrolling table whose
 frozen columns occupy more than half its available width, and any visible heading
 or card description squeezed narrower than 160px across three or more lines inside
 a wider block. A short row that scrolls sideways (tabs, a toolbar of toggles) fails

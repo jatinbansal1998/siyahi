@@ -10,6 +10,8 @@
 //                [--chrome '[data-slot="sidebar"]'] [--wait-for h1]
 //                [--widths 1920,440,390] [--script probe.mjs]
 //
+// --widths takes each width in both schemes, or in the one it names: 1440-light,390-dark.
+//
 // --script names a module whose default export, async (page, mode) => data,
 // runs in every mode once the page is ready, at the mode's screen size: it
 // clicks, hovers or types with Playwright's page, and whatever it returns is
@@ -80,14 +82,17 @@ if (positionals.length === 0) {
   process.exit(2);
 }
 const outDir = path.resolve(values.out);
-const widths = values.widths.split(",").map(Number);
-if (widths.some((width) => !Number.isInteger(width) || width < 240 || width > 3840)) {
-  console.error("--widths must be comma-separated pixel widths between 240 and 3840");
+const widths = [...new Set(values.widths.split(","))].map((entry) => {
+  const [, width, scheme] = /^(\d+)(?:-(light|dark))?$/.exec(entry) ?? [];
+  return { width: Number(width), schemes: scheme ? [scheme === "dark"] : [false, true] };
+});
+if (widths.some(({ width }) => !(width >= 240 && width <= 3840))) {
+  console.error("--widths must be comma-separated pixel widths between 240 and 3840, each alone or as 390-dark");
   process.exit(2);
 }
 /** @type {Mode[]} */
-const MODES = [...new Set(widths)].flatMap((width) =>
-  [false, true].map((dark) => ({
+const MODES = widths.flatMap(({ width, schemes }) =>
+  schemes.map((dark) => ({
     name: `${width}-${dark ? "dark" : "light"}`,
     width,
     height: width < 768 ? (width >= 430 ? 956 : 844) : 1080,

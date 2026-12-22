@@ -2,6 +2,10 @@
 
 ## 0.1.9
 
+- `siyahi-shots --widths` takes a width in one scheme, `1440-light,390-dark`, for
+  a run that needs each layout and each scheme once. A width alone still runs in
+  both.
+
 - Sideways `BarChartCard` bars with `xTickDetail` now take the compact rows
   too: the row is as tall as its text (40px for a name and a one-line detail,
   was 72px, and 104px on a narrow card), each figure is written at its bar's
