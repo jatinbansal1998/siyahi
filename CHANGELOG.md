@@ -2,6 +2,16 @@
 
 ## 0.1.9
 
+- `DistributionBar` writes each part's name and figure on the part where they fit, on a
+  taller bar in a paler tint. The rest are listed under it, each over a line of its own
+  length where parts share a colour, as eight funds in green and red do.
+- `DataList` sets each label beside its value from 28rem wide, so the values line up. A
+  list in a box that shrinks to its content now needs a width.
+- `xScaleToggle` and `yScaleToggle` draw one Log scale switch at the end of the header's
+  row, in place of Linear and Log buttons. `useAxisScale` returns it as `control`
+  (was `buttons`).
+- Bars in a table look alike: a `DataBar`, a `Progress` and a `ToneProgress` there are a
+  tint inside a full-colour edge, as every other bar is.
 - In a table a `Delta` or `ChangeBar` is its figure alone, bad news in red and the
   rest plain, with no trend icon. It keeps its icon everywhere else. The light red
   is a shade deeper, to read at 4.5:1 on a selected row.

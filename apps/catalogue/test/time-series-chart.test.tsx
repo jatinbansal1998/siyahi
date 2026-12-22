@@ -363,13 +363,13 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     await card(0).getByRole("button", { name: "All" }).click();
   });
 
-  it("opens on the page's range and draws the first pane on a log axis when the reader picks Log", async () => {
-    await expect.poll(() => pressed(1)).toEqual(["1Y", "Linear"]);
+  it("opens on the page's range and draws the first pane on a log axis when the reader switches Log scale on", async () => {
+    await expect.poll(() => pressed(1)).toEqual(["1Y"]);
     await card(1).getByRole("button", { name: "All" }).click();
     await page.mouse.move(0, 0);
     await page.waitForTimeout(300);
     const linear = await pixels(1);
-    await card(1).getByRole("button", { name: "Log" }).click();
+    await card(1).getByRole("switch").click();
     await expect.poll(() => pixels(1)).not.toBe(linear);
   });
 

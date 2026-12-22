@@ -13,7 +13,7 @@
 // (chart-line-linear), since the Dell page draws measured samples as linear.
 // Siyahi edit: each line ends in a dot on its latest point.
 // Siyahi edit: yScale and yScaleToggle put the value axis on a log scale, with
-// Linear and Log buttons in the header (lib/chart-frame), for values that run
+// a Log scale switch in the header (lib/chart-frame), for values that run
 // from tiny to large.
 // Siyahi edit: each series is named at its line's end instead of in a legend
 // (lib/chart-marks), where the card is wide enough; quiet series (muted) draw

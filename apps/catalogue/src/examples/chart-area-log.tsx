@@ -25,7 +25,7 @@ export default function ChartAreaLogExample() {
   return (
     <AreaChartCard
       title="₹3.1 Cr managed a year after launch"
-      description="Linear shows the size today; Log shows the early months, when it grew fastest."
+      description="The size as it is today; on a log scale the early months show, when it grew fastest."
       action={
         <ToggleGroup defaultValue={["1Y"]} variant="outline" size="sm" aria-label="Range">
           <ToggleGroupItem value="6M">6M</ToggleGroupItem>

@@ -216,7 +216,7 @@ export interface ValueScaleProps {
    * On log the axis ticks at 1, 2 and 5 inside yDomain, if given, and yTicks is not used.
    */
   yScale?: AxisScale | undefined;
-  /** Linear and Log buttons for the value axis in the header, after the action, so a reader can switch. */
+  /** A Log scale switch for the value axis at the end of the header's row, after the action. */
   yScaleToggle?: boolean | undefined;
 }
 

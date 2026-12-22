@@ -1238,6 +1238,17 @@
       ]
     },
     {
+      "file": "agents/examples/distribution-bar-funds.tsx",
+      "components": [
+        "Card",
+        "CardContent",
+        "CardDescription",
+        "CardHeader",
+        "CardTitle",
+        "DistributionBar"
+      ]
+    },
+    {
       "file": "agents/examples/distribution-bar-tug.tsx",
       "components": [
         "Card",

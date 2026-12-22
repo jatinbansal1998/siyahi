@@ -1296,10 +1296,10 @@ export function ChartFrame<T extends object, K extends keyof T>({
         <CardTitle>{title}</CardTitle>
         {description && <CardDescription>{keepAmounts(description)}</CardDescription>}
         {stale && <StaleNote since={stale} />}
-        {(action || valueAxis.buttons) && (
+        {(action || valueAxis.control) && (
           <CardAction className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {action}
-            {valueAxis.buttons}
+            {valueAxis.control}
           </CardAction>
         )}
       </CardHeader>

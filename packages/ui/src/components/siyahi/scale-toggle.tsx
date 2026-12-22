@@ -1,46 +1,43 @@
 import { useId, useState, type ReactNode } from "react";
-import { ToggleGroup, ToggleGroupItem } from "@siyahi/ui/components/ui/toggle-group";
+import { Switch } from "@siyahi/ui/components/ui/switch";
 import type { AxisScale } from "@siyahi/ui/lib/ticks";
 
-/** Why Log is disabled when a value is at or below zero. */
+/** Why a log scale is off when a value is at or below zero. */
 export const LOG_BLOCKED = "Log needs every value above zero";
 
 export interface ScaleToggleProps {
-  /** The group's accessible name, such as "Share of book scale". */
+  /** Which scale the switch sets, for a screen reader, such as "Share of book scale". */
   label: string;
-  /** The axis' name shown before the buttons, for a card with a toggle on each axis. */
+  /** The axis' name shown before the switch, for a card with one on each axis. */
   caption?: string | undefined;
   value: AxisScale;
   onValueChange: (scale: AxisScale) => void;
-  /** Why log cannot draw this data, such as a value at or below zero: Log is disabled and this shows beside it. */
+  /** Why log cannot draw this data, such as a value at or below zero: the switch is disabled and this shows beside it. */
   logBlocked?: string | undefined;
 }
 
-/** Linear and Log buttons for one chart axis, in the header's toggle style. */
+/**
+ * One switch between a chart axis' linear and log scales. It stands at the end of the header's row, apart from the
+ * range and view toggles there, which pick what the chart shows rather than how it is drawn.
+ */
 export function ScaleToggle({ label, caption, value, onValueChange, logBlocked }: ScaleToggleProps) {
-  const reason = useId();
+  const id = useId();
   return (
-    <div data-slot="scale-toggle" className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {caption && <span className="text-xs text-muted-foreground">{caption}</span>}
-      <ToggleGroup
-        value={[value]}
-        // Pressing the selected scale again would leave none selected; keep it.
-        onValueChange={([next]) => next && onValueChange(next === "log" ? "log" : "linear")}
-        variant="outline"
-        size="sm"
-        // Joined into one segmented pair, so it reads apart from a range toggle beside it.
-        spacing={0}
-        aria-label={label}
-        aria-describedby={logBlocked ? reason : undefined}
-      >
-        <ToggleGroupItem value="linear">Linear</ToggleGroupItem>
-        <ToggleGroupItem value="log" disabled={logBlocked !== undefined}>
-          Log
-        </ToggleGroupItem>
-      </ToggleGroup>
-      {/* In view, not a hover title: a phone has no hover, and a disabled button takes no tap. */}
+    <div data-slot="scale-toggle" className="ms-auto flex flex-wrap items-center gap-x-2 gap-y-1">
+      <label className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Switch
+          size="sm"
+          checked={value === "log"}
+          onCheckedChange={(log) => onValueChange(log ? "log" : "linear")}
+          disabled={logBlocked !== undefined}
+          aria-describedby={logBlocked ? id : undefined}
+        />
+        {caption ? `${caption} on log` : "Log scale"}
+        <span className="sr-only">for {label}</span>
+      </label>
+      {/* In view, not a hover title: a phone has no hover, and a disabled switch takes no tap. */}
       {logBlocked && (
-        <span id={reason} className="text-xs text-muted-foreground">
+        <span id={id} className="text-xs text-muted-foreground">
           {logBlocked}
         </span>
       )}
@@ -51,23 +48,23 @@ export function ScaleToggle({ label, caption, value, onValueChange, logBlocked }
 export interface AxisScaleOptions extends Omit<ScaleToggleProps, "value" | "onValueChange"> {
   /** The page's scale: the first selection. */
   initial: AxisScale;
-  /** Show the buttons. */
+  /** Show the switch. */
   toggle: boolean;
 }
 
 /**
- * The scale an axis draws on, and its buttons when `toggle` is set. The page's scale is the first selection; after
+ * The scale an axis draws on, and its switch when `toggle` is set. The page's scale is the first selection; after
  * that the reader's pick holds. Log falls back to linear while `logBlocked` says why it cannot draw the data.
  */
-export function useAxisScale({ initial, toggle, ...buttons }: AxisScaleOptions): {
+export function useAxisScale({ initial, toggle, ...rest }: AxisScaleOptions): {
   scale: AxisScale;
-  buttons: ReactNode;
+  control: ReactNode;
 } {
   const [picked, setPicked] = useState(initial);
   const wanted = toggle ? picked : initial;
-  const scale = buttons.logBlocked ? "linear" : wanted;
+  const scale = rest.logBlocked ? "linear" : wanted;
   return {
     scale,
-    buttons: toggle ? <ScaleToggle {...buttons} value={scale} onValueChange={setPicked} /> : null,
+    control: toggle ? <ScaleToggle {...rest} value={scale} onValueChange={setPicked} /> : null,
   };
 }

@@ -40,7 +40,7 @@ export default function ScatterChartExample() {
   return (
     <ScatterChartCard
       title="Stores by size and growth"
-      description="Across is the store's share of sales, up its growth on last year. Log spreads out the small stores; Linear shows how far ahead the largest are."
+      description="Across is the store's share of sales, up its growth on last year. The log scale spreads out the small stores; without it you see how far ahead the largest are."
       action={<Badge variant="outline">This month</Badge>}
       points={stores}
       xLabel="Share of sales"
