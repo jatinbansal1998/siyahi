@@ -37,7 +37,7 @@
 // carries aria-pressed, the picked one takes an outline, and a disabled one
 // fades and cannot be picked.
 // Siyahi edit: `variant="blocks"` sets the figures as a page's headline: each on
-// a solid block (the headline orange, the text colour, a grey, in turn), the
+// a block (the first a solid orange, the rest open inside a hairline), the
 // blocks touching, the value large, no sparkline and no tone wash. The value's size
 // follows its block's width, so two blocks on a phone each fit a signed figure.
 // Siyahi edit: `variant="lead"` sets one figure as the number a page is about,
@@ -105,7 +105,8 @@ export interface MetricStripProps extends Omit<React.ComponentProps<typeof Card>
   onSelect?: ((label: string) => void) | undefined
   /**
    * "strip", the default: figures on the page with their sparklines. "blocks": the page's headline, two to four
-   * figures each on a solid block with a large value; it draws no sparkline and no tone, so mark an exception in a
+   * figures each in a block with a large value, the first, the figure that matters most, on solid orange and the rest
+   * open inside a hairline; it draws no sparkline and no tone, so mark an exception in a
    * strip below it. "lead": the number the page is about, the first figure, large in the text colour with no box,
    * and up to two supporting figures beside it; no sparkline and no tone. One headline per page, blocks or lead.
    */
@@ -264,7 +265,7 @@ function MetricStrip({
             <div
               className={cn(
                 "grid grid-cols-1",
-                strip ? "gap-6" : "gap-0",
+                strip ? "gap-6" : "gap-px p-px",
                 strip && columns === 4 ? STRIP_OF_FOUR : (COLUMNS[columns] ?? COLUMNS[8]),
               )}
               // The widest step lays the figures in one row of `columns`, so capping the row caps each figure. Blocks

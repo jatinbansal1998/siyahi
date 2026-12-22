@@ -16,6 +16,23 @@ function cells(rows: ChangeGridRow[], format?: "pct" | "money"): { text: string;
   );
 }
 
+/** Each cell's tint and text in a grid whose columns differ in size, a week's change beside a year's. */
+const drawnBy = (scale?: "grid" | "column") =>
+  [
+    ...renderToStaticMarkup(
+      <ChangeGrid
+        label="Change"
+        columns={["Week", "Year"]}
+        rows={[
+          { label: "North", values: [4_000, 900_000] },
+          { label: "South", values: [-2_000, -450_000] },
+        ]}
+        format="money"
+        scale={scale}
+      />,
+    ).matchAll(/data-slot="change-grid-cell"[^>]*style="background-color:([^"]*)"[^>]*>([^<]*)</g),
+  ].map(([, fill, text]) => [fill, text]);
+
 const bodyOrder = () => [...document.querySelectorAll("tbody tr > th")].map((th) => th.textContent);
 
 describe("ChangeGrid", () => {
@@ -41,6 +58,17 @@ describe("ChangeGrid", () => {
     ];
     expect([rise?.[1], rise?.[2]]).toEqual([heatFill("negative", 5), "+5.0%"]);
     expect([fall?.[1], fall?.[2]]).toEqual([heatFill("positive", 1), "−1.0%"]);
+  });
+
+  it('with scale="column", tints each column against its own largest and writes money in its own unit', () => {
+    // On one scale a week's change is the faintest tint, and a fraction of a lakh.
+    expect(drawnBy()[0]).toEqual([heatFill("positive", 1), "+₹0.04L"]);
+    expect(drawnBy("column")).toEqual([
+      [heatFill("positive", 5), "+₹4,000"],
+      [heatFill("positive", 5), "+₹9L"],
+      [heatFill("negative", 3), "−₹2,000"],
+      [heatFill("negative", 3), "−₹4.5L"],
+    ]);
   });
 
   it("marks a month with no figure — and a month with no change 0, both muted", () => {

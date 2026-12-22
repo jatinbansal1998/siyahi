@@ -142,12 +142,12 @@ describe("MetricStrip alignment", { timeout: 60_000 }, () => {
 });
 
 describe("a headline MetricStrip", { timeout: 60_000 }, () => {
-  it("sets each figure on a solid block, orange, the text colour, then grey, its words in the block's ink", async () => {
+  it("sets the first figure on orange in the block's ink, and leaves the rest open to the page", async () => {
     // An earlier test leaves the page on another route.
     await page.goto(page.url().replace(/#.*/, "#/blocks/metric-strip"));
     await page.getByRole("heading", { level: 1, name: "MetricStrip", exact: true }).waitFor();
     // Examples render as they near the viewport: scroll to this one's caption first.
-    await page.getByText("Three headline figures on solid blocks", { exact: false }).scrollIntoViewIfNeeded();
+    await page.getByText("Three headline figures in blocks", { exact: false }).scrollIntoViewIfNeeded();
     const headline = page.locator('[data-slot="metric-strip"][data-variant="blocks"]');
     await headline.waitFor();
     const drawn = await headline.locator('[data-slot="metric-strip-item"]').evaluateAll((els) =>
@@ -159,14 +159,14 @@ describe("a headline MetricStrip", { timeout: 60_000 }, () => {
     const token = (name: string) => themeColor(page, name);
     expect(drawn).toEqual([
       [await token("--headline"), await token("--headline-foreground")],
-      [await token("--foreground"), await token("--background")],
-      [await token("--headline-muted"), await token("--headline-muted-foreground")],
+      ["rgba(0, 0, 0, 0)", await token("--muted-foreground")],
+      ["rgba(0, 0, 0, 0)", await token("--muted-foreground")],
     ]);
-    // The blocks touch: no gap parts them.
+    // The blocks touch: only the pixel their hairline takes parts them.
     const boxes = await headline
       .locator('[data-slot="metric-strip-item"]')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
-    expect(Math.round((boxes[1]?.left ?? 0) - (boxes[0]?.right ?? 0))).toBe(0);
+    expect(Math.round((boxes[1]?.left ?? 0) - (boxes[0]?.right ?? 0))).toBe(1);
   });
 
   it("fits a ten-character change and its icon inside each block where three first sit side by side", async () => {

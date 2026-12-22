@@ -2,6 +2,20 @@
 
 ## 0.1.9
 
+- In a table a `Delta` or `ChangeBar` is its figure alone, bad news in red and the
+  rest plain, with no trend icon. It keeps its icon everywhere else. The light red
+  is a shade deeper, to read at 4.5:1 on a selected row.
+- A sortable column's arrow shows on the sorted column, on hover and on focus, and
+  faintly on a touchscreen, instead of on every column. In a number column it stands
+  before the name, so the name ends where its figures do.
+- A headline `MetricStrip` (`variant="blocks"`) puts only its first figure on orange
+  and leaves the rest open inside a hairline, so put the figure that matters most
+  first. The `--headline-muted` and `--headline-muted-foreground` tokens are gone.
+- Added `scale="column"` to `ChangeGrid`, which tints each column against its own
+  largest change.
+- A table row's own head (`<TableHead scope="row">`, and a `ChangeGrid` row's name)
+  reads in the page's face as written, not in a column head's small capitals.
+
 - Charts now measure their labels in the page's own face instead of counting 7px a
   character, which was the old mono's width and up to a third too wide: fewer
   names are cut or dropped, and the value axis is as wide as its figures. With

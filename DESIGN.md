@@ -15,7 +15,9 @@ a meaning:
   badges, toggles and focus stay monochrome. Charts keep their own five-hue
   palette, indigo first.
 - **Green and red** mean good news and bad. A signed figure is `Delta`: the figure in the text colour with its
-  `+` or `−`, and only a small trend icon in green or red. In plain text (labels, tooltips) write the sign with
+  `+` or `−`, and only a small trend icon in green or red. In a table, where a run of icons repeats what the signs
+  say, the same `Delta` is its figure alone: bad news in red, everything else plain, so the losses stand out of the
+  column. In plain text (labels, tooltips) write the sign with
   `signed(value, money)`; never
   colour a run of figures green and red. A rise is green unless the page says otherwise: for a cost, a debt or a
   fear gauge such as India VIX, `rise="bad"` on `Delta` (`rise: "bad"` on a `MetricStrip` item, which also
@@ -183,9 +185,10 @@ mono face and link colour, the title, one muted line saying what the page is,
 the actions at the right, and a hairline under it. One per page; no hero card.
 
 A page may lead with its two to four main figures as a headline, under the
-masthead: `MetricStrip` with `variant="blocks"`, each figure on a solid block
-(the headline orange, then the text colour, then a grey), touching, its value
-large and every word in the block's own ink. The value's size follows its
+masthead: `MetricStrip` with `variant="blocks"`, the figures in touching blocks,
+each value large. The first, the figure that matters most, stands on solid
+orange with every word in the block's own ink; the rest are open inside a
+hairline. So order them: orange points at one figure, not at a position. The value's size follows its
 block's width, so a change of ten characters with its icon (−₹1,42,600) fits
 two blocks side by side on a phone. It draws no sparkline and no tone, so an
 exception goes in a strip below it.
@@ -483,6 +486,8 @@ A number column is marked
 `data-numeric`, which right-aligns it, so figures line up by their units (the
 data table marks its number columns; a plain `TableCell` or `TableHead` takes
 the attribute). Row hairlines stay; never stripes, never column rules.
+Only the sorted column shows a sort arrow; another's shows on hover, or
+faintly on a touchscreen.
 
 - **A table is as wide as its columns**, up to its block, so each figure sits
   by its label rather than across a band of blank space; a wider table

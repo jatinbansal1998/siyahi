@@ -10,7 +10,8 @@ import { useDerivedColumnTitle } from "@siyahi/ui/components/registry/niko-table
 
 /**
  * A column header that sorts on one click, largest (or Z) first, as shadcn's
- * data table guide draws it: a ghost button with the direction's arrow. The
+ * data table guide draws it: a ghost button with the direction's arrow. An
+ * unsorted column's arrow shows on hover and focus, or faintly on a touchscreen. The
  * column menu takes two clicks for the same. Use it as a column's `header`:
  * `header: () => <DataTableSortHeader />`; the title defaults to `meta.label`.
  */
@@ -23,7 +24,7 @@ export function DataTableSortHeader<TData extends RowData>({ title }: { title?: 
     <DataTableColumnHeader>
       <Button variant="ghost" size="sm" className="-ml-2" onClick={() => column.toggleSorting(sorted !== "desc")}>
         {label}
-        <Icon aria-hidden="true" />
+        <Icon aria-hidden="true" data-slot={sorted ? "sort-icon" : "sort-icon-idle"} />
         {sorted && <span className="sr-only">, sorted {sorted === "asc" ? "ascending" : "descending"}</span>}
       </Button>
     </DataTableColumnHeader>

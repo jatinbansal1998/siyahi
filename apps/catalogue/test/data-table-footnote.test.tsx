@@ -1,8 +1,8 @@
-// Reads the catalogue's ChangeBar example in Chromium: the footnote's width follows the table's scroll container,
-// which happy-dom does not lay out.
+// Reads the catalogue's ChangeBar example in Chromium: the footnote's width follows the table's scroll container, and
+// a change's look in a table comes from the theme, neither of which happy-dom draws.
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { openCatalogue, type Catalogue } from "./catalogue";
+import { openCatalogue, themeColor, type Catalogue } from "./catalogue";
 
 let catalogue: Catalogue;
 let page: Page;
@@ -14,6 +14,26 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await catalogue?.close();
+});
+
+describe("a change in a table", { timeout: 60_000 }, () => {
+  it("is its figure alone, a loss in red and a gain plain, and fits a phone", async () => {
+    const container = page.getByRole("region", { name: "February against January" });
+    const changes = container.locator('td [data-slot="delta"]');
+    await changes.first().waitFor();
+    const drawn = await changes.evaluateAll((els) =>
+      els.map((el) => ({
+        loss: el.textContent?.startsWith("−") ?? false,
+        color: getComputedStyle(el).color,
+        icon: getComputedStyle(el.querySelector("svg")!).display,
+      })),
+    );
+    expect(drawn.filter(({ loss }) => loss)).toHaveLength(2);
+    const [loss, plain] = [await themeColor(page, "--negative"), await themeColor(page, "--foreground")];
+    for (const change of drawn) expect(change).toEqual({ ...change, color: change.loss ? loss : plain, icon: "none" });
+    // The figure is what the row is for: it ran past the edge while each change carried an icon.
+    expect(await container.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+  });
 });
 
 describe("DataTableFootnote", { timeout: 60_000 }, () => {

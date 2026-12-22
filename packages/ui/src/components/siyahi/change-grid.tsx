@@ -48,8 +48,13 @@ export interface ChangeGridProps {
   format?: "pct" | "money" | undefined;
   /** Writes a figure's size (the grid adds + or −); overrides `format`, e.g. `(v) => fixed(v, 2)` for a correlation matrix. */
   valueFormatter?: ((value: number) => string) | undefined;
-  /** The change that takes the deepest tint, as a size. Defaults to the grid's largest, totals aside. */
+  /** The change that takes the deepest tint, as a size. Defaults to the largest in `scale`, totals aside. */
   range?: number | undefined;
+  /**
+   * What a cell's tint, and an amount's unit, is read against: "grid", the default, compares every cell; "column" each
+   * column by its own largest change, for columns on scales of their own, such as a week's return beside a year's.
+   */
+  scale?: "grid" | "column" | undefined;
   /** Whether a rise is good news, the default, or bad, as for costs or debt: "bad" tints a rise red and a fall green. */
   rise?: "good" | "bad" | undefined;
   /** Heads the total column, which draws when any row or the footer has a total. */
@@ -80,6 +85,10 @@ interface SortState {
 /** A figure the grid can draw: anything that is not a finite number, NaN included, is no figure at all. */
 const known = (value: number | null | undefined): number | null =>
   value != null && Number.isFinite(value) ? value : null;
+
+/** The largest change by size, 0 where there is none. */
+const largest = (values: readonly (number | null | undefined)[]): number =>
+  Math.max(0, ...values.map((value) => Math.abs(known(value) ?? 0)));
 
 /**
  * Unpin the sticky first column when it exceeds 45% of the scroll container's width, leaving a margin under
@@ -113,6 +122,7 @@ export function ChangeGrid({
   format = "pct",
   valueFormatter,
   range,
+  scale = "grid",
   rise = "good",
   totalLabel = "Total",
   statusLabel = "Status",
@@ -173,21 +183,28 @@ export function ChangeGrid({
     });
   };
 
-  const sizes = rows.flatMap(({ values }) => values.flatMap((value) => known(value) ?? []).map(Math.abs));
-  const deepest = known(range) ?? Math.max(0, ...sizes);
-  const size = valueFormatter ?? (format === "money" ? (value: number) => f.moneyCompact(value, deepest) : f.pct);
-  const write = (value: number | null) => (value === null ? "—" : signed(value, size));
-  const tint = (value: number | null) =>
-    value === null || signOf(value, size) === 0 ? heat(0, deepest) : heat(rise === "bad" ? -value : value, deepest);
+  const gridLargest = largest(rows.flatMap(({ values }) => values));
+  const columnLargest = columns.map((_, index) => largest(rows.map(({ values }) => values[index])));
+  /** The change that takes the deepest tint among a column's cells, and sets an amount's unit there. */
+  const deepestFor = (key: SortKey) =>
+    known(range) ?? (scale === "column" && key !== "total" ? (columnLargest[key] ?? gridLargest) : gridLargest);
+  const sizeFor = (key: SortKey) =>
+    valueFormatter ?? (format === "money" ? (value: number) => f.moneyCompact(value, deepestFor(key)) : f.pct);
+  const write = (value: number | null, key: SortKey) => (value === null ? "—" : signed(value, sizeFor(key)));
+  const tint = (value: number | null, key: SortKey) => {
+    const deepest = deepestFor(key);
+    if (value === null || signOf(value, sizeFor(key)) === 0) return heat(0, deepest);
+    return heat(rise === "bad" ? -value : value, deepest);
+  };
   const allRows = [...(headerRows ?? []), ...rows, footer];
   const totals = allRows.some((row) => row?.total !== undefined);
   const hasStatus = allRows.some((row) => row?.status !== undefined);
   const stickyClass = pinned ? "sticky left-0 bg-card" : undefined;
 
   // A total or benchmark reference row sits on a different scale from the tinted cells, so it takes no tint.
-  const untinted = (key: string, value: number | null | undefined) => (
+  const untinted = (key: SortKey, value: number | null | undefined) => (
     <TableCell key={key} className="text-right font-mono font-medium tabular-nums">
-      {write(known(value))}
+      {write(known(value), key)}
     </TableCell>
   );
 
@@ -210,7 +227,7 @@ export function ChangeGrid({
       >
         <Button variant="ghost" size="sm" className="-mr-2" onClick={() => toggleSort(key)}>
           {title}
-          <Icon aria-hidden="true" />
+          <Icon aria-hidden="true" data-slot={direction ? "sort-icon" : "sort-icon-idle"} />
           {direction && <span className="sr-only">, sorted {direction === "asc" ? "ascending" : "descending"}</span>}
         </Button>
       </TableHead>
@@ -245,18 +262,18 @@ export function ChangeGrid({
               index === headerRows.length - 1 && "[&>*]:border-b [&>*]:border-border",
             )}
           >
-            <TableHead scope="row" className={cn(stickyClass, "font-medium")}>
+            <TableHead scope="row" className={stickyClass}>
               {row.label}
             </TableHead>
             {hasStatus && statusCell(row.status)}
-            {columns.map((column, colIndex) => untinted(column, row.values[colIndex]))}
+            {columns.map((_, column) => untinted(column, row.values[column]))}
             {totals && untinted("total", row.total)}
           </TableRow>
         ))}
         {displayedRows.map((row) => (
           <TableRow key={row.key ?? row.label} className="border-0 hover:bg-transparent">
             {/* The row's label stays in view while scrolling unless it takes over half a narrow container. */}
-            <TableHead scope="row" className={cn(stickyClass, "font-medium")}>
+            <TableHead scope="row" className={stickyClass}>
               {row.label}
             </TableHead>
             {hasStatus && statusCell(row.status)}
@@ -270,9 +287,9 @@ export function ChangeGrid({
                     "rounded-sm text-right font-mono tabular-nums",
                     value === null && "text-muted-foreground",
                   )}
-                  style={{ backgroundColor: tint(value) }}
+                  style={{ backgroundColor: tint(value, index) }}
                 >
-                  {write(value)}
+                  {write(value, index)}
                 </TableCell>
               );
             })}
@@ -283,11 +300,11 @@ export function ChangeGrid({
       {footer && (
         <TableFooter className="bg-transparent">
           <TableRow className="border-0 hover:bg-transparent">
-            <TableHead scope="row" className={cn(stickyClass, "font-medium")}>
+            <TableHead scope="row" className={stickyClass}>
               {footer.label}
             </TableHead>
             {hasStatus && statusCell(footer.status)}
-            {columns.map((column, index) => untinted(column, footer.values[index]))}
+            {columns.map((_, column) => untinted(column, footer.values[column]))}
             {totals && untinted("total", footer.total)}
           </TableRow>
         </TableFooter>
