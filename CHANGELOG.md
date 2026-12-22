@@ -57,6 +57,7 @@
   to hold its 44px triggers, which stuck 6px out above and below the 32px row.
 - `siyahi-shots` fails a short row that scrolls sideways and can also be
   dragged up and down by a few pixels, naming the row.
+- `siyahi-shots` fails a chart or table that runs past its box with no fade to say so.
 
 - Sideways `BarChartCard` bars with one line of text a row now sit at a
   table's row pitch: the chart is as tall as its rows (28px each, 36px where

@@ -49,7 +49,7 @@ flex placement) and nothing else; `Collapsible` and `CollapsibleContent`, which
 draw nothing of their own, may also take spacing. Put anything else on a plain
 element inside or around the component: `<CardContent><div className="flex
 flex-col gap-4">`, `<TableCell><span className="font-mono">`,
-`<div className="rounded-lg border"><Command>`. Body text is already
+`<div className="border"><Command>`. Body text is already
 `tabular-nums`, so cells need no class for it.
 
 A Vite+ or ESLint config can spread every rule at once:
@@ -235,7 +235,9 @@ each width runs in light and dark, or only in the scheme it names, as in
 `--widths 1440-light,390-dark`. The check also rejects a scrolling table whose
 frozen columns occupy more than half its available width, and any visible heading
 or card description squeezed narrower than 160px across three or more lines inside
-a wider block. A short row that scrolls sideways (tabs, a toolbar of toggles) fails
+a wider block. A chart or a table wider than its box fails unless the box fades at
+its edge (a `mask-image`, as Siyahi's tables and charts have), since a phone draws
+no scrollbar to say that more is a swipe away. A short row that scrolls sideways (tabs, a toolbar of toggles) fails
 when it can also be dragged up and down by a few pixels, as it can when a control's
 44px tap area on a touchscreen is taller than the row: give the row
 `overflow-y: hidden`.
