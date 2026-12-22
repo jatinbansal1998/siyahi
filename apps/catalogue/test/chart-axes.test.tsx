@@ -1,5 +1,6 @@
 // Stacking, axes, reference lines, curves and selection.
 import { describe, expect, it } from "vite-plus/test";
+import { openCatalogue } from "./catalogue";
 import { card, center, page, q1Lefts, quarterLines, settled, show, tooltipAt, useChartPage } from "./chart-page";
 
 useChartPage();
@@ -117,6 +118,21 @@ describe("chart cards", { timeout: 60_000 }, () => {
     for (const top of tops) expect(Math.abs(top - plot.y)).toBeLessThanOrEqual(1);
     const chip = chart.locator(".recharts-legend-wrapper .rounded-\\[2px\\]");
     expect(await chip.evaluate((el) => (el as HTMLElement).style.backgroundColor)).toBe("var(--negative)");
+  });
+
+  // Recharts measures a label once, before the fonts of a page opened directly have loaded, and wrapped by that.
+  it("writes an amount in crore on one line of the value axis, on a page opened directly", async () => {
+    const direct = await openCatalogue("data/area-chart");
+    try {
+      const ticks = direct.page.locator(".recharts-yAxis-tick-labels text", { hasText: "Cr" });
+      await ticks.first().waitFor();
+      await direct.page.evaluate(() => document.fonts.ready);
+      const lines = await ticks.evaluateAll((els) => els.map((el) => el.querySelectorAll("tspan").length));
+      expect(lines.length).toBeGreaterThan(2);
+      expect(new Set(lines)).toEqual(new Set([1]));
+    } finally {
+      await direct.close();
+    }
   });
 
   it("a fixed y domain and ticks hold the value axis at 0 to 100%", async () => {
