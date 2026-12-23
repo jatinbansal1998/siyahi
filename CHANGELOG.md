@@ -2,6 +2,11 @@
 
 ## 0.1.9
 
+- Faster rendering, hover, pan, resize, scroll and toggle interactions across charts, tables,
+  heatmaps, sparklines and the app shell: `Sparkline` now draws direct SVG paths instead of
+  mounting a Recharts instance per tile, shared text/number formatters cache `Intl` instances
+  and style reads, chart and table hot paths skip redundant redraws and layout scans, interactive
+  controls transition visual properties only, and horizontal/overlay scrollers contain overscroll.
 - `PageToc` takes `placement="bar"` too, in place of `className="top-12"`: the index is part of
   the `AppShell`'s bar from the top of the page, so the two can't move apart as it scrolls.
 - `FloatingBar` takes `placement="bar"`, which makes a page's control strip part of an `AppShell`'s
