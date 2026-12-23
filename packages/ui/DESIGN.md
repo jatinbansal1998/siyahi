@@ -450,8 +450,9 @@ from the catalogue.
   compare the hovered category with the ones beside it.
 - **A name on a mark is never on hover alone**: a phone has no hover. A
   scatter chart names every dot it has room for and writes the few left over
-  under the plot; a treemap's tiles too small for their name and figure are
-  written out under the map, many of them as what fell and rose most.
+  under the plot; a treemap's tiles too small for their whole name and figure
+  are written out under the map, many of them as what fell and rose most. A name
+  is never cut short on a mark: "BAJAJ…" could be any of three.
 - **A label never hides data.** It stands clear of the marks, its own trail
   and other marks' lines: a level's name sits at the end of its line where the
   price is not. One that only repeats the axis ("50%" at 50%) is left out.
@@ -484,7 +485,8 @@ from the catalogue.
   lowercase words at its right end, at the plot's foot; with a price range it is a
   box with a hairline edge, such as an opening range. A trade's entry and
   exit are arrows at their bars (a candle's `marker`, "in" and "out"), not
-  rules across the plot. A running total that changes only on some days
+  rules across the plot; where arrows stand closer than their words, only the one
+  at the crosshair writes its word, so say on the page what up and down mean. A running total that changes only on some days
   steps (`curve: "step"`): a slope between two days would show a change on
   days nothing happened. Intraday bars over several days get a hairline at
   each new day, drawn by the chart, since bars sit side by side whatever the

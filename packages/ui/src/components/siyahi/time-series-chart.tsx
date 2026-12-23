@@ -39,8 +39,10 @@ import {
   type ThemedChart,
   type TimedValue,
 } from "@siyahi/ui/lib/lightweight-chart";
+import { textWidth } from "@siyahi/ui/lib/fit-text";
 import { pct, signed } from "@siyahi/ui/lib/format";
 import { defaultLocale, type SiyahiLocale } from "@siyahi/ui/lib/locale";
+import { wordsWithRoom } from "@siyahi/ui/lib/marks-room";
 import type { AxisScale } from "@siyahi/ui/lib/ticks";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
 
@@ -569,6 +571,9 @@ class Drawing {
   private readonly rules: [ISeriesApi<SeriesType>, IPriceLine][][];
   /** Each line's labelled points, by pane then by place in the pane. */
   private readonly marks: ISeriesMarkersPluginApi<Time>[][];
+  /** What `marks` draws, every word written, and which of a candle's words the last drawing left out. */
+  private marked: ReturnType<typeof marks>[][] = [];
+  private unwritten = "";
   private readonly trendLines: ChartTrendLines[];
   private readonly periods: ChartPeriods[];
   private readonly dividers: ChartDividers[];
@@ -675,7 +680,11 @@ class Drawing {
       lines[0]?.attachPrimitive(pane);
       return pane;
     });
-    chart.subscribeCrosshairMove((param) => onValues(this.read(param)));
+    chart.subscribeCrosshairMove((param) => {
+      onValues(this.read(param));
+      this.writeMarks(param.time);
+    });
+    chart.timeScale().subscribeSizeChange(() => this.writeMarks());
     // The view also changes when the chart frames a range, takes new data or resizes; only a change the reader's
     // own hand is behind makes it theirs.
     const touch = (event: Event) => {
@@ -685,6 +694,7 @@ class Drawing {
     gestures.forEach((gesture) => element.addEventListener(gesture, touch, { passive: true }));
     this.stopListening = () => gestures.forEach((gesture) => element.removeEventListener(gesture, touch));
     chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+      this.writeMarks();
       this.onRangeChanges(this.readRangeChanges());
       if (this.held || performance.now() - this.touched > GESTURE_MS) return;
       this.held = true;
@@ -879,8 +889,8 @@ class Drawing {
       const { series, levels = [], trendLines = [] } = pane;
       series.forEach((item, s) => {
         this.lines[p]?.[s]?.applyOptions(seriesColors(item, color));
-        this.marks[p]?.[s]?.setMarkers(this.hidden.has(item.label) ? [] : marks(item, color));
       });
+      this.marked[p] = series.map((item) => (this.hidden.has(item.label) ? [] : marks(item, color)));
       const reserve = paneLegendReserve(p, series, this.width);
       this.notes[p]?.set(notes(this.panes, this.events, p), muted, reserve);
       this.trendLines[p]?.set(
@@ -923,6 +933,33 @@ class Drawing {
       });
       this.levelLabels[p]?.set(names, halo, reserve);
     });
+    this.writeMarks(undefined, true);
+  }
+
+  /**
+   * Draws the marks. Where a candle's arrows stand closer than their words, as five years of trades do, they go
+   * without: only the arrow at the crosshair says its word, and zooming in brings the rest back.
+   */
+  private writeMarks(at?: Time, repaint = false) {
+    if (this.removed) return;
+    const timeScale = this.themed.chart.timeScale();
+    const under = at === undefined ? undefined : timeSeconds(at);
+    const drawn = this.marked.map((lines, p) =>
+      lines.map((all, s) => {
+        if (this.kinds[p]?.[s] !== "candlestick") return all;
+        const room = wordsWithRoom(
+          all.map(({ time, text }) => ({
+            x: timeScale.timeToCoordinate(time),
+            width: textWidth(text, { face: "mono" }),
+          })),
+        );
+        return all.map((mark, i) => (room[i] || timeSeconds(mark.time) === under ? mark : { ...mark, text: "" }));
+      }),
+    );
+    const unwritten = JSON.stringify(drawn.map((lines) => lines.map((all) => all.map(({ text }) => text === ""))));
+    if (!repaint && unwritten === this.unwritten) return;
+    this.unwritten = unwritten;
+    drawn.forEach((lines, p) => lines.forEach((all, s) => this.marks[p]?.[s]?.setMarkers(all)));
   }
 
   /**

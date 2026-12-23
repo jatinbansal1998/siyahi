@@ -127,6 +127,21 @@ describe("Treemap", () => {
     expect(slim?.querySelector("text")).toBeNull();
   });
 
+  it("leaves a name its tile cannot hold whole to the list under the map, never cutting it short", async () => {
+    const long = "A NAME NO TILE OF THIS WIDTH CAN HOLD AT EITHER SIZE, HOWEVER THE BROWSER SETS ITS LETTERS";
+    await render({
+      height: 300,
+      items: [
+        { name: "BIG", weight: 700, change: 0.01 },
+        { name: long, weight: 300, change: 0.02 },
+      ],
+    });
+    const wide = tiles().find((t) => t.getAttribute("aria-label")?.startsWith(long));
+    expect(Number(wide?.getAttribute("width"))).toBeGreaterThan(56);
+    expect(wide?.querySelector("text")).toBeNull();
+    expect(written()?.textContent).toContain(long);
+  });
+
   it("writes out under the map each tile too small for its name and change, so a phone reads it without hovering", async () => {
     await render({
       height: 300,

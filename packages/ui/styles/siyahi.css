@@ -697,9 +697,10 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
   text-transform: inherit;
 }
 /*
- * A sort header's arrow says something only on the sorted column. An unsorted one's keeps its place and shows on hover
- * and focus, or faintly on a touchscreen, which has no hover to find it with. A number column's arrow stands before
- * the name, so the name ends where its figures do.
+ * A sort header's arrow says something only on the sorted column. An unsorted one's shows on hover and focus, or
+ * faintly on a touchscreen, which has no hover to find it with. A number column's arrow stands before the name, so the
+ * name ends where its figures do. An unsorted text column's stands after everything in the header, out of the flow, so
+ * the space it needs only on hover is no gap between the name and its help icon.
  */
 [data-slot="sort-icon-idle"] {
   opacity: 0;
@@ -708,6 +709,16 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
   }
   @media (hover: none) {
     opacity: 0.5;
+  }
+}
+@media (hover: hover) {
+  [data-slot="table-head"]:not([data-numeric]) > :has([data-slot="sort-icon-idle"]) {
+    position: relative;
+    width: fit-content;
+    & [data-slot="sort-icon-idle"] {
+      position: absolute;
+      inset-inline-start: 100%;
+    }
   }
 }
 [data-slot="table-head"][data-numeric] [class~="group/button"]:has(> [data-slot^="sort-icon"]) {

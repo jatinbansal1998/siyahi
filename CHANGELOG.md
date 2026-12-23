@@ -4,6 +4,10 @@
 
 - Added `PeriodStepper`: an arrow to the period before, one to the period after, and the whole
   list behind the period's name.
+- A `Treemap` writes a tile's name whole, a size smaller where that makes it fit, or leaves
+  it to the list under the map; it no longer cuts one to "BAJAJ…". On a candlestick, arrows
+  closer than their words go without them, but for the one at the crosshair. The space an
+  unsorted column's arrow needs on hover no longer parts a heading from its help icon.
 - Tables look the same in Safari as in Chrome. A `DataTable` that needs two thirds of its
   block fills it there too, row lines are one shade, and the line under the column heads
   runs across a pinned column. A row's line is now drawn by its cells, so a border class

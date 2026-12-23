@@ -14,6 +14,19 @@ const example = (file: string) =>
   catalogue.page.locator('[data-slot="example"]', { hasText: `examples/${file}.tsx` }).first();
 
 describe("a table's craft", { timeout: 60_000 }, () => {
+  it("keeps the arrow an unsorted column shows on hover out of its heading, so a help icon sits by the name", async () => {
+    const table = example("data-table").locator('[data-slot="table"]').first();
+    await table.waitFor();
+    const gaps = await table.evaluate((el) =>
+      [...el.querySelectorAll('thead th:not([data-numeric]) [data-slot="sort-icon-idle"]')].map(
+        (icon) =>
+          icon.getBoundingClientRect().left - icon.closest("th")!.firstElementChild!.getBoundingClientRect().right,
+      ),
+    );
+    expect(gaps.length).toBeGreaterThan(0);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(-0.5);
+  });
+
   it("starts a sortable column's name where its cells start, and ends a number's where they end", async () => {
     const table = example("data-table").locator('[data-slot="table"]').first();
     await table.waitFor();
