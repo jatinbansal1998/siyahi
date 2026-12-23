@@ -23,6 +23,8 @@
   is, in the bar where it has room; `PageIntro` is a page's first line, with "How to read
   this page" for its terms. An app that uses it drops its own bar, sidebar setup and
   gutters.
+- Added `FlowChartCard`, a chart of where money or orders went (a Sankey diagram): a band from
+  each source to each target, whose amount a hover or a tap writes over the chart.
 - `siyahi-shots` also shoots at 768px by default, a tablet held upright, where a sidebar
   leaves a page the least room beside it. A page that passed may now fail there.
 - A row of tabs or toggles that does not fit scrolls sideways on one line and fades where
