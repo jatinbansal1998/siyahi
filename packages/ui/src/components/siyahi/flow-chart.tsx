@@ -59,6 +59,10 @@ const NODE = 8;
 const LABEL = 32;
 const LABEL_GAP = 8;
 
+// The theme sets figures in tabular digits, which a canvas cannot measure: every digit as wide as a zero stands for
+// them, or a label such as "₹15.3L · 33%" ran a pixel past the chart's edge.
+const labelWidth = (text: string) => textWidth(text.replaceAll(/\d/g, "0"));
+
 const same = (a: FlowPick | null, b: FlowPick) => a !== null && a.from === b.from && a.to === b.to;
 const covers = (pick: FlowPick, band: FlowItem) =>
   (pick.from === undefined || pick.from === band.from) && (pick.to === undefined || pick.to === band.to);
@@ -98,7 +102,7 @@ export function FlowChartCard({
   const targetNote = ({ value }: FlowNode) => `${format(value)} · ${pct(value / total, 0)}`;
   // Each column of names is as wide as its widest, 38% of the chart at most, so a phone's bands keep a quarter of it.
   const columnWidth = (texts: readonly string[]) =>
-    Math.min(Math.ceil(Math.max(0, ...texts.map((text) => textWidth(text)))) + LABEL_GAP, Math.floor(width * 0.38));
+    Math.min(Math.ceil(Math.max(0, ...texts.map(labelWidth))) + LABEL_GAP, Math.floor(width * 0.38));
   const measure = () => [
     columnWidth(sources.flatMap((node) => [node.name, format(node.value)])),
     columnWidth(targets.flatMap((node) => [node.name, targetNote(node)])),
