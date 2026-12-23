@@ -173,7 +173,7 @@ export const blocks: Page = {
       rules: [
         "Say how fresh the page is with PageFacts: it sits in the bar where there is room, else where the page puts it.",
         "Open the page with PageIntro: one line, and How to read this page for its terms.",
-        "The bar is 48px, so a page's own sticky strip sits at top-12.",
+        'A page\'s own control strip is a FloatingBar with placement="bar": it becomes part of the bar and stays put with it.',
         "The code below is this catalogue's shell.",
       ],
       body: <Code>{shellSource ?? ""}</Code>,

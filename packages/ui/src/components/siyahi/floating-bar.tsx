@@ -1,6 +1,8 @@
 import { Toolbar } from "@base-ui/react/toolbar";
 import { cn } from "cn";
-import { Children, isValidElement, type ReactNode } from "react";
+import { Children, isValidElement, useContext, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { AppBarStripSlot } from "@siyahi/ui/lib/app-bar-strip-slot";
 
 export interface FloatingBarRowProps {
   /** What the row's controls set, such as "Horizon" or "View", before them in small mono capitals. */
@@ -58,18 +60,19 @@ export interface FloatingBarProps {
   /**
    * "foot" floats the bar near the foot of the viewport, over the page. "top" docks it as a strip across the head of
    * its container, under the page's tabs: it sticks there as the reader scrolls and covers no block, so use it where
-   * the page's charts carry labels at their feet. "foot" by default.
+   * the page's charts carry labels at their feet. "bar" makes it part of an AppShell's bar, for a strip that changes
+   * the whole page; outside an AppShell it is "top". "foot" by default.
    */
-  placement?: "foot" | "top" | undefined;
-  /** Layout only, such as `bottom-6`, `fixed inset-x-4 bottom-4`, or `top-12` under a page's own sticky header. */
+  placement?: "foot" | "top" | "bar" | undefined;
+  /** Layout only, such as `bottom-6` or `fixed inset-x-4 bottom-4`. */
   className?: string | undefined;
 }
 
 /**
  * A sticky control bar for what changes the whole page, such as its scope or timeframe: it floats near the foot of
  * the viewport as the reader scrolls a long page, then settles at the end of its container without covering the last
- * block, or docks across the container's head (`placement="top"`). Its controls sit in one row, or in several
- * `FloatingBarRow`s that stick together.
+ * block, docks across the container's head (`placement="top"`), or sits in the app's own bar (`placement="bar"`). Its
+ * controls sit in one row, or in several `FloatingBarRow`s that stick together.
  */
 export function FloatingBar({
   "aria-label": ariaLabel,
@@ -80,7 +83,9 @@ export function FloatingBar({
   className,
 }: FloatingBarProps) {
   const rows = Children.toArray(children).some((child) => isValidElement(child) && child.type === FloatingBarRow);
-  return (
+  const strip = useContext(AppBarStripSlot);
+  const inBar = placement === "bar" && strip !== undefined;
+  const bar = (
     <Toolbar.Root
       aria-label={ariaLabel}
       aria-controls={ariaControls}
@@ -89,14 +94,17 @@ export function FloatingBar({
       // Labels take their widest, controls the rest.
       style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}
       className={cn(
-        "sticky z-10 grid max-w-full items-center",
-        placement === "top"
-          ? "top-0 w-full border-b bg-background py-0.5"
-          : "bottom-4 mx-auto w-fit border bg-popover px-1 text-popover-foreground",
+        "grid max-w-full items-center",
+        // In the app's bar it neither sticks nor draws an edge: the bar does both.
+        inBar && "w-full py-0.5",
+        !inBar && placement !== "foot" && "sticky top-0 z-10 w-full border-b bg-background py-0.5",
+        placement === "foot" && "sticky bottom-4 z-10 mx-auto w-fit border bg-popover px-1 text-popover-foreground",
         className,
       )}
     >
       {rows ? children : <FloatingBarRow label={label}>{children}</FloatingBarRow>}
     </Toolbar.Root>
   );
+  if (!inBar) return bar;
+  return strip && createPortal(bar, strip);
 }

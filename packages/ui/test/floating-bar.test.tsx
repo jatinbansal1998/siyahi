@@ -81,6 +81,16 @@ describe("FloatingBar", () => {
     expect(head?.className).not.toContain("bottom-4");
   });
 
+  it("docks where it stands with placement bar outside an AppShell", async () => {
+    await mount(
+      <FloatingBar aria-label="Head" placement="bar">
+        <span>1M</span>
+      </FloatingBar>,
+    );
+    const bar = document.querySelector<HTMLElement>('[data-slot="floating-bar"]');
+    expect(bar?.className.split(" ")).toEqual(expect.arrayContaining(["sticky", "top-0", "border-b"]));
+  });
+
   it("gives each FloatingBarRow its own label and scrolling strip, and wraps plain children in one", async () => {
     await mount(
       <FloatingBar aria-label="Page controls" label="ignored beside rows">

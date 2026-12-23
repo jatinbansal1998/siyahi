@@ -54,7 +54,12 @@ describe("catalogue families", { timeout: 60_000 }, () => {
     const cardLinks = await page
       .locator('[data-slot="app-page"] a[href^="#/pages/"]')
       .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-    expect(cardLinks).toEqual(["#/pages/market-close", "#/pages/portfolio", "#/pages/instrument"]);
+    expect(cardLinks).toEqual([
+      "#/pages/market-close",
+      "#/pages/portfolio",
+      "#/pages/instrument",
+      "#/pages/page-controls",
+    ]);
     expect(await page.locator('[data-slot="family-preview"], [data-slot="example"]').count()).toBe(0);
   });
 

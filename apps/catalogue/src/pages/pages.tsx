@@ -62,5 +62,22 @@ export const pages: Page = {
         },
       ],
     },
+    {
+      id: "page-controls",
+      title: "Page controls",
+      lead: "A page whose horizon changes every block on it, so its control sits in the app's own bar and stays there as the page scrolls.",
+      imports: ["FloatingBar", "ToggleGroup", "ToggleGroupItem"],
+      rules: [
+        'Inside an AppShell the strip takes placement="bar". The page writes it first among its blocks, and AppShell draws it under the page\'s name.',
+        "One strip a page, of two rows at most: on a phone each row takes 44px of the screen for good. A page with a strip has no PageToc, which would stick behind it.",
+      ],
+      examples: [
+        {
+          name: "floating-bar-app",
+          caption:
+            "Three indices' yearly return, with made-up figures. The horizon is in the bar at the top of this catalogue page.",
+        },
+      ],
+    },
   ],
 };
