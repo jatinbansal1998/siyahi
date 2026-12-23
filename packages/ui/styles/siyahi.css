@@ -895,6 +895,20 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
   border-inline-end: 1px solid var(--sidebar-border);
 }
 
+/*
+ * The sidebar collapses and expands in one step. shadcn slides it and the page's edge for 200ms, so every chart on the
+ * page lays out again on each frame: a page of charts was blocked for 280 to 460ms of a toggle, and is for 60 to 115ms
+ * now. The sidebar's own parts go with the edge, as one still sliding shows from under an app's sticky header.
+ */
+:is(
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"],
+  [data-slot="sidebar-group-label"],
+  [data-slot="sidebar-menu-button"]
+) {
+  transition: none;
+}
+
 /* Touch targets follow input capability, including touch laptops. */
 @media (pointer: coarse) {
   :is(

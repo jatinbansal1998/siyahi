@@ -513,4 +513,8 @@ faintly on a touchscreen.
 The sidebar is parted from the page by a hairline on its page-side edge, its
 group labels are small capitals and its rows keep shadcn's 32px height. Multiple
 sections use `navGroups`, parted by a hairline only when collapsed to icons.
+`SidebarToggle` opens and closes it, its icon and name saying which. The header
+opens on a square mark (32px), since collapsed there is no room for a word. Under
+1024px it starts collapsed (`defaultSidebarOpen`), so a tablet gives the page the
+room.
 Everything else stays as shadcn draws it.

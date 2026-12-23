@@ -51,7 +51,9 @@ export interface AppSidebarProps extends Optional<React.ComponentProps<typeof Si
 // browser's bars shown, so on a phone in landscape it stopped short of the
 // bottom once Safari hid its bars. h-auto lets its inset-y-0 size it.
 // Siyahi edit: when collapsed to icons, group labels hide (-mt-8 opacity-0), so
-// a hairline separator parts multiple groups only in icon-collapsed mode.
+// a hairline separator parts multiple groups only in icon-collapsed mode. Its own
+// data-horizontal:w-auto outranks Separator's full width, which with the margin ran
+// it past the strip's right edge.
 export function AppSidebar({ navMain, navLabel, navGroups, header, teams, projects, user, collapsible = "icon", className, ...props }: AppSidebarProps) {
   const groups = navGroups ?? (navMain ? [{ label: navLabel, items: navMain }] : [])
   return (
@@ -66,7 +68,7 @@ export function AppSidebar({ navMain, navLabel, navGroups, header, teams, projec
       <SidebarContent>
         {groups.map((group, index) => (
           <React.Fragment key={group.label ?? index}>
-            {index > 0 && <SidebarSeparator className="hidden group-data-[collapsible=icon]:block" />}
+            {index > 0 && <SidebarSeparator className="hidden group-data-[collapsible=icon]:block data-horizontal:w-auto" />}
             <NavMain items={group.items} label={group.label} />
           </React.Fragment>
         ))}

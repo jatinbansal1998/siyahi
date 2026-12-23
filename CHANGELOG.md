@@ -2,6 +2,16 @@
 
 ## 0.1.9
 
+- Added `SidebarToggle`, the button for `AppSidebar`: its icon and name say whether a press
+  collapses or expands it. Use it in place of `SidebarTrigger`.
+- The collapsed `AppSidebar` marks the group that holds the open page, and a press on a
+  group's icon opens the sidebar on that group; before, it did nothing. The hairline
+  between groups no longer runs past the strip's edge.
+- The sidebar collapses and expands in one step instead of a 200ms slide, so a page's
+  charts lay out once rather than on every frame, which blocked a page of them for up
+  to 460ms.
+- `defaultSidebarOpen` starts the sidebar as icons in a window under 1024px, so a tablet
+  held upright gives the page 720px instead of 512px.
 - `DistributionBar` writes each part's name and figure on the part where they fit, on a
   taller bar in a paler tint. The rest are listed under it, each over a line of its own
   length where parts share a colour, as eight funds in green and red do.
