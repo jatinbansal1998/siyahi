@@ -288,6 +288,15 @@
       ]
     },
     {
+      "need": "Each series' total, average or latest value beside its name in a chart's legend",
+      "guidance": "`figure` on the series of `BarChartCard`, `LineChartCard` or `AreaChartCard`",
+      "components": [
+        "BarChartCard",
+        "LineChartCard",
+        "AreaChartCard"
+      ]
+    },
+    {
       "need": "Items sized by weight and coloured by change, such as sales by city",
       "guidance": "`Treemap`",
       "components": [
@@ -899,6 +908,13 @@
         "ToggleGroup",
         "ToggleGroupItem",
         "signed",
+        "useFormat"
+      ]
+    },
+    {
+      "file": "agents/examples/chart-bar-figures.tsx",
+      "components": [
+        "BarChartCard",
         "useFormat"
       ]
     },

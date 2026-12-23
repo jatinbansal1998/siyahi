@@ -342,6 +342,11 @@ from the catalogue.
   plot's height, and where a line ends short of the plot's right edge (a
   missing last reading, a single point, an x axis running past the data). Bars and stacks
   keep a legend.
+- **A legend may carry each series' figure.** Where the reader's question is how much each series comes to, give the
+  series a `figure`, such as its total over the months drawn: it stands beside the name in the legend, in the text
+  colour. The description says what it is ("Totals are for the six months shown"). A line chart given figures names
+  its lines in the legend rather than at their ends. Never put a figure in a series' `label`, which the tooltip
+  repeats.
 - **Five colours, then grey.** Past five series, the page names the few it is
   about in chart colours and gives the rest `var(--muted-foreground)`: they
   draw first, in grey. Every line is still named: a grey one's name at its end
