@@ -387,6 +387,13 @@
       ]
     },
     {
+      "need": "A page or block that shows one month, quarter or financial year at a time",
+      "guidance": "`PeriodStepper`, with its `periods` oldest first",
+      "components": [
+        "PeriodStepper"
+      ]
+    },
+    {
       "need": "Label and value pairs, such as a record's fields",
       "guidance": "`DataList` and `DataListItem`",
       "components": [
@@ -1665,6 +1672,14 @@
         "InlineCode",
         "PageSection",
         "PageSubheading"
+      ]
+    },
+    {
+      "file": "agents/examples/period-stepper.tsx",
+      "components": [
+        "MetricStrip",
+        "PeriodStepper",
+        "useFormat"
       ]
     },
     {

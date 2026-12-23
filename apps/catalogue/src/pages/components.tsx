@@ -277,6 +277,19 @@ const controls: Entry[] = [
     caption: "Pick one store from a short list, under its group's label.",
   },
   {
+    id: "period-stepper",
+    title: "Period stepper",
+    lead: "PeriodStepper moves a page one month, quarter or year at a time, with the whole list behind the period's name.",
+    imports: ["PeriodStepper", "type Period"],
+    rules: [
+      "Give the periods oldest first. The list opens with the newest on top.",
+      "Use it where a reader compares one period with the next. Fixed ranges back from today, such as 1M and 1Y, stay a ToggleGroup.",
+      "The page owns the period: hold value in its state and set it from onValueChange.",
+      "An arrow with nowhere to go is disabled, and the name keeps the width of the longest, so the arrows do not move from step to step.",
+    ],
+    caption: "Step through six months of a café's sales, or pick a month by its name.",
+  },
+  {
     id: "input",
     title: "Input and textarea",
     lead: "Text entry, with an icon in an input group when the field needs one.",

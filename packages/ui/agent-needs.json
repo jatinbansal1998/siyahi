@@ -200,6 +200,10 @@
     "guidance": "`FloatingBar` at the end of the page, with an optional `label` and a `ToggleGroup` (`size=\"sm\" spacing={0}`) or `Select` inside"
   },
   {
+    "need": "A page or block that shows one month, quarter or financial year at a time",
+    "guidance": "`PeriodStepper`, with its `periods` oldest first"
+  },
+  {
     "need": "Label and value pairs, such as a record's fields",
     "guidance": "`DataList` and `DataListItem`"
   },
