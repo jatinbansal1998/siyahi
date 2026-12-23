@@ -3,7 +3,7 @@ import { Button } from "@siyahi/ui/components/ui/button";
 import { signed, useFormat } from "@siyahi/ui/lib/format";
 import { cn } from "cn";
 import { HEAT_STEPS, heat, heatFill, heatRange } from "@siyahi/ui/lib/heat";
-import { fit, textWidth } from "@siyahi/ui/lib/fit-text";
+import { textWidth, textXs } from "@siyahi/ui/lib/fit-text";
 import { layout } from "@siyahi/ui/lib/treemap";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
 
@@ -74,7 +74,7 @@ export function Treemap<T extends TreemapItem>({
   // A phone has no hover, so a tile that cannot show its whole name and figure is written out under the map.
   const unlabelled = tiles.filter(
     ({ item, width: wide, height: tall }) =>
-      wide < MIN_LABEL_WIDTH || tall < TWO_LINE_HEIGHT || fit(item.name, wide - 16, NAME) !== item.name,
+      wide < MIN_LABEL_WIDTH || tall < TWO_LINE_HEIGHT || nameSize(item.name, wide) === null,
   );
   // Each label sits in a nested <svg>, which clips it to its tile or group row.
   return (
@@ -107,6 +107,7 @@ export function Treemap<T extends TreemapItem>({
         ))}
         {tiles.map(({ item, ...box }, index) => {
           const key = item.key ?? item.name;
+          const size = nameSize(item.name, box.width);
           return (
             <svg
               key={key}
@@ -172,9 +173,10 @@ export function Treemap<T extends TreemapItem>({
                   className="stroke-foreground"
                 />
               )}
-              {box.width >= MIN_LABEL_WIDTH && box.height >= MIN_LABEL_HEIGHT && (
-                <text x={8} y={18} className="fill-foreground">
-                  <tspan className="font-medium">{fit(item.name, box.width - 16, NAME)}</tspan>
+              {/* As a group's: a name cut to "BAJAJ…" could be any of three. Without room it goes under the map. */}
+              {size && box.width >= MIN_LABEL_WIDTH && box.height >= MIN_LABEL_HEIGHT && (
+                <text x={8} y={18} className={cn("fill-foreground", size)}>
+                  <tspan className="font-medium">{item.name}</tspan>
                   {box.height >= TWO_LINE_HEIGHT && (
                     <tspan x={8} dy={16}>
                       {change(item.change)}
@@ -193,6 +195,13 @@ export function Treemap<T extends TreemapItem>({
 
 /** How a tile's and a group's name are set. */
 const NAME = { weight: 500 } as const;
+
+/** The larger of the two sizes a tile's whole name fits it at, 8px in from its left edge; null when neither does. */
+function nameSize(name: string, width: number): "text-xs" | "text-2xs" | null {
+  const room = width - 12;
+  if (textWidth(name, NAME) <= room) return "text-xs";
+  return textWidth(name, { ...NAME, size: (textXs() * 11) / 12 }) <= room ? "text-2xs" : null;
+}
 
 /** Up to this many small tiles are written out in a line; more take two ranked lists of `RANKED` each. */
 const IN_A_LINE = 6;
