@@ -187,8 +187,8 @@ gh run download <run-id> -n shots               # the Screenshots run's images
 
 The full suite and the catalogue screenshots run on GitHub's runners, which
 this public repository uses for free: CI splits the tests into three parallel
-parts, and the Screenshots workflow shoots every catalogue page and family page, 1920 and 390
-wide in light and dark, on any pull request touching `packages/ui`,
+parts, and the Screenshots workflow shoots every catalogue page and family page, 1920, 768, 440
+and 390 wide in light and dark, on any pull request touching `packages/ui`,
 `packages/tools`, `apps/catalogue` or `DESIGN.md`. To shoot one page or an
 interaction locally:
 
@@ -223,7 +223,7 @@ The catalogue's examples do not nest, size or fill a component as a page does,
 so a change can pass every check here and still break an app. On a machine that
 holds the apps' checkouts and runs market-view's API, `pnpm check:apps` builds
 The Book and market-view with the Siyahi they pin and again with your checkout,
-pictures every page on a laptop in light and a phone in dark, and writes a
+pictures every page on a laptop and a tablet in light and a phone in dark, and writes a
 report of what changed in about two and a half minutes. `pnpm check:apps the-book` checks one. Run it for a change to a
 default, the theme or anything both apps use; the release runs it for the whole
 batch. It sees pages as they open, so check a hover, a drag or an open dialog

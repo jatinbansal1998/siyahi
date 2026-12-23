@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // @ts-check
-// Renders pages in Playwright's Chromium at 1920, 440 and 390 wide, light and
+// Renders pages in Playwright's Chromium at 1920, 768, 440 and 390 wide, light and
 // dark (with touch enabled under 768px so pointer: coarse rules apply),
 // checks the layout rules every Siyahi page keeps, and writes one full-page
 // PNG per page and mode. A page taller than 16,000px is written as segments
@@ -8,7 +8,7 @@
 //
 //   siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font "Geist"]
 //                [--chrome '[data-slot="sidebar"]'] [--wait-for h1]
-//                [--widths 1920,440,390] [--script probe.mjs]
+//                [--widths 1920,768,440,390] [--script probe.mjs]
 //
 // --widths takes each width in both schemes, or in the one it names: 1440-light,390-dark.
 //
@@ -72,13 +72,13 @@ const { values, positionals } = parseArgs({
     font: { type: "string", default: "Geist" },
     chrome: { type: "string", default: '[data-slot="sidebar"]' },
     "wait-for": { type: "string", default: "h1" },
-    widths: { type: "string", default: "1920,440,390" },
+    widths: { type: "string", default: "1920,768,440,390" },
     script: { type: "string" },
   },
 });
 if (positionals.length === 0) {
   console.error(
-    "usage: siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font 'Geist'] [--chrome <selector>] [--wait-for <selector>] [--widths 1920,440,390] [--script probe.mjs]",
+    "usage: siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font 'Geist'] [--chrome <selector>] [--wait-for <selector>] [--widths 1920,768,440,390] [--script probe.mjs]",
   );
   process.exit(2);
 }

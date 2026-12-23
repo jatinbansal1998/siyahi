@@ -32,9 +32,9 @@ import { changedBands } from "./diff.mjs";
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
 const shotsTool = fileURLToPath(new URL("../shots.mjs", import.meta.url));
 const work = path.join(homedir(), ".cache/siyahi-app-check");
-// A laptop in light and a phone in dark: each layout and each scheme once. The other two pairs would double the
-// slowest part of a run to show the same blocks in the same colours.
-const MODES = ["1440-light", "390-dark"];
+// A laptop and a tablet in light and a phone in dark: each layout once, and each scheme. The other pairs
+// would double the slowest part of a run to show the same blocks in the same colours.
+const MODES = ["1440-light", "768-light", "390-dark"];
 // Both apps draw their heading at once and their figures later, under a skeleton: a page is ready when none is left.
 const READY = 'body:not(:has([aria-busy="true"], [data-slot="skeleton"])) h1';
 /** @type {Side[]} */
