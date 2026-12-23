@@ -423,6 +423,11 @@ from the catalogue.
   whose ticks sit on the bucket edges they name, never in a bucket's middle.
   Each is named beside its line, on the side where the name stays on the
   plot and crosses no other mark, and its value is written under the chart.
+- **Flows from one split to another go on `FlowChartCard`.** Each broker's buying by asset class, or each channel's
+  money by what it paid for: a band is as thick as its amount and takes its source's colour at half strength, and
+  targets are grey, since a colour a side would mean nothing. One line over the chart writes the total, or the amount
+  and share of the band or name the reader points at or taps, so nothing is on hover alone. About six names a side at
+  most.
 - **Trajectories and quadrant washes on `ScatterChartCard`.** Points moving
   over periods (such as a Relative Rotation Graph) take a `trail` ordered
   oldest to newest into the head dot, with progressive trail dots; hovering or

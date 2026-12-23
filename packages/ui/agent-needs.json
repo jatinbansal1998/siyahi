@@ -152,6 +152,10 @@
     "guidance": "`Treemap`"
   },
   {
+    "need": "Where money, orders or people went, such as each broker's buying by asset class (a Sankey diagram)",
+    "guidance": "`FlowChartCard`"
+  },
+  {
     "need": "How two measures relate across many items, such as stores' size against growth",
     "guidance": "`ScatterChartCard`"
   },

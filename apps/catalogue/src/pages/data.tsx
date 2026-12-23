@@ -1470,6 +1470,57 @@ export const data: Page = {
       ],
     },
     {
+      id: "flow-chart",
+      title: "Flow chart",
+      lead: "FlowChartCard draws where money, orders or people went: a band from each source to each target, as thick as its amount.",
+      imports: ["FlowChartCard", "type FlowItem"],
+      props: [
+        {
+          name: "items",
+          type: "FlowItem[]",
+          purpose:
+            "{ from, to, value } per amount, in any order. Rows with the same from and to add up; a value not above zero is not drawn.",
+        },
+        {
+          name: "totalLabel",
+          type: "string",
+          purpose:
+            'Names the sum of every amount, shown over the chart while nothing is picked, such as "Bought in all".',
+        },
+        {
+          name: "colors",
+          type: "Record<string, ChartColor>",
+          default: "—",
+          purpose:
+            "A source's colour by its name, for one that has a colour elsewhere on the page. The rest take the chart slots in order, and grey past the fifth.",
+        },
+        {
+          name: "valueFormatter",
+          type: "(value: number) => string",
+          default: "useFormat().money",
+          purpose: "Writes an amount. Use moneyCompact where full amounts would crowd a phone.",
+        },
+        {
+          name: "height",
+          type: "number",
+          default: "56px a name, 200px at least",
+          purpose: "The bands' height in pixels.",
+        },
+      ],
+      rules: [
+        "Use it for one total split two ways at once, such as each broker's buying by asset class. For one split, use DistributionBar or BarList.",
+        "Keep each side to about six names: group the small ones as Other in the page's data.",
+        "Pointing at a band or a name shows its amount over the chart and fades the rest; a tap or Enter holds it, and a second one lets go. The arrow keys walk the marks from one Tab stop.",
+        "Amounts moving are not a gain or a loss, so sources take chart colours, never green and red.",
+      ],
+      examples: [
+        {
+          name: "flow-chart",
+          caption: "A café's sales channels on the left and what they paid for on the right.",
+        },
+      ],
+    },
+    {
       id: "scatter-chart",
       title: "Scatter chart",
       lead: "ScatterChartCard plots each item as a dot by two measures, such as size against growth, with the leading names beside their dots.",
