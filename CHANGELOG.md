@@ -2,6 +2,8 @@
 
 ## 0.1.9
 
+- Added `PeriodStepper`: an arrow to the period before, one to the period after, and the whole
+  list behind the period's name.
 - Sizes step apart: a strip's figures are 24px (20px on a phone; were 18px), a section's
   title 22px (was 20px), a block's 16px (was 17px) and a lead figure at most 40px (was
   48px).

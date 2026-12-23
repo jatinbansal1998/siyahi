@@ -432,6 +432,16 @@
 :is([class~="group/button"], [data-slot="toggle"], [data-slot="toggle-group-item"], [data-slot="code-block"]) {
   --input: var(--border);
 }
+/*
+ * A period stepper is a field with an arrow on each side: one control, so one edge. The rule above sets a button's
+ * --input to the hairline, so the arrows take the field's from their group.
+ */
+[data-slot="period-stepper"] {
+  --field-edge: var(--input);
+  & > [data-slot="button"] {
+    border-color: var(--field-edge);
+  }
+}
 
 /*
  * The command palette's search field is a field: the --input edge on a muted
