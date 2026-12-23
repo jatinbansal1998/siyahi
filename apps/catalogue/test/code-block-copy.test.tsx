@@ -54,7 +54,7 @@ it("keeps a copy button written straight in the block under the sticky section s
     const toc = document.querySelector('[data-slot="page-toc"]') as Element;
     const button = el.getBoundingClientRect();
     scrollTo({
-      top: scrollY + button.top + button.height / 2 - 56 - toc.getBoundingClientRect().height / 2,
+      top: scrollY + button.top + button.height / 2 - 48 - toc.getBoundingClientRect().height / 2,
       behavior: "instant",
     });
   });
