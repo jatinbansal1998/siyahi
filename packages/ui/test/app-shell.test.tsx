@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { AppShell } from "../src/components/siyahi/app-shell";
 import { FloatingBar } from "../src/components/siyahi/floating-bar";
 import { PageFacts } from "../src/components/siyahi/page-facts";
+import { PageToc } from "../src/components/siyahi/page-toc";
 import { PageIntro } from "../src/components/siyahi/page-intro";
 import { mount } from "./render";
 
@@ -56,6 +57,24 @@ describe("AppShell", () => {
     expect(strips[0]?.closest('[data-slot="app-bar"]')).not.toBeNull();
     // The bar sticks; a strip that stuck too would be a second box for Safari to move on its own.
     expect(strips[0]?.className).not.toContain("sticky");
+  });
+
+  it("draws a page's index inside the bar, and where it stands outside an AppShell", async () => {
+    const toc = <PageToc items={[{ id: "worth", title: "Worth" }]} placement="bar" />;
+    await mount(
+      <AppShell brand={{ name: "The Book", mark: <svg />, href: "#/" }} navGroups={[]} title="Holdings">
+        {toc}
+      </AppShell>,
+    );
+    const index = document.querySelectorAll('[data-slot="page-toc"]');
+    expect(index).toHaveLength(1);
+    expect(index[0]?.closest('[data-slot="app-bar"]')).not.toBeNull();
+    expect(index[0]?.className).not.toContain("sticky");
+    document.body.replaceChildren();
+    await mount(toc);
+    const alone = document.querySelector('[data-slot="page-toc"]');
+    expect(alone?.closest('[data-slot="app-bar"]')).toBeNull();
+    expect(alone?.className).toContain("sticky");
   });
 
   it("names the app's link when the collapsed sidebar shows its mark alone", async () => {

@@ -204,7 +204,9 @@ describe("FloatingBar", { timeout: 60_000 }, () => {
     await page.goto(page.url().replace(/#.*/, "#/layout"));
     await page.getByRole("heading", { level: 1, name: "Page layout", exact: true }).waitFor();
     await page.locator("#floating-bar").waitFor();
-    // An example on this page that drew into the bar would hide the sections' strip on a phone.
-    expect(await page.locator('[data-slot="app-bar-strip"]').evaluate((el) => el.childElementCount)).toBe(0);
+    // An example on this page that drew into the bar would push the sections' strip down it on a phone.
+    expect(await page.locator('[data-slot="app-bar-strip"] [data-slot="floating-bar"]').count()).toBe(0);
+    // The sections' strip is for a phone: here, beside the sidebar, it leaves the bar its 48px.
+    expect((await page.locator('[data-slot="app-bar"]').boundingBox())?.height).toBe(48);
   });
 });

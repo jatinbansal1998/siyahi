@@ -55,8 +55,8 @@ function useShortScreen(): boolean {
 
 /**
  * An app's frame: a sidebar that collapses to icons, a 48px bar that stays put with the page's name, and the page
- * under it. A page's own control strip, a `FloatingBar` with `placement="bar"`, is part of the bar. On a phone held
- * sideways the sidebar hides and the bar scrolls away with the page.
+ * under it. A page's own strip, a `FloatingBar` or `PageToc` with `placement="bar"`, is part of the bar. On a phone
+ * held sideways the sidebar hides and the bar scrolls away with the page.
  */
 export function AppShell({ brand, navGroups, title, titleAs: Title = "h1", trail, actions, children }: AppShellProps) {
   const short = useShortScreen();
@@ -117,7 +117,7 @@ export function AppShell({ brand, navGroups, title, titleAs: Title = "h1", trail
             />
             {actions && <div className="ml-auto flex shrink-0 items-center gap-2 @4xl/page:ml-2">{actions}</div>}
           </div>
-          <div ref={setStrip} data-slot="app-bar-strip" className="px-4 not-empty:border-b @2xl/page:px-6" />
+          <div ref={setStrip} data-slot="app-bar-strip" />
         </header>
         {/* isolate: no z-index inside a page, such as a table's pinned column, can paint over the bar. */}
         <div

@@ -1178,7 +1178,8 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
 [data-slot="floating-bar"] {
   bottom: max(1rem, env(safe-area-inset-bottom));
 }
-[data-slot="floating-bar-content"] {
+[data-slot="floating-bar-content"],
+[data-slot="page-toc"] > div {
   scrollbar-width: none;
 }
 [data-slot="floating-bar-content"] > [data-slot="separator"][data-orientation="vertical"] {

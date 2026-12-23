@@ -95,8 +95,8 @@ export function FloatingBar({
       style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}
       className={cn(
         "grid max-w-full items-center",
-        // In the app's bar it neither sticks nor draws an edge: the bar does both.
-        inBar && "w-full py-0.5",
+        // In the app's bar it does not stick: the bar does.
+        inBar && "w-full border-b px-4 py-0.5 @2xl/page:px-6",
         !inBar && placement !== "foot" && "sticky top-0 z-10 w-full border-b bg-background py-0.5",
         placement === "foot" && "sticky bottom-4 z-10 mx-auto w-fit border bg-popover px-1 text-popover-foreground",
         className,

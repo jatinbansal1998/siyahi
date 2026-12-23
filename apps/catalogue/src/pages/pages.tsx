@@ -69,7 +69,7 @@ export const pages: Page = {
       imports: ["FloatingBar", "ToggleGroup", "ToggleGroupItem"],
       rules: [
         'Inside an AppShell the strip takes placement="bar". The page writes it first among its blocks, and AppShell draws it under the page\'s name.',
-        "One strip a page, of two rows at most: on a phone each row takes 44px of the screen for good. A page with a strip has no PageToc, which would stick behind it.",
+        "One strip a page, of two rows at most: on a phone each row takes 44px of the screen for good. A PageToc in the bar counts as one of them.",
       ],
       examples: [
         {

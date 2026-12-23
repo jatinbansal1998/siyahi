@@ -2,6 +2,8 @@
 
 ## 0.1.9
 
+- `PageToc` takes `placement="bar"` too, in place of `className="top-12"`: the index is part of
+  the `AppShell`'s bar from the top of the page, so the two can't move apart as it scrolls.
 - `FloatingBar` takes `placement="bar"`, which makes a page's control strip part of an `AppShell`'s
   bar. Use it in place of `placement="top" className="top-12"`: Safari on an iPhone shook that
   strip against the bar while the page scrolled.

@@ -10,6 +10,19 @@ beforeAll(async () => {
 afterAll(async () => catalogue?.close());
 
 describe("page sections strip", () => {
+  it("is part of the bar from the top of the page, so the two can't move apart", async () => {
+    const { page } = catalogue;
+    const strip = page.locator('[data-slot="app-bar"]').getByRole("navigation", { name: "On this page" });
+    await strip.waitFor();
+    expect(await strip.evaluate((el) => getComputedStyle(el).position)).toBe("static");
+    for (const top of [0, 137, 2000]) {
+      await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), top);
+      expect(await page.evaluate(() => scrollY)).toBe(top);
+      expect(await strip.evaluate((el) => el.getBoundingClientRect().top)).toBe(48);
+    }
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  }, 30_000);
+
   it("stays under the header and marks the section the reader is in", async () => {
     const { page } = catalogue;
     const strip = page.getByRole("navigation", { name: "On this page" });
