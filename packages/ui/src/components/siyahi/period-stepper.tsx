@@ -48,8 +48,10 @@ export function PeriodStepper({ label, periods, value, onValueChange, size = "de
       size={size === "sm" ? "icon-sm" : "icon"}
       aria-label={target ? `${name}, ${target.label}` : name}
       disabled={!target}
-      // Stepping onto the last period disables the arrow just pressed; it keeps the keyboard's place.
+      // Stepping onto the last period disables the arrow just pressed; it keeps the keyboard's place. The browser then
+      // does not count it as disabled, so the look of one is set by its aria state.
       focusableWhenDisabled
+      className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
       onClick={() => target && onValueChange(target.value)}
     >
       {icon}
