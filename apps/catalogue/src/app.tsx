@@ -21,7 +21,7 @@ function PageBody({ page }: { page: Page }) {
     <>
       {page.families.length > 2 && (
         // On wider screens the sidebar already lists these sections; the strip serves the phone, where it is a drawer.
-        <PageToc items={page.families.map(({ id, title }) => ({ id, title }))} className="top-14 md:hidden" />
+        <PageToc items={page.families.map(({ id, title }) => ({ id, title }))} className="top-12 md:hidden" />
       )}
       {page.families.map((family) => (
         <Section key={family.id} family={family} />

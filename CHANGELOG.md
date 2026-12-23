@@ -2,6 +2,11 @@
 
 ## 0.1.9
 
+- Added `AppShell`, the frame every app page sits in: the sidebar, one 48px bar with the
+  page's name and its controls, and the page's column. `PageFacts` says how fresh a page
+  is, in the bar where it has room; `PageIntro` is a page's first line, with "How to read
+  this page" for its terms. An app that uses it drops its own bar, sidebar setup and
+  gutters.
 - `siyahi-shots` also shoots at 768px by default, a tablet held upright, where a sidebar
   leaves a page the least room beside it. A page that passed may now fail there.
 - A row of tabs or toggles that does not fit scrolls sideways on one line and fades where

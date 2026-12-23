@@ -133,9 +133,8 @@ the page, not bigger type.
 - **The first screen holds a figure and the start of a chart.** On a laptop
   (1366 by 850) a page's first figure sits in the top third and its first
   chart begins above the fold. Whatever stands before them earns its room:
-  leave out the eyebrow and the description where the title and the tabs
-  already say what the page is, put "updated" and "data to" lines in the
-  app's top bar, and write a takeaway as one plain line under the title, not
+  put "updated" and "data to" lines in
+  `PageFacts`, and write a takeaway as one plain line under the title, not
   a boxed `Callout`. A `MetricStrip` of four keeps one row down to a 42rem
   block, so a page column beside a sidebar still shows them level.
 - **One line of controls, not a block of them.** A row of tabs or toggles that
@@ -181,11 +180,27 @@ labels the data, not the data itself. Other chart axes take the page face,
 which is the face their ticks are measured in. The theme sets every face, so a page writes no
 font classes. Never set a figure or a title in small capitals.
 
+## App frame
+
+Every page of an app sits in `AppShell`: the sidebar, one 48px bar and the
+page's column. No app draws a bar, a gutter or a sidebar of its own.
+
+- **The bar names the page**, once: its title is the h1, with the steps above it
+  before it where there is room. The page does not repeat it.
+- **Facts go in `PageFacts`**: when the figures were read and what they cover.
+  They sit in the bar where it has room and open the page on a phone. Never a
+  badge for a fact.
+- **The page opens on `PageIntro`**: one line saying what it is, and "How to read
+  this page" for its terms. Then its figure.
+- **The bar's controls fit a phone in one row.** What a control reports (a
+  refresh that failed) goes on the page.
+
 ## Page header
 
-An app page opens on its masthead, `PageHeader`: a small mark and eyebrow in the
-mono face and link colour, the title, one muted line saying what the page is,
-the actions at the right, and a hairline under it. One per page; no hero card.
+A page outside an app's frame, such as a report or this catalogue's own, opens on
+its masthead, `PageHeader`: a small mark and eyebrow in the mono face and link
+colour, the title, one muted line saying what the page is, the actions at the
+right, and a hairline under it. One per page; no hero card.
 
 A page may lead with its two to four main figures as a headline, under the
 masthead: `MetricStrip` with `variant="blocks"`, the figures in touching blocks,

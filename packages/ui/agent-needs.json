@@ -144,8 +144,8 @@
     "guidance": "`TimeSeriesChartCard` with `showRangeChange` (on the card or per pane) and `rangeToggle`"
   },
   {
-    "need": "An app shell with multiple titled navigation sections in the sidebar",
-    "guidance": "`AppSidebar` with `navGroups` inside `SidebarProvider`"
+    "need": "An app's frame: a sidebar with titled sections, a top bar with the page's name, and the page's column",
+    "guidance": "`AppShell` with `navGroups`; `PageFacts` for how fresh the page is, `PageIntro` for its first line and terms"
   },
   {
     "need": "Items sized by weight and coloured by change, such as sales by city",

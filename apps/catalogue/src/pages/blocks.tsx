@@ -135,9 +135,53 @@ export const blocks: Page = {
       ],
     },
     {
+      id: "app-shell",
+      title: "AppShell",
+      lead: "The frame of an app: its sidebar, one bar with the page's name, and the page's column. This catalogue sits in one.",
+      imports: ["AppShell", "PageFacts", "PageIntro", "type AppShellProps"],
+      props: [
+        {
+          name: "brand",
+          type: "{ name, detail?, mark, href }",
+          purpose: "The app at the top of the sidebar. Its square mark stands alone when the sidebar collapses.",
+        },
+        {
+          name: "navGroups",
+          type: "{ label, items }[]",
+          purpose: "The sidebar's titled sections, as AppSidebar takes them.",
+        },
+        { name: "title", type: "string", purpose: "The page's name in the bar, and its h1." },
+        {
+          name: "titleAs",
+          type: '"h1" | "span"',
+          default: '"h1"',
+          purpose: "span where the page opens on a PageHeader of its own, as the pages here do.",
+        },
+        {
+          name: "trail",
+          type: "{ title, href? }[]",
+          default: "[]",
+          purpose: "The steps above the page. A narrow bar leaves them out.",
+        },
+        {
+          name: "actions",
+          type: "ReactNode",
+          default: "none",
+          purpose: "The bar's controls, in one row on a phone too.",
+        },
+      ],
+      rules: [
+        "Say how fresh the page is with PageFacts: it sits in the bar where there is room, else where the page puts it.",
+        "Open the page with PageIntro: one line, and How to read this page for its terms.",
+        "The bar is 48px, so a page's own sticky strip sits at top-12.",
+        "The code below is this catalogue's shell.",
+      ],
+      body: <Code>{shellSource ?? ""}</Code>,
+    },
+    {
       id: "sidebar",
       title: "AppSidebar",
-      lead: "shadcn's sidebar-07 block; this catalogue's own navigation is the live example.",
+      lead: "shadcn's sidebar-07 block, which AppShell draws; this catalogue's own navigation is the live example.",
       imports: [
         "AppSidebar",
         "SidebarProvider",
@@ -173,9 +217,9 @@ export const blocks: Page = {
         "With defaultSidebarOpen it starts as icons in a window under 1024px, until the reader chooses.",
         "Collapsed, a press on a group's icon opens the sidebar on that group.",
         "Give the header a square mark: collapsed, the strip has room for that and no words.",
-        "The code below is this catalogue's shell.",
+        "AppShell sets all of this up; take AppSidebar alone only for a frame of another shape.",
       ],
-      body: <Code>{shellSource ?? ""}</Code>,
+      body: null,
     },
     {
       id: "sidebar-links",
