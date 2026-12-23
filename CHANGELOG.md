@@ -4,6 +4,10 @@
 
 - Added `PeriodStepper`: an arrow to the period before, one to the period after, and the whole
   list behind the period's name.
+- Tables look the same in Safari as in Chrome. A `DataTable` that needs two thirds of its
+  block fills it there too, row lines are one shade, and the line under the column heads
+  runs across a pinned column. A row's line is now drawn by its cells, so a border class
+  on a `TableRow` still works, and one on a cell wins over it.
 - Sizes step apart: a strip's figures are 24px (20px on a phone; were 18px), a section's
   title 22px (was 20px), a block's 16px (was 17px) and a lead figure at most 40px (was
   48px).
