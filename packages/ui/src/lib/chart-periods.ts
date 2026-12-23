@@ -93,14 +93,18 @@ export class ChartPeriods implements ISeriesPrimitive<Time> {
     return this.views;
   }
 
-  private place(context: CanvasRenderingContext2D, size: { width: number; height: number }): Placed[] {
+  private place(
+    context: CanvasRenderingContext2D,
+    size: { width: number; height: number },
+    measureLabels: boolean,
+  ): Placed[] {
     const { chart, series } = this;
-    if (!chart || !series) return [];
+    if (!chart || !series || !this.periods.length) return [];
     const { fontSize, fontFamily } = chart.options().layout;
-    context.font = `${fontSize}px ${fontFamily}`;
+    if (measureLabels) context.font = `${fontSize}px ${fontFamily}`;
     const timeScale = chart.timeScale();
     const half = timeScale.options().barSpacing / 2;
-    return this.periods.flatMap(({ from, to, label, range }) => {
+    return this.periods.flatMap(({ from, to, label, range }): Placed[] => {
       const start = timeScale.timeToCoordinate(from);
       const end = timeScale.timeToCoordinate(to);
       const high = range ? series.priceToCoordinate(range.high) : this.top;
@@ -111,12 +115,13 @@ export class ChartPeriods implements ISeriesPrimitive<Time> {
       const top = Math.max(this.top, Math.min(high, low));
       const bottom = Math.min(size.height, Math.max(high, low));
       if (right <= left || bottom <= top) return [];
+      if (!measureLabels || !label) return [{ left, right, top, bottom, range: !!range, label, name: undefined }];
       const line = fontSize / 2 + GAP;
       // The pane keeps its foot clear of the series (its scale's bottom margin), so a full-height shade's name meets
       // no line, bar or marker there; at its top a peak or an arrow over a bar can reach the legend.
       const y = !range ? size.height - line : top - line - fontSize / 2 >= this.top ? top - line : bottom + line;
       const x = Math.min(size.width - GAP, Math.max(right - GAP, context.measureText(label).width + GAP));
-      return [{ left, right, top, bottom, range: !!range, label, name: label ? { x, y } : undefined }];
+      return [{ left, right, top, bottom, range: !!range, label, name: { x, y } }];
     });
   }
 
@@ -127,8 +132,9 @@ export class ChartPeriods implements ISeriesPrimitive<Time> {
     context: CanvasRenderingContext2D;
     mediaSize: { width: number; height: number };
   }) {
+    if (!this.periods.length) return;
     context.save();
-    for (const { left, right, top, bottom, range } of this.place(context, mediaSize)) {
+    for (const { left, right, top, bottom, range } of this.place(context, mediaSize, false)) {
       context.fillStyle = this.colors.fill;
       // 40%, as a chart card's hover band: any stronger, the light --chart-2 falls under 3:1 on it (tools/contrast.mjs).
       context.globalAlpha = 0.4;
@@ -155,6 +161,7 @@ export class ChartPeriods implements ISeriesPrimitive<Time> {
     context: CanvasRenderingContext2D;
     mediaSize: { width: number; height: number };
   }) {
+    if (!this.periods.some(({ label }) => label)) return;
     context.save();
     context.textAlign = "right";
     context.textBaseline = "middle";
@@ -162,7 +169,7 @@ export class ChartPeriods implements ISeriesPrimitive<Time> {
     context.lineWidth = 3;
     context.strokeStyle = this.colors.halo;
     context.fillStyle = this.colors.text;
-    for (const { label, name } of this.place(context, mediaSize)) {
+    for (const { label, name } of this.place(context, mediaSize, true)) {
       if (!name) continue;
       context.strokeText(label, name.x, name.y);
       context.fillText(label, name.x, name.y);

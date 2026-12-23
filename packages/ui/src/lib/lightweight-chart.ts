@@ -15,14 +15,36 @@ import type { SiyahiLocale } from "@siyahi/ui/lib/locale";
 export type ThemeColor = (token: string) => string;
 
 // Lightweight Charts parses colours through getComputedStyle, which keeps
-// oklch() as oklch(); a 1px canvas turns any CSS colour into bytes.
+// oklch() as oklch(); one reusable 1x1 canvas plus a colour cache turns any CSS colour into bytes.
+const RGBA_CACHE_MAX = 512;
+const rgbaCache = new Map<string, Rgba>();
+let rgbaContext: CanvasRenderingContext2D | null | undefined;
+
 function toRgba(color: string): Rgba | null {
-  const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-  if (!context) return null;
-  context.fillStyle = color;
-  context.fillRect(0, 0, 1, 1);
-  const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data;
-  return [r, g, b, a / 255] as Rgba;
+  const cached = rgbaCache.get(color);
+  if (cached) return cached;
+  if (rgbaContext === undefined) {
+    if (typeof document === "undefined") {
+      rgbaContext = null;
+    } else {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 1;
+      rgbaContext = canvas.getContext("2d", { willReadFrequently: true });
+    }
+  }
+  if (!rgbaContext) return null;
+  rgbaContext.clearRect(0, 0, 1, 1);
+  rgbaContext.fillStyle = color;
+  rgbaContext.fillRect(0, 0, 1, 1);
+  const [r = 0, g = 0, b = 0, a = 0] = rgbaContext.getImageData(0, 0, 1, 1).data;
+  const rgba: Rgba = [r, g, b, a / 255] as Rgba;
+  if (rgbaCache.size >= RGBA_CACHE_MAX) {
+    const oldest = rgbaCache.keys().next().value;
+    if (oldest !== undefined) rgbaCache.delete(oldest);
+  }
+  rgbaCache.set(color, rgba);
+  return rgba;
 }
 
 export interface ThemedChart {
@@ -138,13 +160,22 @@ export interface TimedValue {
  * visible value is negative (so net positions or return-from-zero series never show a misleading ratio).
  */
 export function visibleRangeChange(data: readonly TimedValue[], fromSeconds: number, toSeconds: number): number | null {
+  const n = data.length;
+  if (n < 2) return null;
+  // Binary search for the first point at or after fromSeconds, avoiding an O(N) Date.parse scan from index 0 on every frame.
+  let lo = 0;
+  let hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (timeSeconds(data[mid]!.time) < fromSeconds) lo = mid + 1;
+    else hi = mid;
+  }
   let first: number | null = null;
   let last: number | null = null;
   let count = 0;
-  for (const point of data) {
-    const at = timeSeconds(point.time);
-    if (at < fromSeconds) continue;
-    if (at > toSeconds) break;
+  for (let i = lo; i < n; i += 1) {
+    const point = data[i]!;
+    if (timeSeconds(point.time) > toSeconds) break;
     const value = point.close ?? point.value;
     if (value === null || value === undefined || !Number.isFinite(value)) continue;
     if (value < 0) return null;

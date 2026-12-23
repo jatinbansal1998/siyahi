@@ -97,20 +97,27 @@ export function placeLabels(
           ]
         : []),
     ];
-    const free = spots.filter(
-      (box) =>
-        box.x >= plot.x &&
-        box.y >= plot.y &&
-        box.x + box.width <= plot.x + plot.width &&
-        box.y + box.height <= plot.y + plot.height &&
-        !taken.some((other) => overlaps(box, other, LABEL_PAD)) &&
-        !dots.some((dot) => dot.key !== key && overlaps(box, dot.box)),
-    );
-    const spot =
-      free.find(({ x, y, width: wide, height }) => {
-        const box = { left: x, right: x + wide, top: y, bottom: y + height };
-        return !lines.some(([x0, y0, x1, y1]) => segmentHitsBox(x0, y0, x1, y1, box, 0, 0));
-      }) ?? free[0];
+    let spot: Box | undefined;
+    let fallback: Box | undefined;
+    for (const box of spots) {
+      if (
+        box.x < plot.x ||
+        box.y < plot.y ||
+        box.x + box.width > plot.x + plot.width ||
+        box.y + box.height > plot.y + plot.height ||
+        taken.some((other) => overlaps(box, other, LABEL_PAD)) ||
+        dots.some((dot) => dot.key !== key && overlaps(box, dot.box))
+      ) {
+        continue;
+      }
+      if (!fallback) fallback = box;
+      const bounds = { left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height };
+      if (!lines.some(([x0, y0, x1, y1]) => segmentHitsBox(x0, y0, x1, y1, bounds, 0, 0))) {
+        spot = box;
+        break;
+      }
+    }
+    spot ??= fallback;
     if (!spot) continue;
     taken.push(spot);
     placed.push({ key, text, x: spot.x + HALO, y: spot.y + size });

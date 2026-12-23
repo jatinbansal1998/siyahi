@@ -143,32 +143,48 @@ export class ChartNotes implements ISeriesPrimitive<Time> {
   }
 
   private draw({ context, mediaSize }: { context: CanvasRenderingContext2D; mediaSize: { width: number } }) {
-    if (!this.chart) return;
+    if (!this.chart || !this.notes.length) return;
     const { fontSize, fontFamily } = this.chart.options().layout;
     const timeScale = this.chart.timeScale();
     const spacing = timeScale.options().barSpacing;
-    // Every point drawn in the pane, as the top of what the series draws there.
-    const drawn = this.series
-      .filter((series) => series.options().visible !== false)
-      .flatMap((series) =>
-        series.data().flatMap((item) => {
-          const price = "high" in item ? item.high : "value" in item ? item.value : undefined;
-          const x = timeScale.timeToCoordinate(item.time);
-          const y = price === undefined ? null : series.priceToCoordinate(price);
-          return x === null || y === null ? [] : [{ x, y }];
-        }),
-      );
+    const visible = timeScale.getVisibleLogicalRange();
+    // Only project points near the visible viewport instead of the entire history on every pan/zoom frame.
+    const drawn: { x: number; y: number }[] = [];
+    for (const series of this.series) {
+      if (series.options().visible === false) continue;
+      const all = series.data();
+      const start = visible ? Math.max(0, Math.floor(visible.from) - 2) : 0;
+      const end = visible ? Math.min(all.length - 1, Math.ceil(visible.to) + 2) : all.length - 1;
+      for (let i = start; i <= end; i += 1) {
+        const item = all[i]!;
+        const price = "high" in item ? item.high : "value" in item ? item.value : undefined;
+        if (price === undefined) continue;
+        const x = timeScale.timeToCoordinate(item.time);
+        const y = series.priceToCoordinate(price);
+        if (x !== null && y !== null) drawn.push({ x, y });
+      }
+    }
     // The highest point drawn from `left` to `right`, taking the points a bar either side, which the line runs to.
-    const ceiling = (left: number, right: number) =>
-      Math.min(...drawn.filter(({ x }) => x >= left - spacing && x <= right + spacing).map(({ y }) => y));
+    const ceiling = (left: number, right: number) => {
+      let min = Infinity;
+      const minX = left - spacing;
+      const maxX = right + spacing;
+      for (let i = 0; i < drawn.length; i += 1) {
+        const point = drawn[i]!;
+        if (point.x >= minX && point.x <= maxX && point.y < min) min = point.y;
+      }
+      return min;
+    };
     context.font = `${fontSize}px ${fontFamily}`;
     context.textBaseline = "top";
     context.fillStyle = this.color;
     const written: Written[] = [];
     const unwritten = new Set<ChartNote>();
-    // The shortest first, so a long note crowds out no more than itself.
-    const width = (note: ChartNote) => context.measureText(note.text).width;
-    for (const note of this.notes.toSorted((a, b) => width(a) - width(b))) {
+    // Measure each note once, then place the shortest first so a long note crowds out no more than itself.
+    const measured = this.notes
+      .map((note) => ({ note, width: context.measureText(note.text).width }))
+      .toSorted((a, b) => a.width - b.width);
+    for (const { note, width } of measured) {
       const x = timeScale.timeToCoordinate(note.time);
       const y = this.series[0]?.priceToCoordinate(note.price) ?? null;
       if (x === null || y === null || x < 0 || x > mediaSize.width) continue;
@@ -178,7 +194,7 @@ export class ChartNotes implements ISeriesPrimitive<Time> {
       context.lineTo(x + ARROW_HALF_WIDTH, tip);
       context.lineTo(x, y - CLEAR);
       context.fill();
-      const placed = place(x, tip, width(note), fontSize, { top: this.top, width: mediaSize.width }, written, ceiling);
+      const placed = place(x, tip, width, fontSize, { top: this.top, width: mediaSize.width }, written, ceiling);
       if (!placed) {
         unwritten.add(note);
         continue;

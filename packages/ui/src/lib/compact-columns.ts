@@ -4,6 +4,7 @@
 import type { ColumnVisibilityState, RowData } from "@tanstack/react-table";
 import React from "react";
 import type { DataTableColumnDef } from "@siyahi/ui/components/registry/niko-table/types";
+import { rootFontSize } from "@siyahi/ui/lib/fit-text";
 
 // TanStack's size for a column that names none.
 const DEFAULT_SIZE = 150;
@@ -19,8 +20,13 @@ export function useTableWidth(scrollBox: HTMLElement | null, onChange: (width: n
   React.useLayoutEffect(() => {
     const room = scrollBox?.parentElement;
     if (!room) return;
+    let last = -1;
     const measure = () => {
-      if (room.clientWidth > 0) onChange(room.clientWidth);
+      const next = room.clientWidth;
+      if (next > 0 && next !== last) {
+        last = next;
+        onChange(next);
+      }
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -32,8 +38,7 @@ export function useTableWidth(scrollBox: HTMLElement | null, onChange: (width: n
 /** Narrower than 40rem, the width a phone gives a table: freezing is suspended and toolbars fold. */
 export function isCompactWidth(width: number): boolean {
   if (width <= 0) return false;
-  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-  return width < 40 * rem;
+  return width < 40 * rootFontSize();
 }
 
 // TanStack derives an accessor column's id from its key, with dots made underscores.
@@ -48,6 +53,19 @@ export interface FittedColumns {
   visibility: ColumnVisibilityState;
   /** The columns turned off to fit; empty when everything fits. */
   hidden: ReadonlySet<string>;
+}
+
+/** Structural equality for FittedColumns so 1px resizes that change no hidden columns keep reference identity. */
+export function sameFittedColumns(a: FittedColumns | null, b: FittedColumns | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (a.hidden.size !== b.hidden.size) return false;
+  for (const id of a.hidden) if (!b.hidden.has(id)) return false;
+  const keysA = Object.keys(a.visibility);
+  const keysB = Object.keys(b.visibility);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) if (a.visibility[key] !== b.visibility[key]) return false;
+  return true;
 }
 
 /**

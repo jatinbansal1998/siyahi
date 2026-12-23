@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { cn } from "cn";
 import { fit, textWidth } from "@siyahi/ui/lib/fit-text";
 import { useFormat } from "@siyahi/ui/lib/format";
@@ -69,40 +70,59 @@ export function SlopeChart({
 }: SlopeChartProps) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const { pct } = useFormat();
-  const format = valueFormatter ?? ((value: number) => pct(value));
-  // An item without both values has no line to draw, and a NaN would throw every other line off the scale.
-  const items = given.filter(({ from, to }) => Number.isFinite(from) && Number.isFinite(to));
-  // Room for about one and a half label rows per item, so labels can sit beside their own ends.
-  const height = TOP + Math.max(items.length * ROW * 1.5, 180) + BOTTOM;
-  const values = items.flatMap(({ from, to }) => [from, to]);
-  const low = Math.min(...values);
-  const high = Math.max(...values);
+  const { items, height, low, high, fromTexts, toTexts, column, left, right, lefts, rights } = useMemo(() => {
+    const format = valueFormatter ?? ((value: number) => pct(value));
+    // An item without both values has no line to draw, and a NaN would throw every other line off the scale.
+    const valid = given.filter(({ from, to }) => Number.isFinite(from) && Number.isFinite(to));
+    // Room for about one and a half label rows per item, so labels can sit beside their own ends.
+    const tall = TOP + Math.max(valid.length * ROW * 1.5, 180) + BOTTOM;
+    let minVal = Infinity;
+    let maxVal = -Infinity;
+    for (const { from, to } of valid) {
+      if (from < minVal) minVal = from;
+      if (to < minVal) minVal = to;
+      if (from > maxVal) maxVal = from;
+      if (to > maxVal) maxVal = to;
+    }
+    const yOf = (value: number) =>
+      maxVal === minVal
+        ? (TOP + tall - BOTTOM) / 2
+        : TOP + ((maxVal - value) / (maxVal - minVal)) * (tall - TOP - BOTTOM - ROW) + ROW / 2;
+    const froms = valid.map(({ from }) => format(from));
+    const tos = valid.map(({ to }) => format(to));
+    let widestRight = textWidth(toLabel);
+    for (const text of tos) widestRight = Math.max(widestRight, textWidth(text));
+    const col = Math.min(Math.ceil(widestRight * 1.1) + 8, Math.round(width * 0.4));
+    const leftEdge = Math.min(Math.max(Math.round(width * 0.45), width - col - 96), 240);
+    const rightEdge = width - col;
+    return {
+      items: valid,
+      height: tall,
+      low: minVal,
+      high: maxVal,
+      fromTexts: froms,
+      toTexts: tos,
+      column: col,
+      left: leftEdge,
+      right: rightEdge,
+      lefts: spread(
+        valid.map(({ from }) => yOf(from)),
+        ROW,
+        TOP + ROW / 2,
+        tall - BOTTOM - ROW / 2,
+      ),
+      rights: spread(
+        valid.map(({ to }) => yOf(to)),
+        ROW,
+        TOP + ROW / 2,
+        tall - BOTTOM - ROW / 2,
+      ),
+    };
+  }, [given, valueFormatter, pct, toLabel, width]);
   const y = (value: number) =>
     high === low
       ? (TOP + height - BOTTOM) / 2
       : TOP + ((high - value) / (high - low)) * (height - TOP - BOTTOM - ROW) + ROW / 2;
-  // The right column fits its widest value or heading, with 10% to spare;
-  // names and the left values take what the lines and that column leave, up to 240px, and the lines keep at least
-  // 96px, so a phone gives the names most of its width.
-  const rightTexts = [toLabel, ...items.map(({ to }) => format(to))];
-  const column = Math.min(
-    Math.ceil(Math.max(...rightTexts.map((text) => textWidth(text))) * 1.1) + 8,
-    Math.round(width * 0.4),
-  );
-  const left = Math.min(Math.max(Math.round(width * 0.45), width - column - 96), 240);
-  const right = width - column;
-  const lefts = spread(
-    items.map(({ from }) => y(from)),
-    ROW,
-    TOP + ROW / 2,
-    height - BOTTOM - ROW / 2,
-  );
-  const rights = spread(
-    items.map(({ to }) => y(to)),
-    ROW,
-    TOP + ROW / 2,
-    height - BOTTOM - ROW / 2,
-  );
   const marked = new Set(highlighted);
   const isMarked = (item: SlopeItem) => marked.has(item.key ?? item.name);
   // Highlighted lines draw last, so no grey line crosses over them.
@@ -133,9 +153,11 @@ export function SlopeChart({
             const ink = strong ? "var(--chart-1)" : "var(--muted-foreground)";
             const a = y(item.from);
             const b = y(item.to);
+            const fromText = fromTexts[index] ?? "";
+            const toText = toTexts[index] ?? "";
             return (
               <g key={item.key ?? item.name} data-slot="slope-chart-item" data-highlighted={strong || undefined}>
-                <title>{`${item.name}: ${format(item.from)} to ${format(item.to)}`}</title>
+                <title>{`${item.name}: ${fromText} to ${toText}`}</title>
                 {/* A card-coloured halo under a highlighted line keeps the grey lines it crosses from touching it:
                     the accent and the grey are under 2:1 apart, each 3:1 or more from the card. */}
                 {strong && (
@@ -171,7 +193,7 @@ export function SlopeChart({
                   textAnchor="end"
                   className={cn("tabular-nums", strong ? "fill-foreground font-medium" : "fill-muted-foreground")}
                 >
-                  {fit(item.name, left - 8 - textWidth(` ${format(item.from)}`))} {format(item.from)}
+                  {fit(item.name, left - 8 - textWidth(` ${fromText}`))} {fromText}
                 </text>
                 <text
                   x={right + 4}
@@ -179,7 +201,7 @@ export function SlopeChart({
                   dominantBaseline="central"
                   className={cn("tabular-nums", strong ? "fill-foreground font-medium" : "fill-muted-foreground")}
                 >
-                  {format(item.to)}
+                  {toText}
                 </text>
               </g>
             );
@@ -187,9 +209,9 @@ export function SlopeChart({
         </svg>
       )}
       <ul className="sr-only" aria-label={`${fromLabel} against ${toLabel}`}>
-        {items.map((item) => (
+        {items.map((item, index) => (
           <li key={item.key ?? item.name}>
-            {`${item.name}: ${fromLabel} ${format(item.from)}, ${toLabel} ${format(item.to)}`}
+            {`${item.name}: ${fromLabel} ${fromTexts[index] ?? ""}, ${toLabel} ${toTexts[index] ?? ""}`}
           </li>
         ))}
       </ul>

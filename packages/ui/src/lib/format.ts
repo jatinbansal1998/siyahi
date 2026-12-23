@@ -3,17 +3,27 @@ import { useLocale } from "@siyahi/ui/components/siyahi/siyahi-provider";
 import { defaultLocale, type SiyahiLocale } from "@siyahi/ui/lib/locale";
 
 const numbers = new Map<string, Intl.NumberFormat>();
+const negZeros = new WeakMap<Intl.NumberFormat, string>();
 const dates = new Map<string, Intl.DateTimeFormat>();
 const locales = new Map<string, Intl.Locale>();
 
 function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
-  const key = JSON.stringify([locale, options]);
+  const key = `${locale}|${options.style ?? ""}|${options.currency ?? ""}|${options.notation ?? ""}|${options.minimumFractionDigits ?? ""}|${options.maximumFractionDigits ?? ""}`;
   let formatter = numbers.get(key);
   if (!formatter) {
     formatter = new Intl.NumberFormat(locale, options);
     numbers.set(key, formatter);
   }
   return formatter;
+}
+
+function negZeroOf(formatter: Intl.NumberFormat): string {
+  let cached = negZeros.get(formatter);
+  if (cached === undefined) {
+    cached = formatter.format(-0);
+    negZeros.set(formatter, cached);
+  }
+  return cached;
 }
 
 function intlLocale(tag: string): Intl.Locale {
@@ -42,12 +52,25 @@ function written(parts: Intl.NumberFormatPart[]): string {
  * `signDisplay: "negative"` does this, but Firefox before 116, inside the build's baseline target, throws on it.
  */
 function partsOf(formatter: Intl.NumberFormat, value: number): Intl.NumberFormatPart[] {
-  const zero = value <= 0 && formatter.format(value) === formatter.format(-0);
+  const zero = value === 0 || (value < 0 && formatter.format(value) === negZeroOf(formatter));
   return formatter.formatToParts(zero ? 0 : value);
 }
 
 function formatNumber(locale: string, options: Intl.NumberFormatOptions, value: number): string {
-  return written(partsOf(numberFormat(locale, options), value));
+  const formatter = numberFormat(locale, options);
+  // Positive numbers and zero never carry a minus sign, so formatter.format() skips allocating part arrays.
+  if (value > 0) return formatter.format(value);
+  if (value === 0 || (value < 0 && formatter.format(value) === negZeroOf(formatter))) return formatter.format(0);
+  return written(formatter.formatToParts(value));
+}
+
+/** A change's sign and formatted magnitude in one pass, avoiding repeated formatter calls in Delta and ChangeGrid. */
+export function signedParts(value: number, write: (size: number) => string): { sign: -1 | 0 | 1; text: string } {
+  if (!value || Number.isNaN(value)) return { sign: 0, text: write(0) };
+  const magnitude = write(Math.abs(value));
+  if (magnitude === write(0)) return { sign: 0, text: magnitude };
+  const sign = value > 0 ? 1 : -1;
+  return { sign, text: `${sign > 0 ? "+" : MINUS}${magnitude}` };
 }
 
 /** −1, 0 or 1: the sign of a change as `write` shows its size, so one that rounds to nothing has none. */
@@ -58,8 +81,7 @@ export function signOf(value: number, write: (size: number) => string): -1 | 0 |
 
 /** A change with its sign, + or −, and its size written by `write`: `signed(-18400, money)` is "−₹18,400". */
 export function signed(value: number, write: (size: number) => string): string {
-  const sign = signOf(value, write);
-  return `${sign > 0 ? "+" : sign < 0 ? MINUS : ""}${write(Math.abs(value))}`;
+  return signedParts(value, write).text;
 }
 
 /** An amount in the locale's currency, whole units by default: ₹1,53,110. Signed figures belong in `Delta`. */
@@ -223,20 +245,48 @@ export function pct(value: number, locale: SiyahiLocale = defaultLocale, fractio
  * 2026. English shortens September to "Sept" in en-IN and en-GB and every other month to three letters; Siyahi
  * writes "Sep", so a short month has one form and one width on every axis and in every tooltip.
  */
+const DEFAULT_DATE_OPTIONS: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+
+function dateFormatKey(locale: string, options: Intl.DateTimeFormatOptions): string {
+  // Fast flat key for the option fields Siyahi's charts and formatters pass; fall back to JSON for anything else.
+  let fieldCount = 0;
+  for (const key in options) {
+    if (
+      key !== "timeZone" &&
+      key !== "year" &&
+      key !== "month" &&
+      key !== "day" &&
+      key !== "hour" &&
+      key !== "minute" &&
+      key !== "second" &&
+      key !== "hourCycle" &&
+      key !== "timeZoneName" &&
+      key !== "dateStyle" &&
+      key !== "timeStyle"
+    ) {
+      return JSON.stringify([locale, options]);
+    }
+    fieldCount += 1;
+  }
+  return `${locale}|${fieldCount}|${options.timeZone ?? ""}|${options.year ?? ""}|${options.month ?? ""}|${options.day ?? ""}|${options.hour ?? ""}|${options.minute ?? ""}|${options.second ?? ""}|${options.hourCycle ?? ""}|${options.timeZoneName ?? ""}|${options.dateStyle ?? ""}|${options.timeStyle ?? ""}`;
+}
+
 export function dateTime(
   value: Date | number | string,
   locale: SiyahiLocale = defaultLocale,
-  options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" },
+  options: Intl.DateTimeFormatOptions = DEFAULT_DATE_OPTIONS,
 ): string {
-  const resolved = { timeZone: locale.timeZone, ...options };
-  const key = JSON.stringify([locale.numberLocale, resolved]);
+  const resolved = options.timeZone === undefined ? { timeZone: locale.timeZone, ...options } : options;
+  const key = dateFormatKey(locale.numberLocale, resolved);
   let formatter = dates.get(key);
   if (!formatter) {
     formatter = new Intl.DateTimeFormat(locale.numberLocale, resolved);
     dates.set(key, formatter);
   }
+  const date = value instanceof Date ? value : new Date(value);
+  if (resolved.month !== "short") return formatter.format(date);
   return formatter
-    .formatToParts(new Date(value))
+    .formatToParts(date)
     .map(({ type, value: part }) => (type === "month" && part === "Sept" ? "Sep" : part))
     .join("");
 }

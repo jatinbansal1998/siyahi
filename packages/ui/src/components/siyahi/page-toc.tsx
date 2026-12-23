@@ -97,20 +97,46 @@ function useActiveSection(items: PageTocItem[], strip: RefObject<HTMLElement | n
   useEffect(() => {
     const sections = ids.split(" ").flatMap((id) => document.getElementById(id) ?? []);
     if (sections.length === 0) return;
+    let margins = sections.map((section) => Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0);
+    let frame = 0;
     const update = () => {
+      frame = 0;
       const stripBottom = strip.current?.getBoundingClientRect().bottom ?? 0;
-      // The reading line: a third of the way down the window, never above the strip or a jump's stopping point.
-      const line = (section: HTMLElement) =>
-        Math.max(stripBottom, Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0, innerHeight * 0.3);
-      const reached = sections.filter((section) => section.getBoundingClientRect().top <= line(section) + 1);
-      setActive((reached.at(-1) ?? sections[0])!.id);
+      const threshold = innerHeight * 0.3;
+      let current = sections[0]!;
+      for (let i = 0; i < sections.length; i += 1) {
+        const section = sections[i]!;
+        // The reading line: a third of the way down the window, never above the strip or a jump's stopping point.
+        const line = Math.max(stripBottom, margins[i] ?? 0, threshold);
+        if (section.getBoundingClientRect().top <= line + 1) current = section;
+      }
+      setActive((previous) => (previous === current.id ? previous : current.id));
+    };
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      // Ignore scroll events from unrelated nested scrollers (tables, sidebars, menus) that do not contain the sections.
+      if (
+        target instanceof Node &&
+        target !== document &&
+        target !== document.documentElement &&
+        target !== document.body &&
+        !target.contains(sections[0]!)
+      ) {
+        return;
+      }
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const onResize = () => {
+      margins = sections.map((section) => Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0);
+      if (!frame) frame = requestAnimationFrame(update);
     };
     update();
-    addEventListener("scroll", update, { passive: true, capture: true });
-    addEventListener("resize", update);
+    addEventListener("scroll", onScroll, { passive: true, capture: true });
+    addEventListener("resize", onResize, { passive: true });
     return () => {
-      removeEventListener("scroll", update, { capture: true });
-      removeEventListener("resize", update);
+      if (frame) cancelAnimationFrame(frame);
+      removeEventListener("scroll", onScroll, { capture: true });
+      removeEventListener("resize", onResize);
     };
   }, [ids, strip]);
   return active;

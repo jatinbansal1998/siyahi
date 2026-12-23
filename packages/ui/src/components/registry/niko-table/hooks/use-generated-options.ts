@@ -4,6 +4,8 @@
 // Copied: 2026-10-20, sha256 cfbf8e13644889f4c5ef7114e1fbc513bfedfc9ed98f18c1f0b19cbb93c2f499
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
+// Siyahi edit: handle static preserve options before auto-generation and combine
+// option discovery and counting into a single row pass when both read the same rows.
 import * as React from "react"
 
 import type { DataTableInstance, Option } from "../types"
@@ -91,6 +93,7 @@ export function useGeneratedOptions<TData extends RowData>(
   // Memoize so generation only runs when columns, filters, or config change.
   const optionsByColumn = React.useMemo(() => {
     const result: Record<string, Option[]> = {}
+    if (includeColumns && includeColumns.length === 0) return result
 
     // Note: row selection is done per-column based on overrides
 
@@ -139,111 +142,7 @@ export function useGeneratedOptions<TData extends RowData>(
       const optionSourceRows = limitToFilteredRows ? filteredRowsExcl : coreRows
       const countSourceRows = colDynamicCounts ? filteredRowsExcl : coreRows
 
-      // If we have static options with augment strategy, we use static options and only calculate counts
-      if (meta.options && meta.options.length > 0 && colMerge === "augment") {
-        // Calculate counts from countSourceRows for all static options
-        const countMap = new Map<string, number>()
-        for (const row of countSourceRows) {
-          const raw = row.getValue(colId as string) as unknown
-          const values: unknown[] = Array.isArray(raw) ? raw : [raw]
-          for (const v of values) {
-            if (v === null || v === undefined) continue
-            const str = String(v)
-            if (str.trim() === "") continue
-            countMap.set(str, (countMap.get(str) ?? 0) + 1)
-          }
-        }
-
-        // If limitToFilteredRows is true, we should only return static options that have counts > 0
-        // in the optionSourceRows.
-        let filteredStaticOptions = meta.options
-        if (limitToFilteredRows) {
-          const occurrenceMap = new Map<string, boolean>()
-          for (const row of optionSourceRows) {
-            const raw = row.getValue(colId as string) as unknown
-            const values: unknown[] = Array.isArray(raw) ? raw : [raw]
-            for (const v of values) {
-              if (v == null) continue
-              occurrenceMap.set(String(v), true)
-            }
-          }
-          filteredStaticOptions = meta.options.filter((opt: Option) =>
-            occurrenceMap.has(opt.value),
-          )
-        }
-
-        // Fresh `countMap` always wins. The wrapper component mutates
-        // `meta.options` to inject counts, so on subsequent renders
-        // `opt.count` here is whatever was pinned last render — using it
-        // would freeze counts at their first-render value.
-        // Server-side tables that need true dataset-wide counts should pass
-        // them through the faceted column-header `options` prop instead,
-        // where caller-supplied counts are honored without mutation.
-        result[colId] = filteredStaticOptions.map((opt: Option) => ({
-          ...opt,
-          count: colShowCounts ? (countMap.get(opt.value) ?? 0) : undefined,
-        }))
-        continue
-      }
-
-      // For auto-generated options, discover from optionSourceRows
-      const optionValues = new Set<string>()
-      for (const row of optionSourceRows) {
-        const raw = row.getValue(colId as string) as unknown
-
-        // Support array values (multi-select like arrays on the row)
-        const values: unknown[] = Array.isArray(raw) ? raw : [raw]
-
-        for (const v of values) {
-          if (v === null || v === undefined) continue
-          const str = String(v)
-          if (str.trim() === "") continue
-          optionValues.add(str)
-        }
-      }
-
-      // If we couldn't derive anything, skip (caller may still have static options)
-      if (optionValues.size === 0) {
-        result[colId] = []
-        continue
-      }
-
-      // Compute counts from countSourceRows
-      const counts = new Map<string, number>()
-      for (const row of countSourceRows) {
-        const raw = row.getValue(colId as string) as unknown
-        const values: unknown[] = Array.isArray(raw) ? raw : [raw]
-        for (const v of values) {
-          if (v === null || v === undefined) continue
-          const str = String(v)
-          if (str.trim() === "") continue
-          if (optionValues.has(str)) {
-            counts.set(str, (counts.get(str) ?? 0) + 1)
-          }
-        }
-      }
-
-      const options: Option[] = Array.from(optionValues)
-        .map(value => ({
-          value,
-          label: colFormatOptionLabel
-            ? colFormatOptionLabel(value)
-            : colAutoOptionsFormat
-              ? formatLabel(value)
-              : value,
-          count: colShowCounts ? (counts.get(value) ?? 0) : undefined,
-        }))
-        .sort((a, b) => a.label.localeCompare(b.label))
-
-      const finalOptions =
-        typeof limitPerColumn === "number" && limitPerColumn > 0
-          ? options.slice(0, limitPerColumn)
-          : options
-
-      // If static options exist and strategy is preserve, keep them untouched.
-      // Per docs, `preserve` returns user-defined options as-is; counts are only
-      // injected by `augment`. We still respect limitToFilteredRows to hide
-      // options whose value is not present in the current option-source rows.
+      // If static options exist and strategy is preserve, return them before doing auto-generation work.
       if (
         meta.options &&
         meta.options.length > 0 &&
@@ -267,7 +166,116 @@ export function useGeneratedOptions<TData extends RowData>(
         continue
       }
 
-      // Else, replace with generated
+      // If we have static options with augment strategy, we use static options and only calculate counts
+      if (meta.options && meta.options.length > 0 && colMerge === "augment") {
+        // Calculate counts from countSourceRows for all static options
+        const countMap = new Map<string, number>()
+        for (const row of countSourceRows) {
+          const raw = row.getValue(colId as string) as unknown
+          const values: unknown[] = Array.isArray(raw) ? raw : [raw]
+          for (const v of values) {
+            if (v === null || v === undefined) continue
+            const str = String(v)
+            if (str.trim() === "") continue
+            countMap.set(str, (countMap.get(str) ?? 0) + 1)
+          }
+        }
+
+        // If limitToFilteredRows is true, only return static options present in optionSourceRows.
+        // When both read the same rows, countMap already holds presence.
+        let filteredStaticOptions = meta.options
+        if (limitToFilteredRows) {
+          if (optionSourceRows === countSourceRows) {
+            filteredStaticOptions = meta.options.filter((opt: Option) =>
+              countMap.has(opt.value),
+            )
+          } else {
+            const occurrenceMap = new Set<string>()
+            for (const row of optionSourceRows) {
+              const raw = row.getValue(colId as string) as unknown
+              const values: unknown[] = Array.isArray(raw) ? raw : [raw]
+              for (const v of values) {
+                if (v == null) continue
+                occurrenceMap.add(String(v))
+              }
+            }
+            filteredStaticOptions = meta.options.filter((opt: Option) =>
+              occurrenceMap.has(opt.value),
+            )
+          }
+        }
+
+        result[colId] = filteredStaticOptions.map((opt: Option) => ({
+          ...opt,
+          count: colShowCounts ? (countMap.get(opt.value) ?? 0) : undefined,
+        }))
+        continue
+      }
+
+      // For auto-generated options, discover and count in a single pass when both read the same rows.
+      const counts = new Map<string, number>()
+      if (optionSourceRows === countSourceRows) {
+        for (const row of optionSourceRows) {
+          const raw = row.getValue(colId as string) as unknown
+          const values: unknown[] = Array.isArray(raw) ? raw : [raw]
+          for (const v of values) {
+            if (v === null || v === undefined) continue
+            const str = String(v)
+            if (str.trim() === "") continue
+            counts.set(str, (counts.get(str) ?? 0) + 1)
+          }
+        }
+        if (counts.size === 0) {
+          result[colId] = []
+          continue
+        }
+      } else {
+        const optionValues = new Set<string>()
+        for (const row of optionSourceRows) {
+          const raw = row.getValue(colId as string) as unknown
+          const values: unknown[] = Array.isArray(raw) ? raw : [raw]
+          for (const v of values) {
+            if (v === null || v === undefined) continue
+            const str = String(v)
+            if (str.trim() === "") continue
+            optionValues.add(str)
+          }
+        }
+        if (optionValues.size === 0) {
+          result[colId] = []
+          continue
+        }
+        for (const value of optionValues) counts.set(value, 0)
+        for (const row of countSourceRows) {
+          const raw = row.getValue(colId as string) as unknown
+          const values: unknown[] = Array.isArray(raw) ? raw : [raw]
+          for (const v of values) {
+            if (v === null || v === undefined) continue
+            const str = String(v)
+            if (str.trim() === "") continue
+            const prev = counts.get(str)
+            if (prev !== undefined) counts.set(str, prev + 1)
+          }
+        }
+      }
+
+      const options: Option[] = Array.from(counts.entries())
+        .map(([value, count]) => ({
+          value,
+          label: colFormatOptionLabel
+            ? colFormatOptionLabel(value)
+            : colAutoOptionsFormat
+              ? formatLabel(value)
+              : value,
+          count: colShowCounts ? count : undefined,
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label))
+
+      const finalOptions =
+        typeof limitPerColumn === "number" && limitPerColumn > 0
+          ? options.slice(0, limitPerColumn)
+          : options
+
       result[colId] = finalOptions
     }
 

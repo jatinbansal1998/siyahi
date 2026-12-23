@@ -16,8 +16,9 @@
 // so the last step lies exactly on the run.
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
+// Siyahi edit: render Sparkline as a direct lightweight SVG instead of mounting a full
+// Recharts chart + Redux store per instance (critical for MetricStrip and table rows).
 import * as React from "react"
-import { Area, AreaChart, Line, LineChart, ResponsiveContainer, YAxis } from "recharts"
 
 import { cn } from "@siyahi/ui/lib/utils"
 import type { ChartColor } from "@siyahi/ui/lib/chart-series"
@@ -39,116 +40,186 @@ export interface SparklineProps extends React.ComponentProps<"div"> {
   animationDuration?: number | undefined
 }
 
-const reducedMotionQuery = "(prefers-reduced-motion: reduce)"
+const PAD_TOP = 3
+const PAD_RIGHT = 3
+const PAD_BOTTOM = 3
+const PAD_LEFT = 0
 
-function subscribeToReducedMotion(onChange: () => void) {
-  const query = window.matchMedia(reducedMotionQuery)
-  query.addEventListener("change", onChange)
-  return () => query.removeEventListener("change", onChange)
+interface Point {
+  x: number
+  y: number
 }
 
-function getReducedMotionSnapshot() {
-  return window.matchMedia(reducedMotionQuery).matches
+function monotoneTangents(pts: readonly Point[]): number[] {
+  const n = pts.length
+  const slopes: number[] = []
+  for (let i = 0; i < n - 1; i += 1) {
+    const dx = pts[i + 1]!.x - pts[i]!.x
+    slopes.push(dx === 0 ? 0 : (pts[i + 1]!.y - pts[i]!.y) / dx)
+  }
+  const tangents = new Array<number>(n).fill(0)
+  tangents[0] = slopes[0] ?? 0
+  tangents[n - 1] = slopes[n - 2] ?? 0
+  for (let i = 1; i < n - 1; i += 1) {
+    const s0 = slopes[i - 1]!
+    const s1 = slopes[i]!
+    tangents[i] = s0 * s1 <= 0 ? 0 : (s0 + s1) / 2
+  }
+  for (let i = 0; i < n - 1; i += 1) {
+    const s = slopes[i]!
+    if (s === 0) {
+      tangents[i] = 0
+      tangents[i + 1] = 0
+    } else {
+      const a = tangents[i]! / s
+      const b = tangents[i + 1]! / s
+      const mag = a * a + b * b
+      if (mag > 9) {
+        const tau = 3 / Math.sqrt(mag)
+        tangents[i] = tau * a * s
+        tangents[i + 1] = tau * b * s
+      }
+    }
+  }
+  return tangents
 }
 
-function getReducedMotionServerSnapshot() {
-  return true
+function buildPath(pts: readonly Point[], curve: "monotone" | "linear" | "step"): string {
+  const n = pts.length
+  if (n === 0) return ""
+  if (n === 1) return `M${pts[0]!.x},${pts[0]!.y}`
+  let d = `M${pts[0]!.x},${pts[0]!.y}`
+  if (curve === "linear") {
+    for (let i = 1; i < n; i += 1) d += `L${pts[i]!.x},${pts[i]!.y}`
+    return d
+  }
+  if (curve === "step") {
+    for (let i = 1; i < n; i += 1) {
+      const prev = pts[i - 1]!
+      const cur = pts[i]!
+      const mid = (prev.x + cur.x) / 2
+      d += `H${mid}V${cur.y}H${cur.x}`
+    }
+    return d
+  }
+  const tangents = monotoneTangents(pts)
+  for (let i = 0; i < n - 1; i += 1) {
+    const p0 = pts[i]!
+    const p1 = pts[i + 1]!
+    const dx = (p1.x - p0.x) / 3
+    d += `C${p0.x + dx},${p0.y + tangents[i]! * dx} ${p1.x - dx},${p1.y - tangents[i + 1]! * dx} ${p1.x},${p1.y}`
+  }
+  return d
 }
 
-function Sparkline({
+const Sparkline = React.memo(function Sparkline({
   data,
   variant = "area",
   color = "var(--chart-1)",
   curve = "linear",
   strokeWidth = 1.25,
-  animate = true,
-  animationDuration = 500,
+  animate: _animate = true,
+  animationDuration: _animationDuration = 500,
   className,
   ...props
 }: SparklineProps) {
   const id = React.useId()
-  const reducedMotion = React.useSyncExternalStore(
-    subscribeToReducedMotion,
-    getReducedMotionSnapshot,
-    getReducedMotionServerSnapshot
-  )
-  const animationActive = animate && !reducedMotion
-  const points = React.useMemo(
-    () => data.map((y, i) => ({ i, y, now: i >= data.length - 2 ? y : undefined })),
-    [data]
-  )
-  const margin = { top: 3, right: 3, bottom: 3, left: 0 }
-  const axis = <YAxis hide domain={["dataMin", "dataMax"]} />
-  const now = (
-    <Line
-      className="sparkline-now"
-      type={curve}
-      dataKey="now"
-      stroke={color}
-      strokeWidth={2}
-      dot={(dot: { cx?: number | undefined; cy?: number | undefined; index?: number | undefined }) =>
-        dot.index === data.length - 1 ? (
-          <circle key="now" cx={dot.cx} cy={dot.cy} r={3} fill={color} />
-        ) : (
-          <g key={dot.index} />
-        )
-      }
-      // Drawn once the run has reached it.
-      isAnimationActive={animationActive}
-      animationBegin={animationDuration}
-      animationDuration={150}
-    />
-  )
+  const ref = React.useRef<HTMLDivElement>(null)
+  const [size, setSize] = React.useState({ width: 0, height: 0 })
+
+  React.useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(([entry]) => {
+      const w = Math.round(entry?.contentRect.width ?? 0)
+      const h = Math.round(entry?.contentRect.height ?? 0)
+      setSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }))
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const { runPath, areaPath, nowPath, last } = React.useMemo(() => {
+    const n = data.length
+    if (n === 0 || size.width <= 0 || size.height <= 0) {
+      return { runPath: "", areaPath: "", nowPath: "", last: null as Point | null }
+    }
+    let min = Infinity
+    let max = -Infinity
+    for (let i = 0; i < n; i += 1) {
+      const v = data[i]!
+      if (v < min) min = v
+      if (v > max) max = v
+    }
+    const innerW = Math.max(0, size.width - PAD_LEFT - PAD_RIGHT)
+    const innerH = Math.max(0, size.height - PAD_TOP - PAD_BOTTOM)
+    const span = max - min
+    const pts: Point[] = new Array(n)
+    for (let i = 0; i < n; i += 1) {
+      const x = n === 1 ? PAD_LEFT + innerW : PAD_LEFT + (i / (n - 1)) * innerW
+      const y = span === 0 ? PAD_TOP + innerH / 2 : PAD_TOP + ((max - data[i]!) / span) * innerH
+      pts[i] = { x, y }
+    }
+    const run = buildPath(pts, curve)
+    const floor = PAD_TOP + innerH
+    const area =
+      variant === "area" && n >= 2
+        ? `${run}L${pts[n - 1]!.x},${floor}L${pts[0]!.x},${floor}Z`
+        : ""
+    const now = n >= 2 ? buildPath(pts.slice(n - 2), curve) : ""
+    return { runPath: run, areaPath: area, nowPath: now, last: pts[n - 1]! }
+  }, [data, size.width, size.height, curve, variant])
 
   return (
     <div
+      ref={ref}
       data-slot="sparkline"
       aria-hidden="true"
       className={cn("h-10 w-full", className)}
       {...props}
     >
-      <ResponsiveContainer width="100%" height="100%">
-        {variant === "line" ? (
-          <LineChart data={points} margin={margin}>
-            {axis}
-            <Line
-              type={curve}
-              dataKey="y"
+      {size.width > 0 && size.height > 0 && last && (
+        <svg width={size.width} height={size.height} className="block overflow-visible">
+          {variant === "area" && areaPath && (
+            <>
+              <defs>
+                <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={color} stopOpacity={0.18} />
+                  <stop offset="100%" stopColor={color} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <path d={areaPath} fill={`url(#${id})`} stroke="none" />
+            </>
+          )}
+          <g className="recharts-line">
+            <path
+              className="recharts-line-curve"
+              d={runPath}
+              fill="none"
               stroke="var(--muted-foreground)"
               strokeWidth={strokeWidth}
-              dot={false}
-              isAnimationActive={animationActive}
-              animationDuration={animationDuration}
-              animationEasing="ease-out"
+              strokeLinejoin="round"
+              strokeLinecap="round"
             />
-            {now}
-          </LineChart>
-        ) : (
-          <AreaChart data={points} margin={margin}>
-            {axis}
-            <defs>
-              <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={color} stopOpacity={0.18} />
-                <stop offset="100%" stopColor={color} stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <Area
-              type={curve}
-              dataKey="y"
-              stroke="var(--muted-foreground)"
-              strokeWidth={strokeWidth}
-              fill={`url(#${id})`}
-              dot={false}
-              isAnimationActive={animationActive}
-              animationDuration={animationDuration}
-              animationEasing="ease-out"
-            />
-            {now}
-          </AreaChart>
-        )}
-      </ResponsiveContainer>
+          </g>
+          <g className="recharts-line sparkline-now">
+            {nowPath && (
+              <path
+                className="recharts-line-curve"
+                d={nowPath}
+                fill="none"
+                stroke={color}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            )}
+            <circle cx={last.x} cy={last.y} r={3} fill={color} />
+          </g>
+        </svg>
+      )}
     </div>
   )
-}
+})
 
 export { Sparkline }

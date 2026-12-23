@@ -1,13 +1,17 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-/** The element's content width, kept current as it resizes; 0 until it is first measured. */
-export function useElementWidth<T extends Element>(): [RefObject<T | null>, number] {
+/** The element's content width, rounded to whole pixels and kept current as it resizes; 0 until first measured. */
+export function useElementWidth<T extends Element>(enabled = true): [RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
-    if (ref.current) observer.observe(ref.current);
+    if (!enabled || !ref.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const next = Math.round(entry?.contentRect.width ?? 0);
+      setWidth((previous) => (previous === next ? previous : next));
+    });
+    observer.observe(ref.current);
     return () => observer.disconnect();
-  }, []);
+  }, [enabled]);
   return [ref, width];
 }

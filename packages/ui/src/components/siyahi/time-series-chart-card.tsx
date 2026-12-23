@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { LOG_BLOCKED, useAxisScale } from "@siyahi/ui/components/siyahi/scale-toggle";
 import { StaleNote } from "@siyahi/ui/components/siyahi/stale-note";
 import {
@@ -64,19 +64,23 @@ export function TimeSeriesChartCard({
   ...chart
 }: TimeSeriesChartCardProps) {
   const [range, setRange] = useState<TimeSeriesChartView | undefined>(firstRange);
-  const prices = (chart.panes[0]?.series ?? [])
-    .filter(({ yAxis }) => yAxis !== "left")
-    .flatMap((series) => {
-      if (series.type === "stacked-bars") return [];
-      return series.type === "candlestick"
-        ? series.data.map(({ low }) => low)
-        : series.data.flatMap(({ value }) => (value === null ? [] : [value]));
-    });
+  const firstPaneSeries = chart.panes[0]?.series;
+  const logBlocked = useMemo(() => {
+    const prices = (firstPaneSeries ?? [])
+      .filter(({ yAxis }) => yAxis !== "left")
+      .flatMap((series) => {
+        if (series.type === "stacked-bars") return [];
+        return series.type === "candlestick"
+          ? series.data.map(({ low }) => low)
+          : series.data.flatMap(({ value }) => (value === null ? [] : [value]));
+      });
+    return fitsLog(prices) ? undefined : LOG_BLOCKED;
+  }, [firstPaneSeries]);
   const valueAxis = useAxisScale({
     initial: yScale,
     toggle: yScaleToggle,
     label: "Value axis scale",
-    logBlocked: fitsLog(prices) ? undefined : LOG_BLOCKED,
+    logBlocked,
   });
   const ranges = rangeToggle && (
     <ToggleGroup

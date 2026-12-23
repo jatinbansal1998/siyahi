@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { MinusIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
-import { signOf, signed, useFormat } from "@siyahi/ui/lib/format";
+import { signedParts, useFormat } from "@siyahi/ui/lib/format";
 
 export interface DeltaProps {
   /** The signed change. For `pct`, a fraction: 0.025 is 2.5%. */
@@ -19,7 +19,7 @@ export interface DeltaProps {
 export function Delta({ value, format = "pct", rise = "good", className }: DeltaProps) {
   const f = useFormat();
   const write = format === "money" ? f.money : f.pct;
-  const sign = signOf(value, write);
+  const { sign, text } = signedParts(value, write);
   const direction = sign > 0 ? "up" : sign < 0 ? "down" : "none";
   const Icon = direction === "up" ? TrendingUpIcon : direction === "down" ? TrendingDownIcon : MinusIcon;
   const news = direction === "none" ? "none" : direction === (rise === "good" ? "up" : "down") ? "good" : "bad";
@@ -39,7 +39,7 @@ export function Delta({ value, format = "pct", rise = "good", className }: Delta
           news === "none" ? "text-muted-foreground" : news === "good" ? "text-positive" : "text-negative",
         )}
       />
-      {signed(value, write)}
+      {text}
     </span>
   );
 }

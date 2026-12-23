@@ -38,6 +38,10 @@ export function RangePosition({
   const write = valueFormatter ?? f.money;
   const share = high > low ? Math.min(1, Math.max(0, (value - low) / (high - low))) : 0;
   const at = `${(share * 100).toFixed(2)}%`;
+  const lowText = write(low);
+  const highText = write(high);
+  const valueText = write(value);
+  const pctText = f.pct(share, 0);
   const track = (
     <div
       role="meter"
@@ -45,7 +49,7 @@ export function RangePosition({
       aria-valuemin={low}
       aria-valuemax={high}
       aria-valuenow={value}
-      aria-valuetext={`${write(value)}, ${f.pct(share, 0)} of the way from ${write(low)} to ${write(high)}`}
+      aria-valuetext={`${valueText}, ${pctText} of the way from ${lowText} to ${highText}`}
       className="relative h-1.5 min-w-12 flex-1 bg-muted"
     >
       <div data-slot="range-fill" className="absolute inset-y-0 left-0 bg-foreground" style={{ width: at }} />
@@ -66,9 +70,9 @@ export function RangePosition({
         data-slot="range-position"
         className={cn("flex items-center gap-2 text-xs text-muted-foreground tabular-nums", className)}
       >
-        <span className="min-w-12 text-right">{write(low)}</span>
+        <span className="min-w-12 text-right">{lowText}</span>
         {track}
-        <span className="min-w-12">{write(high)}</span>
+        <span className="min-w-12">{highText}</span>
       </div>
     );
   }
@@ -76,7 +80,7 @@ export function RangePosition({
   return (
     <div data-slot="range-position" className={cn("grid gap-3", className)}>
       <p className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-4xl font-semibold tracking-tight tabular-nums">{f.pct(share, 0)}</span>
+        <span className="text-4xl font-semibold tracking-tight tabular-nums">{pctText}</span>
         <span className="text-sm text-muted-foreground">{caption}</span>
       </p>
       <div className="grid gap-1.5">
@@ -87,16 +91,16 @@ export function RangePosition({
             className="absolute text-sm font-semibold whitespace-nowrap tabular-nums"
             style={{ left: at, transform: `translateX(-${at})` }}
           >
-            {write(value)}
+            {valueText}
           </span>
         </div>
         <div className="flex">{track}</div>
         <div className="mt-1 flex justify-between gap-4 text-xs text-muted-foreground">
           <span>
-            {lowLabel} <span className="text-foreground tabular-nums">{write(low)}</span>
+            {lowLabel} <span className="text-foreground tabular-nums">{lowText}</span>
           </span>
           <span className="text-right">
-            {highLabel} <span className="text-foreground tabular-nums">{write(high)}</span>
+            {highLabel} <span className="text-foreground tabular-nums">{highText}</span>
           </span>
         </div>
       </div>

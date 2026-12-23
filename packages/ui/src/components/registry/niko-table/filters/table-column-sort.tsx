@@ -8,6 +8,7 @@
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
 // Siyahi edit: a sort-order number sits in a square box, as a badge does (was a round one).
+// Siyahi edit: track Shift key only in a ref, removing unused state updates on every Shift press/release.
 "use client"
 
 /**
@@ -92,14 +93,11 @@ export function TableColumnSortOptions<TData extends RowData, TValue>({
    * handleSort reads it. A ref provides synchronous access.
    */
   const isShiftPressedRef = React.useRef(false)
-  const [isShiftPressed, setIsShiftPressed] = React.useState(false)
 
   React.useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Shift") {
-        const isDown = e.type === "keydown"
-        isShiftPressedRef.current = isDown
-        setIsShiftPressed(isDown)
+        isShiftPressedRef.current = e.type === "keydown"
       }
     }
     window.addEventListener("keydown", handleKey, { capture: true })
@@ -117,7 +115,7 @@ export function TableColumnSortOptions<TData extends RowData, TValue>({
     // Keyboard activation synthesizes a click whose `shiftKey` is false, so the
     // window-level ref is what carries Shift for Enter/Space; the event's own
     // flag covers a plain shift-click.
-    const isMulti = isShiftPressedRef.current || isShiftPressed || e.shiftKey
+    const isMulti = isShiftPressedRef.current || e.shiftKey
 
     if (direction === false) {
       column.clearSorting()

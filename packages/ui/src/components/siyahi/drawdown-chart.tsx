@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Area, AreaChart } from "recharts";
-import { ChartFrame } from "@siyahi/ui/lib/chart-frame";
+import { ChartFrame, useDrawIn } from "@siyahi/ui/lib/chart-frame";
 import type { NumericKey, SeriesChartProps } from "@siyahi/ui/lib/chart-series";
 import { useFormat } from "@siyahi/ui/lib/format";
 import { linearTicks } from "@siyahi/ui/lib/ticks";
@@ -74,6 +74,7 @@ export function DrawdownChartCard<T extends object, K extends keyof T>({
   xTicks,
   ...props
 }: DrawdownChartCardProps<T, K>) {
+  const { drawn, motion } = useDrawIn();
   const f = useFormat();
   const formatLevel = levelFormatter ?? ((value: number) => f.money(value));
   const points = useMemo(
@@ -81,19 +82,27 @@ export function DrawdownChartCard<T extends object, K extends keyof T>({
     [data, xKey, levelKey],
   );
   const fall = (value: number) => (value < 0 ? `−${f.pct(-value)}` : f.pct(0));
-  const deepest = Math.min(0, ...points.flatMap(({ drawdown }) => drawdown ?? []));
+  const deepest = useMemo(() => {
+    let min = 0;
+    for (const { drawdown } of points) {
+      if (drawdown !== null && drawdown < min) min = drawdown;
+    }
+    return min;
+  }, [points]);
   // Round ticks from zero down past the deepest fall: −5%, −10%, never −10.9%.
-  const ticks = linearTicks(Math.min(deepest, -0.01), 0);
+  const ticks = useMemo(() => linearTicks(Math.min(deepest, -0.01), 0), [deepest]);
+  const series = useMemo(() => [{ key: "drawdown" as const, label, color: "var(--negative)" as const }], [label]);
   return (
     <ChartFrame<DrawdownPoint<T[K]>, "x">
       chart={AreaChart}
+      drawn={drawn}
       {...props}
       data={points}
       xKey="x"
       xFormatter={(x) => xFormatter(x)}
       xTooltipFormatter={(x) => (xTooltipFormatter ?? xFormatter)(x)}
       xTicks={xTicks}
-      series={[{ key: "drawdown", label, color: "var(--negative)" }]}
+      series={series}
       yDomain={[Math.min(deepest, ticks[0] ?? deepest), 0]}
       yTicks={ticks}
       yTickFormatter={(value) => fall(value)}
@@ -130,6 +139,7 @@ export function DrawdownChartCard<T extends object, K extends keyof T>({
         fillOpacity={1}
         dot={false}
         connectNulls={false}
+        {...motion}
       />
     </ChartFrame>
   );

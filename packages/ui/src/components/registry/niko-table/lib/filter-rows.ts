@@ -2,8 +2,11 @@
 // Origin: https://niko-table.com/r/data-table-core.json
 // Licence: MIT, Copyright (c) 2025 Semir N., original work (c) 2025 WebDevSimplified, https://github.com/Semkoo/niko-table-registry/blob/main/LICENSE
 // Copied: 2026-10-20, sha256 a851475f9a0568fe354a34b6e33a2538e436e24bdc25b75323ba589d8af81476
+// Siyahi edit: hoist column/filterFn/globalFilterFn resolution out of the per-row loop.
 import type { RowData } from "@tanstack/react-table"
 import type { DataTableInstance, DataTableRow } from "../types"
+
+const NOOP_META = () => {}
 
 /**
  * Get filtered rows excluding a specific column's filter.
@@ -36,35 +39,33 @@ export function getFilteredRowsExcludingColumn<TData extends RowData>(
   // `!column` guard would catch it.
   const columnIds = new Set(table.getAllLeafColumns().map(c => c.id))
 
+  // Resolve each filter function once up front rather than per row.
+  const resolvedFilters: Array<{
+    id: string
+    value: unknown
+    fn: NonNullable<ReturnType<NonNullable<ReturnType<typeof table.getColumn>>["getFilterFn"]>>
+  }> = []
+  for (const filter of otherFilters) {
+    if (!columnIds.has(filter.id)) continue
+    const column = table.getColumn(filter.id)
+    const fn = column?.getFilterFn()
+    if (fn) resolvedFilters.push({ id: filter.id, value: filter.value, fn })
+  }
+
+  const globalFilterFn = globalFilter ? table.getGlobalFilterFn() : undefined
+  if (resolvedFilters.length === 0 && !globalFilterFn) {
+    return coreRows
+  }
+
   // Filter rows manually, excluding the current column's filter
   return coreRows.filter(row => {
-    // Apply column filters (excluding the current column)
-    for (const filter of otherFilters) {
-      if (!columnIds.has(filter.id)) continue
-
-      const column = table.getColumn(filter.id)
-      if (!column) continue
-
-      // `getFilterFn` resolves the column's `filterFn` through the registry
-      // declared on `tableFeatures({ filterFns })`, so string names and inline
-      // functions both come back as a callable.
-      const filterFn = column.getFilterFn()
-      if (filterFn && !filterFn(row, filter.id, filter.value, () => {})) {
-        return false
-      }
+    for (let i = 0; i < resolvedFilters.length; i += 1) {
+      const { id, value, fn } = resolvedFilters[i]!
+      if (!fn(row, id, value, NOOP_META)) return false
     }
-
-    // Apply global filter if present
-    if (globalFilter) {
-      const globalFilterFn = table.getGlobalFilterFn()
-      if (
-        globalFilterFn &&
-        !globalFilterFn(row, "global", globalFilter, () => {})
-      ) {
-        return false
-      }
+    if (globalFilterFn && !globalFilterFn(row, "global", globalFilter, NOOP_META)) {
+      return false
     }
-
     return true
   })
 }

@@ -28,9 +28,14 @@ export function histogram(values: readonly number[], target = 12, reach: readonl
   // A loop, not Math.min(...known): a spread of 200,000 timings overflows the call stack.
   let low = known[0]!;
   let high = low;
-  for (const value of [...known, ...reach.filter(Number.isFinite)]) {
-    low = Math.min(low, value);
-    high = Math.max(high, value);
+  for (const value of known) {
+    if (value < low) low = value;
+    if (value > high) high = value;
+  }
+  for (const value of reach) {
+    if (!Number.isFinite(value)) continue;
+    if (value < low) low = value;
+    if (value > high) high = value;
   }
   const edges = linearTicks(low, high, target + 1);
   if (edges.length < 2) return [bucket(low, high, known.length)];
@@ -48,13 +53,19 @@ export function bucketOf(bins: readonly HistogramBin[], value: number): number {
   return index === -1 ? bins.length - 1 : index;
 }
 
-/** The value below which `share` of the values fall, interpolating between the two nearest, as spreadsheets do. */
-export function percentile(values: readonly number[], share: number): number | null {
-  const sorted = values.filter(Number.isFinite).toSorted((a, b) => a - b);
+function percentileFromSorted(sorted: readonly number[], share: number): number | null {
   if (sorted.length === 0) return null;
   const at = (sorted.length - 1) * share;
   const low = Math.floor(at);
   return sorted[low]! + (sorted[Math.ceil(at)]! - sorted[low]!) * (at - low);
+}
+
+/** The value below which `share` of the values fall, interpolating between the two nearest, as spreadsheets do. */
+export function percentile(values: readonly number[], share: number): number | null {
+  return percentileFromSorted(
+    values.filter(Number.isFinite).toSorted((a, b) => a - b),
+    share,
+  );
 }
 
 const PERCENTILES = { median: 0.5, p90: 0.9, p95: 0.95, p99: 0.99 } as const;
@@ -216,15 +227,15 @@ export function HistogramChartCard({
   ...props
 }: HistogramChartCardProps) {
   const { fixed } = useFormat();
-  const marked = useMemo(
-    () =>
-      marks.flatMap((mark) => {
-        if (typeof mark !== "string") return Number.isFinite(mark.value) ? [mark] : [];
-        const value = percentile(values, PERCENTILES[mark]);
-        return value === null ? [] : [{ value, label: mark }];
-      }),
-    [marks, values],
-  );
+  const marked = useMemo(() => {
+    const hasPercentile = marks.some((mark) => typeof mark === "string");
+    const sorted = hasPercentile ? values.filter(Number.isFinite).toSorted((a, b) => a - b) : undefined;
+    return marks.flatMap((mark) => {
+      if (typeof mark !== "string") return Number.isFinite(mark.value) ? [mark] : [];
+      const value = sorted ? percentileFromSorted(sorted, PERCENTILES[mark]) : null;
+      return value === null ? [] : [{ value, label: mark }];
+    });
+  }, [marks, values]);
   const bins = useMemo(
     () =>
       histogram(
@@ -245,6 +256,11 @@ export function HistogramChartCard({
   const counts = countTicks(Math.max(0, ...bins.map(({ count }) => count)));
   // Until the chart has drawn, a phone's.
   const [chartWidth, setChartWidth] = useState(320);
+  const xTicks = useMemo(() => edgeTicks(bins, tickFormat, chartWidth), [bins, tickFormat, chartWidth]);
+  const series = useMemo(
+    () => [{ key: "count" as const, label: countLabel, color: "var(--chart-1)" as const }],
+    [countLabel],
+  );
   return (
     <ChartFrame
       chart={BarChart}
@@ -253,7 +269,7 @@ export function HistogramChartCard({
       xKey="middle"
       // A value axis, so a mark sits at its value and each tick on the edge it names.
       xDomain={first && last && first.from < last.to ? [first.from, last.to] : undefined}
-      xTicks={edgeTicks(bins, tickFormat, chartWidth)}
+      xTicks={xTicks}
       xFormatter={tickFormat}
       xTooltipFormatter={(middle) => {
         const bin = byMiddle.get(middle);
@@ -261,7 +277,7 @@ export function HistogramChartCard({
       }}
       yDomain={counts.length > 1 ? [0, counts.at(-1) ?? 0] : undefined}
       yTicks={counts.length > 1 ? counts : undefined}
-      series={[{ key: "count", label: countLabel, color: "var(--chart-1)" }]}
+      series={series}
       hideLegend
       footer={
         marked.length > 0 || props.footer ? (

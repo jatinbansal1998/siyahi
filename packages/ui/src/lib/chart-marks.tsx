@@ -313,7 +313,13 @@ export function EventNotes<T extends object>({
       tops.findLastIndex(({ x }) => x < left),
     );
     const to = tops.findIndex(({ x }) => x > right);
-    return Math.min(...tops.slice(from, to === -1 ? undefined : to + 1).map(({ y }) => y));
+    const end = to === -1 ? tops.length : to + 1;
+    let min = Infinity;
+    for (let i = from; i < end; i += 1) {
+      const y = tops[i]!.y;
+      if (y < min) min = y;
+    }
+    return min;
   };
   const { placed, crowded } =
     plot && notes.length > 0 ? placeNotes(notes, rules, taken, plot, ceiling) : { placed: [], crowded: [] };

@@ -70,12 +70,21 @@ export function Treemap<T extends TreemapItem>({
   const focusKey = tiles.some(({ item }) => (item.key ?? item.name) === focusedKey)
     ? focusedKey
     : (tiles[0]?.item.key ?? tiles[0]?.item.name);
-  const change = (value: number | null) => (value === null ? "—" : signed(value, pct));
-  // A phone has no hover, so a tile that cannot show its whole name and figure is written out under the map.
-  const unlabelled = tiles.filter(
-    ({ item, width: wide, height: tall }) =>
-      wide < MIN_LABEL_WIDTH || tall < TWO_LINE_HEIGHT || nameSize(item.name, wide) === null,
-  );
+  const { prepared, unlabelled } = useMemo(() => {
+    const formatChange = (value: number | null) => (value === null ? "—" : signed(value, pct));
+    const list = tiles.map((tile) => ({
+      ...tile,
+      key: tile.item.key ?? tile.item.name,
+      size: nameSize(tile.item.name, tile.width),
+      changeText: formatChange(tile.item.change),
+    }));
+    const small = list
+      .filter(
+        ({ width: wide, height: tall, size }) => wide < MIN_LABEL_WIDTH || tall < TWO_LINE_HEIGHT || size === null,
+      )
+      .map(({ item, changeText }) => ({ item, changeText }));
+    return { prepared: list, unlabelled: small };
+  }, [tiles, pct]);
   // Each label sits in a nested <svg>, which clips it to its tile or group row.
   return (
     <div ref={ref} data-slot="treemap">
@@ -105,9 +114,7 @@ export function Treemap<T extends TreemapItem>({
             )}
           </svg>
         ))}
-        {tiles.map(({ item, ...box }, index) => {
-          const key = item.key ?? item.name;
-          const size = nameSize(item.name, box.width);
+        {prepared.map(({ item, key, size, changeText, ...box }, index) => {
           return (
             <svg
               key={key}
@@ -116,7 +123,7 @@ export function Treemap<T extends TreemapItem>({
               data-selected={key === selectedKey || undefined}
               role={onSelect ? "button" : undefined}
               tabIndex={onSelect ? (key === focusKey ? 0 : -1) : undefined}
-              aria-label={`${item.name}${item.group ? `, ${item.group}` : ""}, ${change(item.change)}`}
+              aria-label={`${item.name}${item.group ? `, ${item.group}` : ""}, ${changeText}`}
               aria-pressed={onSelect ? key === selectedKey : undefined}
               onFocus={() => setFocusedKey(key)}
               onKeyDown={(event) => {
@@ -133,22 +140,22 @@ export function Treemap<T extends TreemapItem>({
                       next = 0;
                       break;
                     case "End":
-                      next = tiles.length - 1;
+                      next = prepared.length - 1;
                       break;
                     case "ArrowRight":
                     case "ArrowDown":
-                      next = (index + 1) % tiles.length;
+                      next = (index + 1) % prepared.length;
                       break;
                     case "ArrowLeft":
                     case "ArrowUp":
-                      next = (index + tiles.length - 1) % tiles.length;
+                      next = (index + prepared.length - 1) % prepared.length;
                       break;
                     default:
                       return;
                   }
                   event.preventDefault();
-                  const target = tiles[next]?.item;
-                  if (target) setFocusedKey(target.key ?? target.name);
+                  const target = prepared[next];
+                  if (target) setFocusedKey(target.key);
                   ref.current?.querySelectorAll<SVGSVGElement>('[data-slot="treemap-tile"]')[next]?.focus();
                 }
               }}
@@ -179,7 +186,7 @@ export function Treemap<T extends TreemapItem>({
                   <tspan className="font-medium">{item.name}</tspan>
                   {box.height >= TWO_LINE_HEIGHT && (
                     <tspan x={8} dy={16}>
-                      {change(item.change)}
+                      {changeText}
                     </tspan>
                   )}
                 </text>
@@ -188,7 +195,7 @@ export function Treemap<T extends TreemapItem>({
           );
         })}
       </svg>
-      {unlabelled.length > 0 && <SmallTiles items={unlabelled.map(({ item }) => item)} change={change} />}
+      {unlabelled.length > 0 && <SmallTiles items={unlabelled} />}
     </div>
   );
 }
@@ -212,24 +219,27 @@ const RANKED = 8;
  * there, and forty names in a paragraph answer nothing, so those take what fell and what rose most, with the rest a
  * tap away.
  */
-function SmallTiles({ items, change }: { items: readonly TreemapItem[]; change: (value: number | null) => string }) {
+function SmallTiles({ items }: { items: readonly { item: TreemapItem; changeText: string }[] }) {
   const [all, setAll] = useState(false);
-  if (items.length <= IN_A_LINE)
+  const lists = useMemo(() => {
+    if (items.length <= IN_A_LINE) return null;
+    const ranked = items.toSorted((a, b) => (a.item.change ?? 0) - (b.item.change ?? 0));
+    const fell = ranked.filter(({ item }) => (item.change ?? 0) < 0);
+    const rose = ranked.filter(({ item }) => (item.change ?? 0) >= 0).toReversed();
+    return [
+      { title: "Fell most", items: fell },
+      { title: "Rose most", items: rose },
+    ].filter((list) => list.items.length > 0);
+  }, [items]);
+  if (!lists)
     return (
       // Not a <p>: the theme sets paragraphs in the prose face, and these are figures, set as the tiles' are.
       <div data-slot="treemap-unlabelled" className="mt-2 text-xs">
         <span className="text-muted-foreground">Too small to label: </span>
         {/* A tile's name and change stay on one line. */}
-        {items.map((item) => `${item.name}\u00a0${change(item.change)}`).join(", ")}
+        {items.map(({ item, changeText }) => `${item.name}\u00a0${changeText}`).join(", ")}
       </div>
     );
-  const ranked = items.toSorted((a, b) => (a.change ?? 0) - (b.change ?? 0));
-  const fell = ranked.filter((item) => (item.change ?? 0) < 0);
-  const rose = ranked.filter((item) => (item.change ?? 0) >= 0).toReversed();
-  const lists = [
-    { title: "Fell most", items: fell },
-    { title: "Rose most", items: rose },
-  ].filter((list) => list.items.length > 0);
   const hidden = lists.some((list) => list.items.length > RANKED);
   return (
     <div data-slot="treemap-unlabelled" className="mt-3 flex max-w-lg flex-col items-start gap-2 text-xs">
@@ -238,10 +248,10 @@ function SmallTiles({ items, change }: { items: readonly TreemapItem[]; change: 
           <div key={title}>
             <p className="pb-1 text-muted-foreground">{title}, too small to label</p>
             <ul>
-              {(all ? tiles : tiles.slice(0, RANKED)).map((item) => (
+              {(all ? tiles : tiles.slice(0, RANKED)).map(({ item, changeText }) => (
                 <li key={item.key ?? item.name} className="flex justify-between gap-2 border-t py-1">
                   <span className="min-w-0 truncate">{item.name}</span>
-                  <span className="tabular-nums">{change(item.change)}</span>
+                  <span className="tabular-nums">{changeText}</span>
                 </li>
               ))}
             </ul>
