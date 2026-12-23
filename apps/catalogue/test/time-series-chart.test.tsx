@@ -532,7 +532,9 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
         .evaluate((row) => row.clientHeight);
     await box(1);
     const wide = await plot(1).evaluate((root) => root.clientWidth);
-    expect(await paneHeight()).toBe(Math.round(Math.min(420, wide * 0.45)));
+    // Lightweight Charts shares the chart's whole height among its panes in whole pixels, so one may be a pixel off.
+    const off = (await paneHeight()) - Math.round(Math.min(420, wide * 0.45));
+    expect(Math.abs(off)).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 390, height: 844 });
     await box(1);
     await expect.poll(paneHeight).toBe(360);

@@ -31,7 +31,7 @@ async function go(hash: string, title: string): Promise<void> {
     location.hash = next;
   }, hash);
   // The old page stays up, in a transition, until the new one's examples have loaded.
-  await expect.poll(() => page.locator('[data-slot="breadcrumb-page"]').innerText(), { timeout: 20_000 }).toBe(title);
+  await expect.poll(() => page.locator('[data-slot="app-bar-title"]').innerText(), { timeout: 20_000 }).toBe(title);
   await page.getByRole("status").filter({ hasText: "Loading examples" }).waitFor({ state: "detached" });
 }
 
@@ -42,7 +42,7 @@ describe("catalogue families", { timeout: 60_000 }, () => {
       .locator('[data-slot="sidebar"] a[href^="#/data/"]')
       .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
     const cardLinks = await page
-      .locator('main main a[href^="#/data/"]')
+      .locator('[data-slot="app-page"] a[href^="#/data/"]')
       .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
     expect(cardLinks).toEqual(sidebarLinks);
     expect(cardLinks.length).toBeGreaterThan(10);
@@ -52,7 +52,7 @@ describe("catalogue families", { timeout: 60_000 }, () => {
   it("lists the whole pages as links and mounts none of them", async () => {
     await go("#/pages", "Pages");
     const cardLinks = await page
-      .locator('main main a[href^="#/pages/"]')
+      .locator('[data-slot="app-page"] a[href^="#/pages/"]')
       .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
     expect(cardLinks).toEqual(["#/pages/market-close", "#/pages/portfolio", "#/pages/instrument"]);
     expect(await page.locator('[data-slot="family-preview"], [data-slot="example"]').count()).toBe(0);

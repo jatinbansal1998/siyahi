@@ -27,7 +27,7 @@ it("loads example source only when requested and keeps it copyable", async () =>
   // The family's first example: the Button page also shows its states below it.
   const example = page.locator("#button").locator('[data-slot="example"]').first();
   await example.locator('[data-slot="example-preview"]').waitFor();
-  expect(await page.locator("main > section").count()).toBe(1);
+  expect(await page.locator('[data-slot="app-page"] section[id]').count()).toBe(1);
   expect(fetched).toEqual([]);
   await example.getByRole("button", { name: "Show source", exact: true }).click();
   await example.locator("pre").waitFor();

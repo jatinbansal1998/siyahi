@@ -12,7 +12,7 @@ export interface PageTocProps {
   items: PageTocItem[];
   /** Names the navigation for screen readers. */
   label?: string | undefined;
-  /** Layout only, such as `top-14` under a sticky page header. */
+  /** Layout only, such as `top-12` under an AppShell's bar. */
   className?: string | undefined;
 }
 

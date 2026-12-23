@@ -21,7 +21,7 @@ describe("page sections strip", () => {
 
     await strip.getByRole("link", { name: "Type", exact: true }).click();
     await expect.poll(current, { timeout: 5000 }).toBe("Type");
-    expect(await strip.evaluate((el) => el.getBoundingClientRect().top)).toBe(56);
+    expect(await strip.evaluate((el) => el.getBoundingClientRect().top)).toBe(48);
     expect(await page.evaluate(() => location.hash)).toBe("#/foundations");
   }, 30_000);
 
