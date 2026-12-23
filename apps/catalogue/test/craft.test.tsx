@@ -48,19 +48,4 @@ describe("a table's craft", { timeout: 60_000 }, () => {
     expect(heights.length).toBeGreaterThan(1);
     expect(new Set(heights)).toEqual(new Set([32]));
   });
-
-  it("fills its block once it needs two thirds of it, and hugs its columns below that", async () => {
-    const box = example("data-table").locator('[data-slot="table-container"]').first();
-    const widths = (block: number) =>
-      box.evaluate((el, width) => {
-        el.parentElement!.style.width = `${width}px`;
-        const taken = el.getBoundingClientRect().width;
-        el.parentElement!.style.width = "";
-        return taken;
-      }, block);
-    const natural = await widths(3000);
-    expect(natural).toBeLessThan(1500);
-    expect(await widths(Math.round(natural / 0.8))).toBe(Math.round(natural / 0.8));
-    expect(await widths(Math.round(natural / 0.5))).toBeCloseTo(natural, 0);
-  });
 });

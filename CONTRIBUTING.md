@@ -178,6 +178,9 @@ duplicating them in the skill. Test skill discovery with
 Use `tests/skills/siyahi/cases.json` for independent behavioral reviews: answer from
 the skill and its references, then compare against the expected decisions.
 
+Layout must work in Safari, which lacks some of the CSS Chrome has. A test opens a
+catalogue page in Safari's engine with `openCatalogue(route, options, "webkit")`.
+
 ```sh
 pnpm check:static                               # every check but the tests
 pnpm test packages/ui/test/format.test.ts       # the tests your change touches

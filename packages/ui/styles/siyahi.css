@@ -771,6 +771,22 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
   font-size: 0.875rem;
 }
 /*
+ * A row's line is drawn by its cells. A collapsed border in the see-through line colour is painted more than once in
+ * Safari, which darkens it, and the fill of a pinned cell covers it. In a layer, so a class on a cell still wins.
+ */
+@layer components {
+  [data-slot="table"] {
+    border-collapse: separate;
+    border-spacing: 0;
+    & tr > :is(th, td) {
+      border-block: inherit;
+    }
+    & > [data-slot="table-footer"] > tr:first-child > :is(th, td) {
+      border-top: 1px solid var(--border);
+    }
+  }
+}
+/*
  * A table is as wide as its columns, up to its block's width, so a figure sits near its label instead of across a
  * band of blank space; a wider one scrolls sideways inside its box. The box hugs the table, and the table's own
  * w-full then fills only the box. Unlayered, to outrank the box's w-full. A table that must fill its block, such as
@@ -782,13 +798,23 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
 }
 /*
  * A data table that takes two thirds of its block or more fills it: a framed one 40px short of the edge everything else
- * reaches reads as a mistake. The factor turns the least bit past two thirds into more than the block, which the clamp
- * cuts to it. A browser without calc-size keeps the columns' width.
+ * reaches reads as a mistake. The blank part after it asks for the last third of the line and nearly all of what is
+ * left over. Beside a narrower table it fits, so the table keeps its columns' width; after a wider one it wraps to a
+ * line of its own, with no height, and the table takes the whole line.
  */
-@supports (width: calc-size(fit-content, size)) {
-  @media (min-width: 48rem) {
-    [data-slot="table-container"][role="region"] {
-      width: var(--table-width, calc-size(fit-content, clamp(size, (size - 66%) * 1000, 100%)));
+@media (min-width: 48rem) {
+  [data-slot="data-table-frame"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    & > [data-slot="table-container"] {
+      flex: 1 1 var(--table-width, auto);
+      width: auto;
+      min-width: 0;
+    }
+    &::after {
+      content: "";
+      flex: 99999 0 34%;
     }
   }
 }

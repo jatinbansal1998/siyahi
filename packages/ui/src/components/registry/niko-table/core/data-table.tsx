@@ -189,7 +189,10 @@ export function DataTable({
   // `<DataTableColumnAutoFit />`) can measure/observe the viewport width.
   const { registerScrollContainer } = useDataTable()
 
+  // Siyahi edit: the frame lets a table that needs most of its block fill it
+  // (styles/siyahi.css), which the scroll container cannot do for itself.
   return (
+    <div data-slot="data-table-frame">
     <div
       ref={registerScrollContainer}
       data-slot="table-container"
@@ -218,6 +221,7 @@ export function DataTable({
     >
       <TableComponent>{children}</TableComponent>
       <ColumnResizePreviewLine />
+    </div>
     </div>
   )
 }

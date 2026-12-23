@@ -1,17 +1,26 @@
-import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page } from "playwright";
+import { chromium, webkit, type Browser, type BrowserContextOptions, type Locator, type Page } from "playwright";
 
-/** The catalogue in Chromium, for what happy-dom cannot do: layout, hover and the theme's CSS. */
+/** The catalogue in a real browser, for what happy-dom cannot do: layout, hover and the theme's CSS. */
 export interface Catalogue {
   page: Page;
   /** Closes the browser, then fails if the page threw or logged a console error while it was open. */
   close(): Promise<void>;
 }
 
-/** Opens one of the catalogue's pages, `#/<route>`, at 1280 by 900, from the server serve-catalogue.ts started. */
-export async function openCatalogue(route: string, options: BrowserContextOptions = {}): Promise<Catalogue> {
+const ENGINES = { chromium, webkit };
+
+/**
+ * Opens one of the catalogue's pages, `#/<route>`, at 1280 by 900, from the server serve-catalogue.ts started. In
+ * Chromium, or in Safari's engine, WebKit, for a layout the two may draw differently.
+ */
+export async function openCatalogue(
+  route: string,
+  options: BrowserContextOptions = {},
+  engine: keyof typeof ENGINES = "chromium",
+): Promise<Catalogue> {
   const url = process.env.SIYAHI_CATALOGUE_URL;
   if (!url) throw new Error("no catalogue server: the run's globalSetup (serve-catalogue.ts) did not start");
-  const browser: Browser = await chromium.launch();
+  const browser: Browser = await ENGINES[engine].launch();
   const errors: string[] = [];
   const close = async () => {
     await browser.close();
