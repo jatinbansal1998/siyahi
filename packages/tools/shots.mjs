@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // @ts-check
-// Renders pages in Playwright's Chromium at 1920, 768, 440 and 390 wide, light and
+// Renders pages in Playwright's Chromium, or its WebKit (Safari's engine), at 1920, 768, 440 and 390 wide, light and
 // dark (with touch enabled under 768px so pointer: coarse rules apply),
 // checks the layout rules every Siyahi page keeps, and writes one full-page
 // PNG per page and mode. A page taller than 16,000px is written as segments
@@ -8,9 +8,12 @@
 //
 //   siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font "Geist"]
 //                [--chrome '[data-slot="sidebar"]'] [--wait-for h1]
-//                [--widths 1920,768,440,390] [--script probe.mjs]
+//                [--widths 1920,768,440,390] [--script probe.mjs] [--browser chromium]
 //
 // --widths takes each width in both schemes, or in the one it names: 1440-light,390-dark.
+//
+// --browser webkit draws the page as Safari does, and ends each mode's name, and so its files', in -webkit: the two
+// browsers' shots can share a folder.
 //
 // --script names a module whose default export, async (page, mode) => data,
 // runs in every mode once the page is ready, at the mode's screen size: it
@@ -54,7 +57,7 @@ import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { chromium, errors } from "playwright";
+import { chromium, errors, webkit } from "playwright";
 
 /** @typedef {{ name: string, width: number, height: number, dark: boolean, touch: boolean }} Mode */
 /** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], crushed: string[], wobbly: string[], hiding: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
@@ -74,12 +77,18 @@ const { values, positionals } = parseArgs({
     "wait-for": { type: "string", default: "h1" },
     widths: { type: "string", default: "1920,768,440,390" },
     script: { type: "string" },
+    browser: { type: "string", default: "chromium" },
   },
 });
 if (positionals.length === 0) {
   console.error(
-    "usage: siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font 'Geist'] [--chrome <selector>] [--wait-for <selector>] [--widths 1920,768,440,390] [--script probe.mjs]",
+    "usage: siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font 'Geist'] [--chrome <selector>] [--wait-for <selector>] [--widths 1920,768,440,390] [--script probe.mjs] [--browser chromium|webkit]",
   );
+  process.exit(2);
+}
+const engine = { chromium, webkit }[values.browser];
+if (!engine) {
+  console.error("--browser must be chromium or webkit");
   process.exit(2);
 }
 const outDir = path.resolve(values.out);
@@ -94,7 +103,7 @@ if (widths.some(({ width }) => !(width >= 240 && width <= 3840))) {
 /** @type {Mode[]} */
 const MODES = widths.flatMap(({ width, schemes }) =>
   schemes.map((dark) => ({
-    name: `${width}-${dark ? "dark" : "light"}`,
+    name: `${width}-${dark ? "dark" : "light"}${engine === webkit ? "-webkit" : ""}`,
     width,
     height: width < 768 ? (width >= 430 ? 956 : 844) : 1080,
     dark,
@@ -568,7 +577,7 @@ for (const arg of positionals) {
   urls.push(pathToFileURL(file).href);
 }
 
-const browser = await chromium.launch();
+const browser = await engine.launch();
 const queue = urls.values();
 let failed = false;
 /** @returns {Promise<void>} */

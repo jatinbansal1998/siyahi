@@ -30,9 +30,9 @@ jobs:
         with:
           node-version-file: package.json
           cache: true
-      # The siyahi-shots tests render pages in Playwright's headless Chromium.
-      - name: Install Chromium
-        run: pnpm --filter @siyahi/tools exec playwright install --with-deps --only-shell chromium
+      # The tests render pages in Playwright's headless Chromium and in WebKit, Safari's engine.
+      - name: Install Chromium and WebKit
+        run: pnpm --filter @siyahi/tools exec playwright install --with-deps --only-shell chromium webkit
       - name: Check, build and test
         run: vp run check
       # N is one past the highest next.N on npm or among the v* release tags.
