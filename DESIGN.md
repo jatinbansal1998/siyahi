@@ -195,7 +195,8 @@ page's column. No app draws a bar, a gutter or a sidebar of its own.
 - **The page opens on `PageIntro`**: one line saying what it is, and "How to read
   this page" for its terms. Then its figure.
 - **What stays at the top is one box.** A strip of page-wide controls is a
-  `FloatingBar` with `placement="bar"`, drawn inside the bar. Never stick a
+  `FloatingBar`, and a long page's index a `PageToc`, each with
+  `placement="bar"`, drawn inside the bar. Never stick a
   second box under it: Safari on an iPhone moves the two apart as the page
   scrolls, so the strip shakes and the page shows between them.
 - **The bar's controls fit a phone in one row.** What a control reports (a
