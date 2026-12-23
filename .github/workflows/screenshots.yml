@@ -78,7 +78,11 @@ jobs:
           ') > routes.txt
           awk -v part=${{ matrix.shard }} 'NR % 4 == part - 1' routes.txt > part.txt
           echo "Shooting $(wc -l < part.txt) of $(wc -l < routes.txt) pages"
-          pnpm shots --out shots $(cat part.txt)
+          status=0
+          pnpm shots --out shots $(cat part.txt) || status=1
+          # Safari's engine, on a laptop and a phone: a scheme each, as what differs there is layout, not colour.
+          pnpm shots --browser webkit --out shots --widths 1366-light,390-dark $(cat part.txt) || status=1
+          exit $status
       - name: Attach this part's images
         if: always()
         uses: actions/upload-artifact@v7

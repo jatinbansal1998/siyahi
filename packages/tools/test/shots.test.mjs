@@ -131,6 +131,18 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     }
   });
 
+  it("shoots in Safari's engine with --browser webkit, naming its files apart, and refuses any other browser", async () => {
+    const page = '<main style="padding:16px"><h1 id="engine">Page</h1></main>';
+    const engine = script("return page.context().browser().browserType().name()");
+    const run = await shoot(page, PAGE_FONT, ["--widths", "390-dark", "--browser", "webkit", "--script", engine]);
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).toContain('data="webkit"');
+    expect(run.sizesOf("390-dark-webkit")).toEqual([{ width: 390, height: 844 }]);
+    const wrong = await shoot(page, PAGE_FONT, ["--browser", "safari"]);
+    expect(wrong.status).toBe(2);
+    expect(wrong.output).toContain("--browser must be chromium or webkit");
+  });
+
   it("loads different pages concurrently and still captures every mode", async () => {
     /** @type {import("node:http").ServerResponse[]} */
     const pending = [];

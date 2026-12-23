@@ -189,7 +189,7 @@ counted (`moved=` against `in-view=`) and listed, but do not fail it. Run `npx p
 ## siyahi-shots
 
 ```sh
-npx siyahi-shots http://localhost:5173/#/page [more URLs or page.tsx files] [--out shots] [--gutter 16] [--font "Geist"] [--chrome '[data-slot="sidebar"]'] [--wait-for h1] [--widths 1920,768,440,390] [--script probe.mjs]
+npx siyahi-shots http://localhost:5173/#/page [more URLs or page.tsx files] [--out shots] [--gutter 16] [--font "Geist"] [--chrome '[data-slot="sidebar"]'] [--wait-for h1] [--widths 1920,768,440,390] [--script probe.mjs] [--browser chromium]
 ```
 
 A `.tsx` or `.jsx` argument is a page file: it is built with `siyahi-page`
@@ -244,6 +244,12 @@ when it can also be dragged up and down by a few pixels, as it can when a contro
 
 A page error or a console error, such as a failed request, fails the mode and is
 printed under it.
+
+Pass `--browser webkit` to draw and check the pages in WebKit, Safari's engine,
+once `npx playwright install --with-deps webkit` has run. Each mode's name then ends in
+`-webkit`, so its files sit beside Chromium's. In a script, tap text inside an SVG at a
+point of your own (`page.touchscreen.tap(x, y)`, from its `getBoundingClientRect()`):
+Playwright misplaces it in WebKit.
 
 To check a control, hover or tooltip, pass `--script` a module whose default
 export takes Playwright's `page` and the mode (`{ name, width, height, dark }`).
