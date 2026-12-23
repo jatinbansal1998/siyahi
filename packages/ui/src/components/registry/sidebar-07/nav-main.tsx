@@ -50,7 +50,8 @@ export function NavMain({
 }) {
   // Siyahi edit: on a phone the sidebar is a drawer, so following a link
   // closes it; upstream left it open over the page it had just opened.
-  const { isMobile, setOpenMobile } = useSidebar()
+  const { isMobile, setOpenMobile, state, setOpen } = useSidebar()
+  const rail = state === "collapsed" && !isMobile
   // Siyahi edit: active routes change after mount; keep Base UI controlled
   // while preserving groups the reader explicitly opened or closed.
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
@@ -87,16 +88,21 @@ export function NavMain({
           <Collapsible
             key={item.title}
             open={expanded[item.title] ?? !!item.isActive}
-            onOpenChange={open => setExpanded(previous => ({ ...previous, [item.title]: open }))}
+            // Siyahi edit: the icon strip hides sub-items, so upstream's click there did nothing the reader
+            // could see; it now opens the sidebar on the group.
+            onOpenChange={open => {
+              if (rail) setOpen(true)
+              setExpanded(previous => ({ ...previous, [item.title]: rail || open }))
+            }}
             className="group/collapsible"
             render={<SidebarMenuItem />}
           >
-            {/* Siyahi edit: the group reads as the open page until one of its sub-items does. */}
+            {/* Siyahi edit: the group reads as the open page until one of its sub-items does; in the icon strip, which hides them, it always does. */}
             <CollapsibleTrigger
               render={
                 <SidebarMenuButton
                   tooltip={item.title}
-                  isActive={item.isActive && !item.items?.some(subItem => subItem.isActive)}
+                  isActive={item.isActive && (rail || !item.items?.some(subItem => subItem.isActive))}
                 />
               }
             >
