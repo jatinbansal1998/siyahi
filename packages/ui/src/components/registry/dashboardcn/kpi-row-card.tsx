@@ -23,6 +23,7 @@
 // wraps lowers its row for the whole row of figures: every value and
 // sparkline stays level, and a label wraps rather than being cut short. The rows sit 8px apart, so a label
 // reads as its figure's and not the line above's.
+// Siyahi edit: a strip with no sparkline has no row for one, which left 16px of nothing under every line of figures.
 // Siyahi edit: the title is optional, for a strip of figures heading a page.
 // Siyahi edit: a strip of four sits in one row from 42rem, the step a strip
 // of seven already takes: each figure keeps its 150px, and a page column
@@ -173,6 +174,7 @@ function MetricStrip({
   ...props
 }: MetricStripProps) {
   const strip = variant === "strip"
+  const trends = strip && items.some((item) => (item.trend?.length ?? 0) > 1)
   const figure = (item: MetricStripItem, role: Role) => (
     <div
       key={item.label}
@@ -183,10 +185,10 @@ function MetricStrip({
       data-picked={onSelect && item.label === selected ? "" : undefined}
       // Each figure takes four rows of the strip's grid (label, value, change, sparkline) as a subgrid, so a label or
       // note that wraps in one figure lowers that row for its neighbours too and every part stays level. Blocks and a
-      // lead have no sparkline, so three.
+      // lead have no sparkline, so three, as in a strip where no figure has one.
       className={cn(
         "relative grid min-w-0 grid-rows-subgrid gap-y-2",
-        strip ? "row-span-4" : "row-span-3",
+        trends ? "row-span-4" : "row-span-3",
         role === "blocks" && "p-4",
         onSelect && item.disabled && "opacity-60",
       )}
@@ -225,7 +227,7 @@ function MetricStrip({
         {item.note && <span className="text-muted-foreground">{keepAmounts(item.note)}</span>}
         {item.stale && <StaleNote since={item.stale} />}
       </div>
-      {strip &&
+      {trends &&
         (item.trend && item.trend.length > 1 ? (
           <Sparkline data={item.trend} variant="line" color={trendColor(item)} className="mt-1 h-8 w-full" />
         ) : (

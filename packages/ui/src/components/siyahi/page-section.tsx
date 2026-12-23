@@ -24,7 +24,7 @@ export function PageSection({ id, eyebrow, title, lead, action, children }: Page
         <div className="flex min-w-0 flex-1 basis-72 flex-col gap-2">
           {eyebrow && <p className="text-sm text-muted-foreground">{eyebrow}</p>}
           <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-          {lead && <div className="flex max-w-prose flex-col gap-2 text-muted-foreground">{lead}</div>}
+          {lead && <div className="flex max-w-prose flex-col gap-2 text-sm text-muted-foreground">{lead}</div>}
         </div>
         {action}
       </div>

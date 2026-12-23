@@ -2,6 +2,15 @@
 
 ## 0.1.9
 
+- A row of tabs or toggles that does not fit scrolls sideways on one line and fades where
+  more is hidden, instead of wrapping or widening the page. Remove any `flex-wrap` or
+  `overflow-x-auto` wrapper an app put round one.
+- Controls and text start on one edge: a data table's toolbar is no longer 4px in from its
+  table, nor underlined tabs 3px in from the page.
+- On a phone every table fills its block, so a page's tables share one right edge.
+- A `MetricStrip` with no sparklines drops the empty row it kept under each line of
+  figures, and a `PageSection`'s lead is 14px, as a card's description is.
+- The dividers after a `FloatingBar`'s row labels line up.
 - Added `SidebarToggle`, the button for `AppSidebar`: its icon and name say whether a press
   collapses or expands it. Use it in place of `SidebarTrigger`.
 - The collapsed `AppSidebar` marks the group that holds the open page, and a press on a

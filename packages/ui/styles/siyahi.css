@@ -367,6 +367,31 @@
 }
 
 /*
+ * A row of tabs or toggles that does not fit scrolls sideways on its one line, with no scrollbar and a fade where more
+ * is hidden (below), rather than wrap into a block of chips or push the page wide. A FloatingBar's row scrolls as a
+ * whole, so its groups keep their width.
+ */
+:is(
+  [data-slot="tabs"][data-orientation="horizontal"] [data-slot="tabs-list"],
+  [data-slot="toggle-group"][data-orientation="horizontal"]:not([data-slot="floating-bar"] *)
+) {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  max-width: 100%;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+/*
+ * Underlined tabs start level with the page's text (stock insets them 3px), and their underline, drawn 5px under each
+ * tab, sits inside the row, which would cut it off now that it scrolls. The row takes the room it always did.
+ */
+[data-slot="tabs"][data-orientation="horizontal"] [data-slot="tabs-list"][data-variant="line"] {
+  height: calc(var(--spacing) * 8.5);
+  margin-bottom: calc(var(--spacing) * -0.5);
+  padding: 3px 0 5px;
+}
+
+/*
  * A component that lifts a part of itself with a z-index is a stacking context
  * of its own: MetricStrip's picker buttons, an avatar's badge, a calendar's
  * days, a focused toggle, a code block's buttons, a Lightweight Charts chart's layers. The
@@ -728,6 +753,12 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
   width: var(--table-width, fit-content);
   max-width: 100%;
 }
+/* On a phone the band of blank space is too narrow to matter, and tables of different widths leave a ragged edge. */
+@media (max-width: 47.99rem) {
+  [data-slot="table-container"] {
+    width: var(--table-width, 100%);
+  }
+}
 [data-slot="table-head"] {
   height: 2rem;
   padding-inline: 0.5rem;
@@ -945,8 +976,21 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
    * stuck 6px out above and below it, over its neighbours, and a wrapper that scrolls the tabs sideways scrolled up
    * and down by those pixels too.
    */
-  [data-slot="tabs"][data-orientation="horizontal"] [data-slot="tabs-list"] {
+  [data-slot="tabs"][data-orientation="horizontal"] [data-slot="tabs-list"][data-variant] {
     height: auto;
+  }
+  /*
+   * The 44px minimum above replaces the one that keeps a tab as wide as its label, so tabs in a row too narrow for
+   * them shrank over each other instead of scrolling. A tab here starts at 44px and never goes under its label.
+   */
+  [data-slot="tabs"][data-orientation="horizontal"] [data-slot="tabs-trigger"] {
+    flex: 1 0 calc(var(--spacing) * 11);
+    min-width: max-content;
+  }
+  /* The room a compact toggle's 44px tap area takes past its box, which a row that scrolls would cut off. */
+  [data-slot="toggle-group"][data-orientation="horizontal"][data-size="sm"]:not([data-slot="floating-bar"] *) {
+    margin-block: calc(var(--spacing) * -1);
+    padding-block: calc(var(--spacing) * 1);
   }
   :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [data-slot="input-group-control"]) {
     min-height: --spacing(11);
@@ -1039,8 +1083,8 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
 }
 
 /*
- * A table, a chart, a page's section strip, or a floating bar that scrolls sideways fades at the edge
- * with more behind it,
+ * A table, a chart, a page's section strip, a floating bar, or a row of tabs or toggles that scrolls sideways fades
+ * at the edge with more behind it,
  * so a phone reader sees there is more without a visible scrollbar. The fade
  * follows the scroll position; one that fits has no timeline and no fade.
  */
@@ -1074,7 +1118,9 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
     [data-slot="table-container"],
     [data-slot="card-content"][role="region"],
     [data-slot="page-toc"] > div,
-    [data-slot="floating-bar-content"]
+    [data-slot="floating-bar-content"],
+    [data-slot="tabs"][data-orientation="horizontal"] [data-slot="tabs-list"],
+    [data-slot="toggle-group"][data-orientation="horizontal"]:not([data-slot="floating-bar"] *)
   ) {
     mask-image: linear-gradient(
       to right,
@@ -1092,7 +1138,9 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
       [data-slot="table-container"],
       [data-slot="card-content"][role="region"],
       [data-slot="page-toc"] > div,
-      [data-slot="floating-bar-content"]
+      [data-slot="floating-bar-content"],
+      [data-slot="tabs"][data-orientation="horizontal"] [data-slot="tabs-list"],
+      [data-slot="toggle-group"][data-orientation="horizontal"]:not([data-slot="floating-bar"] *)
     ) {
       animation-duration: auto !important;
     }

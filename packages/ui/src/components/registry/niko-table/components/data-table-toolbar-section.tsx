@@ -2,6 +2,7 @@
 // Origin: https://niko-table.com/r/data-table.json
 // Licence: MIT, Copyright (c) 2025 Semir N., original work (c) 2025 WebDevSimplified, https://github.com/Semkoo/niko-table-registry/blob/main/LICENSE
 // Copied: 2026-10-20, sha256 627131c7f07278a5d30cfb104c35b36f7c803fba53a011c489a995aefaeb8d2a
+// Siyahi edit: no p-1. Blocks have no box here, so it set a table's controls 4px in from the table and the text above.
 "use client"
 
 /**
@@ -64,7 +65,7 @@ const DataTableToolbarSectionInternal = React.forwardRef<
       ref={ref}
       role="toolbar"
       aria-orientation="horizontal"
-      className={cn("flex w-full flex-wrap items-center gap-2 p-1", className)}
+      className={cn("flex w-full flex-wrap items-center gap-2", className)}
       {...props}
     >
       {children}
