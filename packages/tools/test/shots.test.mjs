@@ -17,6 +17,8 @@ const geist = readFileSync(
 const MODES = [
   { name: "1920-light", width: 1920 },
   { name: "1920-dark", width: 1920 },
+  { name: "768-light", width: 768 },
+  { name: "768-dark", width: 768 },
   { name: "440-light", width: 440 },
   { name: "440-dark", width: 440 },
   { name: "390-light", width: 390 },
@@ -151,7 +153,7 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
         [shots, `http://127.0.0.1:${address.port}/one`, `http://127.0.0.1:${address.port}/two`, "--out", out],
         { timeout: 30_000 },
       );
-      expect(stdout.match(/^ok /gm)).toHaveLength(12);
+      expect(stdout.match(/^ok /gm)).toHaveLength(2 * MODES.length);
       for (const page of ["one", "two"]) {
         for (const { name } of MODES) expect(readdirSync(out)).toContain(`${page}-${name}.png`);
       }

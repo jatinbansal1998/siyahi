@@ -2,6 +2,8 @@
 
 ## 0.1.9
 
+- `siyahi-shots` also shoots at 768px by default, a tablet held upright, where a sidebar
+  leaves a page the least room beside it. A page that passed may now fail there.
 - A row of tabs or toggles that does not fit scrolls sideways on one line and fades where
   more is hidden, instead of wrapping or widening the page. Remove any `flex-wrap` or
   `overflow-x-auto` wrapper an app put round one.

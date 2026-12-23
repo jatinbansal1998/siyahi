@@ -189,14 +189,14 @@ counted (`moved=` against `in-view=`) and listed, but do not fail it. Run `npx p
 ## siyahi-shots
 
 ```sh
-npx siyahi-shots http://localhost:5173/#/page [more URLs or page.tsx files] [--out shots] [--gutter 16] [--font "Geist"] [--chrome '[data-slot="sidebar"]'] [--wait-for h1] [--widths 1920,440,390] [--script probe.mjs]
+npx siyahi-shots http://localhost:5173/#/page [more URLs or page.tsx files] [--out shots] [--gutter 16] [--font "Geist"] [--chrome '[data-slot="sidebar"]'] [--wait-for h1] [--widths 1920,768,440,390] [--script probe.mjs]
 ```
 
 A `.tsx` or `.jsx` argument is a page file: it is built with `siyahi-page`
 into `--out`, from the project the command runs in, and shot as that one
 file, as it will be hosted.
 
-Renders each URL in Chromium at 1920, 440 (large phone) and 390 (standard phone)
+Renders each URL in Chromium at 1920, 768 (tablet), 440 (large phone) and 390 (standard phone)
 pixels wide, light and dark — with touch enabled under 768px so
 `@media (pointer: coarse)` rules run as they do on real phones — and
 writes one full-page PNG per mode to `shots/`. A page taller than 16,000 pixels
