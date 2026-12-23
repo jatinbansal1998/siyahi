@@ -20,7 +20,7 @@ export function FloatingBarRow({ label, children }: FloatingBarRowProps) {
     // label's length; a row lends its two cells to that grid.
     <div data-slot="floating-bar-row" className="contents">
       {label && (
-        <div className="flex items-center gap-1 pr-1">
+        <div className="flex items-center justify-between gap-1 pr-1">
           <span
             data-slot="floating-bar-label"
             className="shrink-0 px-2 font-mono text-2xs tracking-wider whitespace-nowrap text-muted-foreground uppercase select-none"

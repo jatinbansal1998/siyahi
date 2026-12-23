@@ -9,6 +9,8 @@ async function render(node: React.ReactNode): Promise<void> {
 }
 
 const figures = () => [...document.querySelectorAll('[data-slot="metric-strip-item"]')];
+/** How many rows of the strip's grid each figure fills. */
+const rows = () => figures().map((figure) => figure.childElementCount);
 /** The classes of the grid a strip's or a headline's figures sit in. */
 const grid = () => document.querySelector('[data-slot="metric-strip"] > div')?.className.split(" ") ?? [];
 const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
@@ -25,6 +27,21 @@ describe("MetricStrip", () => {
       />,
     );
     expect(figures().map((figure) => figure.getAttribute("data-tone"))).toEqual(["negative", null]);
+  });
+
+  it("keeps a row for sparklines only when a figure has one", async () => {
+    await render(<MetricStrip items={[{ label: "Sales", value: "₹12,000" }]} />);
+    expect(rows()).toEqual([3]);
+    await unmount();
+    await render(
+      <MetricStrip
+        items={[
+          { label: "Sales", value: "₹12,000" },
+          { label: "Costs", value: "₹8,000", trend: [1, 2, 3] },
+        ]}
+      />,
+    );
+    expect(rows()).toEqual([4, 4]);
   });
 
   it("marks a stale figure and says since when", async () => {

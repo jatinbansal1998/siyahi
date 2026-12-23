@@ -138,6 +138,9 @@ the page, not bigger type.
   app's top bar, and write a takeaway as one plain line under the title, not
   a boxed `Callout`. A `MetricStrip` of four keeps one row down to a 42rem
   block, so a page column beside a sidebar still shows them level.
+- **One line of controls, not a block of them.** A row of tabs or toggles that
+  does not fit scrolls sideways and fades at the edge; never give it
+  `flex-wrap`, nor a scrolling wrapper of your own.
 - **Gaps are set, not invented.** Stack a page's blocks and its
   `PageSection`s 24px apart (`gap-6`), the room each section keeps under its
   rule, so a rule sits evenly between what it parts; add no padding or gap of
@@ -491,7 +494,8 @@ faintly on a touchscreen.
 
 - **A table is as wide as its columns**, up to its block, so each figure sits
   by its label rather than across a band of blank space; a wider table
-  scrolls sideways inside its block. Where a table must fill its block, such
+  scrolls sideways inside its block. On a phone every table fills its block, so
+  their edges line up. Where a table must fill its block elsewhere, such
   as one lined up with a chart beside it, the page sets `--table-width: 100%`
   on its card.
 - **A row is one line tall**, so the rows read as an even grid (a compact
