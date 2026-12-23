@@ -1068,7 +1068,11 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
     margin-block: calc(var(--spacing) * -1);
     padding-block: calc(var(--spacing) * 1);
   }
-  :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [data-slot="input-group-control"]) {
+  /*
+   * Not a textarea, which shadcn already keeps 64px tall: 44px would shorten it, and Safari, which does not grow a
+   * textarea to fit its placeholder's wrapped lines as Chrome does, then cut the second line off.
+   */
+  :is([data-slot="input"], [data-slot="input-group"], [data-slot="input-group-control"]) {
     min-height: --spacing(11);
   }
   :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group-control"], [data-slot="command-input"]) {

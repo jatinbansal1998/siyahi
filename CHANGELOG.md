@@ -36,6 +36,8 @@
 - Added `FlowChartCard`, a chart of where money or orders went (a Sankey diagram): a band from
   each source to each target, whose amount a hover or a tap writes over the chart.
 - `siyahi-shots --browser webkit` draws and checks pages in Safari's engine.
+- On a touchscreen a `Textarea` keeps its 64px, not 44px, so Safari shows both lines of a
+  long placeholder.
 - `siyahi-shots` also shoots at 768px by default, a tablet held upright, where a sidebar
   leaves a page the least room beside it. A page that passed may now fail there.
 - A row of tabs or toggles that does not fit scrolls sideways on one line and fades where
