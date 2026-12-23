@@ -98,6 +98,15 @@ const TICK = { className: "fill-muted-foreground", width: undefined };
 const NO_LINES: readonly ChartReferenceLine[] = [];
 const RIGHT_AXIS = "right";
 
+/** A series' figure beside its name in a legend. */
+function LegendFigure({ children }: { children: string }) {
+  return (
+    <span data-slot="legend-figure" className="font-medium text-foreground tabular-nums">
+      {children}
+    </span>
+  );
+}
+
 /**
  * Horizontal legend strip rendered above the plot when `legendPosition="top"`, matching TimeSeriesChart's top legend
  * rhythm while keeping square chips for bars/areas, strokes for lines, negativeLabel splits, and quiet raise buttons.
@@ -120,7 +129,7 @@ function TopLegend<T>({
   const items = [...series, ...overlay];
   return (
     <ul data-slot="chart-legend-top" className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-      {items.flatMap(({ key, label, color, negativeColor, negativeLabel }) => {
+      {items.flatMap(({ key, label, color, negativeColor, negativeLabel, figure }) => {
         const isLine = lineKeys.has(key);
         const swatch = isLine ? (
           <LineSwatch color={color} />
@@ -138,12 +147,14 @@ function TopLegend<T>({
               >
                 <span className="size-2 shrink-0 bg-current" />
                 {label}
+                {figure && <LegendFigure>{figure}</LegendFigure>}
               </button>
             </li>
           ) : (
             <li key={key} className={cn("flex items-center gap-1.5", color === QUIET && "text-muted-foreground")}>
               {swatch}
               <span>{label}</span>
+              {figure && <LegendFigure>{figure}</LegendFigure>}
             </li>
           );
         const list = [entry];
@@ -197,12 +208,15 @@ export function normalizePercentStack<T extends object>(
 /**
  * The default legend under the plot: wraps on narrow cards, and splits a signed series that names its negative half
  * (`negativeColor` + `negativeLabel`) into two chips so both directions read in the legend without splitting the data.
+ * A series with a `figure` takes the config entry that writes it beside the name, which the tooltip does not read.
  */
 function SeriesLegend<T>({
   series,
+  lines,
   payload,
   ...props
-}: ComponentProps<typeof ChartLegendContent> & { series: ChartSeries<T> }) {
+}: ComponentProps<typeof ChartLegendContent> & { series: ChartSeries<T>; lines?: ChartSeries<T> | undefined }) {
+  const figured = new Set<string>([...series, ...(lines ?? [])].flatMap(({ key, figure }) => (figure ? [key] : [])));
   const negativeByKey = new Map<string, { color: ChartColor; negativeColor: ChartColor; negativeLabel: string }>(
     series.flatMap((item) =>
       item.negativeColor && item.negativeLabel
@@ -216,13 +230,15 @@ function SeriesLegend<T>({
     ),
   );
   const expanded =
-    negativeByKey.size === 0 || !payload
+    (negativeByKey.size === 0 && figured.size === 0) || !payload
       ? payload
       : payload.flatMap((entry) => {
-          const extra = negativeByKey.get(String(entry.dataKey ?? ""));
-          if (!extra) return [entry];
+          const key = String(entry.dataKey ?? "");
+          const named = figured.has(key) ? { ...entry, dataKey: `${key}__figure` } : entry;
+          const extra = negativeByKey.get(key);
+          if (!extra) return [named];
           return [
-            { ...entry, color: extra.color },
+            { ...named, color: extra.color },
             {
               ...entry,
               value: extra.negativeLabel,
@@ -280,7 +296,7 @@ export function QuietLegend<T>({ series, raisable, raised, onRaise }: QuietLegen
       onFocus={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      {series.flatMap(({ key, label, color, negativeColor, negativeLabel }) => {
+      {series.flatMap(({ key, label, color, negativeColor, negativeLabel, figure }) => {
         const items =
           raisable && color === QUIET
             ? [
@@ -293,12 +309,14 @@ export function QuietLegend<T>({ series, raisable, raised, onRaise }: QuietLegen
                 >
                   <div className="size-2 shrink-0 bg-current" />
                   {label}
+                  {figure && <LegendFigure>{figure}</LegendFigure>}
                 </button>,
               ]
             : [
                 <div key={key} className={cn("flex items-center gap-1.5", color === QUIET && "text-muted-foreground")}>
                   <div className="size-2 shrink-0" style={{ backgroundColor: color }} />
                   {label}
+                  {figure && <LegendFigure>{figure}</LegendFigure>}
                 </div>,
               ];
         if (negativeColor && negativeLabel) {
@@ -1071,7 +1089,8 @@ export function ChartFrame<T extends object, K extends keyof T>({
   );
   // One series with its figure at each bar's end is named by the card's title: a legend chip would repeat it.
   const legendRepeatsTitle =
-    hideLegend || (barEndValues && series.length === 1 && !series[0]?.negativeLabel && !lines?.length);
+    hideLegend ||
+    (barEndValues && series.length === 1 && !series[0]?.negativeLabel && !series[0]?.figure && !lines?.length);
   // A sideways benchmark is named above its rule, clear of the first row's bar.
   const topMargin = horizontal && benchmark ? 20 : compactRows ? 4 : 12;
   const height =
@@ -1090,26 +1109,25 @@ export function ChartFrame<T extends object, K extends keyof T>({
   const leftRefLines = referenceLines.filter((line) => !isRight(line));
   const rightRefLines = referenceLines.filter(isRight);
   const showTopLegend = legendPosition === "top" && !legend;
-  const names = endLabels && !hasRightAxis && !showTopLegend ? series.map(({ label }) => label) : [];
-  const labelRoom = endLabels && !hasRightAxis && !showTopLegend ? endLabelRoom(names) : 0;
+  const marks = [...series, ...(lines ?? [])];
+  // Names stand at the line ends unless something claims that room or needs the legend: a right axis occupies the right
+  // gutter, legendPosition="top" opts into the strip, and a series' figure is written in the legend.
+  const namesAtEnds = endLabels && !hasRightAxis && !showTopLegend && !marks.some(({ figure }) => figure);
+  const names = namesAtEnds ? series.map(({ label }) => label) : [];
+  const labelRoom = namesAtEnds ? endLabelRoom(names) : 0;
   // The names are measured as drawn, and again when a font load changes their room: the fallback's widths are not
   // Geist's.
   useRenderWhenFontsLoad(() =>
     [
-      endLabels && !hasRightAxis && !showTopLegend ? endLabelRoom(names) : 0,
+      namesAtEnds ? endLabelRoom(names) : 0,
       // The categories, where their widths decide how the axis names them or how wide the chart is.
       ...(xDomain && !xTicks ? [] : data.map((row) => Math.round(textWidth(xFormatter(row[xKey]))))),
     ].join(),
   );
   // The plot's height under the card's top margin and the x axis: the names must fit it 14px apart.
   const plotHeight = height - 12 - (xTickDetail ? 40 : 30) - (xLabel ? 18 : 0);
-  // A right axis occupies the right gutter, and legendPosition="top" opts into the top legend strip instead of end labels.
   const ends =
-    endLabels &&
-    !hasRightAxis &&
-    !showTopLegend &&
-    linesEndAtEdge(data, xKey, series, xDomain) &&
-    endLabelsFit(names, contentWidth, plotHeight);
+    namesAtEnds && linesEndAtEdge(data, xKey, series, xDomain) && endLabelsFit(names, contentWidth, plotHeight);
   const quiet = series.some(({ color }) => color === QUIET);
   // Only lines can be raised: a copy of a stacked band's series would trace its own values, not the band's edge.
   const raised = endLabels && !ends ? series.find(({ key, color }) => key === raisedKey && color === QUIET) : undefined;
@@ -1126,7 +1144,6 @@ export function ChartFrame<T extends object, K extends keyof T>({
       }
     }
   }
-  const marks = [...series, ...(lines ?? [])];
   const leftMarks = horizontal ? marks : [...leftSeries, ...leftLines];
   const config: ChartConfig = Object.fromEntries([
     ...series.flatMap(({ key, label, color, negativeColor, negativeLabel }) => [
@@ -1135,6 +1152,18 @@ export function ChartFrame<T extends object, K extends keyof T>({
     ]),
     ...(lines ?? []).map(({ key, label, color }) => [key, { label, color, icon: lineIcon(color) }]),
   ]);
+  for (const { key, label, figure } of marks) {
+    if (!figure) continue;
+    config[`${key}__figure`] = {
+      ...config[key],
+      label: (
+        <>
+          {label}
+          <LegendFigure>{figure}</LegendFigure>
+        </>
+      ),
+    };
+  }
   const crossesZero = data.some((row) => leftMarks.some(({ key }) => Number(row[key as keyof T]) < 0));
   // A page's fixed range must fit the log axis too, so its ends count as values.
   const values = [...data.flatMap((row) => leftMarks.map(({ key }) => row[key as keyof T])), ...(yDomain ?? [])].filter(
@@ -1614,7 +1643,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
                       quiet ? (
                         <QuietLegend series={marks} raisable={endLabels} raised={raised?.key} onRaise={setRaisedKey} />
                       ) : (
-                        (legend ?? <SeriesLegend series={series} />)
+                        (legend ?? <SeriesLegend series={series} lines={lines} />)
                       )
                     }
                     itemSorter={null}

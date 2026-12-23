@@ -16,6 +16,8 @@
   first tags the axis, as the legend holds every value.
 - `DistributionBar` draws each listed part at its true share, not stretched to the
   longest. `ChangeGrid`'s figures are in the page's face.
+- A series of a bar, line or area chart takes a `figure`, such as its total, which the legend
+  writes beside its name. A line chart given figures names its lines in the legend.
 - A marked `MetricStrip` figure's box reaches 8px, not 12px, so it stays off a phone's
   edge. A link button without an icon is underlined.
 - Added `AppShell`, the frame every app page sits in: the sidebar, one 48px bar with the

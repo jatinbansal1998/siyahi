@@ -37,7 +37,7 @@ const SERIES_PROPS: PropRow[] = [
     name: "series",
     type: "ChartSeries<T>",
     purpose:
-      '{ key, label, color, negativeColor?, negativeLabel?, yAxis? } per series; color is a --chart-N slot or a meaning colour. Set negativeLabel to name the below-zero chip in the legend and tooltip; set yAxis: "right" to plot a series on the right axis.',
+      '{ key, label, color, negativeColor?, negativeLabel?, figure?, yAxis? } per series; color is a --chart-N slot or a meaning colour. Set negativeLabel to name the below-zero chip in the legend and tooltip; set figure to write the series\' total or average beside its name in the legend; set yAxis: "right" to plot a series on the right axis.',
   },
   { name: "title", type: "ReactNode", purpose: "The card's title." },
   { name: "description", type: "ReactNode", default: "—", purpose: "A muted line under the title." },
@@ -317,6 +317,10 @@ export const data: Page = {
           name: "chart-bar-benchmark",
           caption:
             "Sideways bars at a table's row pitch, each figure at its bar's end, read against one row as the benchmark.",
+        },
+        {
+          name: "chart-bar-figures",
+          caption: "Each series' figure beside its name in the legend: totals for the bars, the latest for the line.",
         },
         { name: "chart-bar-flows", caption: "Stacked money in and out: out runs down from zero, in runs up." },
         {

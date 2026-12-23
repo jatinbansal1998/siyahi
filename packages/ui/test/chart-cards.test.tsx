@@ -52,6 +52,17 @@ describe("chart cards", () => {
   });
 });
 
+describe("a series' figure", () => {
+  const figured = [{ ...base.series[0]!, figure: "20 GB" }];
+
+  it("stands beside the name in the strip above the plot, and only where a series has one", () => {
+    const top = (series: typeof base.series) =>
+      renderToStaticMarkup(<LineChartCard {...base} series={series} legendPosition="top" />);
+    expect(top(figured)).toMatch(/<span>Used<\/span><span data-slot="legend-figure"[^>]*>20 GB<\/span>/);
+    expect(top(base.series)).not.toContain("legend-figure");
+  });
+});
+
 describe("value axis scale", () => {
   it("disables Log and draws linear when a value is below zero, saying why", () => {
     const html = renderToStaticMarkup(

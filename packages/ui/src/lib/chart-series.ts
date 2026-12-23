@@ -34,6 +34,11 @@ export interface ChartSeriesItem<T> {
    */
   negativeLabel?: string | undefined;
   /**
+   * The series' one figure, written beside its name in the legend, such as its total "₹6.2L". The page writes it, as
+   * only it knows whether a sum, an average or the latest value is the one to read, and says which in the description.
+   */
+  figure?: string | undefined;
+  /**
    * Which value axis plots this series: "left" by default, or "right" for a second measure with its own unit or scale.
    * Ignored on horizontal bars and stacked areas.
    */
