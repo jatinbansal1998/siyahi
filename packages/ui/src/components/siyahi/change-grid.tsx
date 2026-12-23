@@ -203,7 +203,7 @@ export function ChangeGrid({
 
   // A total or benchmark reference row sits on a different scale from the tinted cells, so it takes no tint.
   const untinted = (key: SortKey, value: number | null | undefined) => (
-    <TableCell key={key} className="text-right font-mono font-medium tabular-nums">
+    <TableCell key={key} className="text-right font-medium tabular-nums">
       {write(known(value), key)}
     </TableCell>
   );
@@ -283,10 +283,7 @@ export function ChangeGrid({
                 <TableCell
                   key={column}
                   data-slot="change-grid-cell"
-                  className={cn(
-                    "rounded-sm text-right font-mono tabular-nums",
-                    value === null && "text-muted-foreground",
-                  )}
+                  className={cn("rounded-sm text-right tabular-nums", value === null && "text-muted-foreground")}
                   style={{ backgroundColor: tint(value, index) }}
                 >
                   {write(value, index)}

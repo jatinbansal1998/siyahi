@@ -95,7 +95,7 @@ export function createThemedChart(
         panes: { separatorColor: border, separatorHoverColor: border },
       },
       // Gridlines are solid hairlines (DESIGN.md), so a dashed level reads apart from them.
-      grid: { vertLines: { visible: false }, horzLines: { color: border, style: LineStyle.Solid } },
+      grid: { vertLines: { visible: false }, horzLines: { color: color("--grid"), style: LineStyle.Solid } },
       crosshair: { vertLine: crosshairLine, horzLine: crosshairLine },
     });
     paintSeries(color);

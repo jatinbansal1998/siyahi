@@ -2,6 +2,7 @@
 // Origin: https://dashboardcn.com/r/distribution-bar.json
 // Licence: MIT, Copyright (c) 2026 dashboardcn contributors, https://github.com/NoahGdev/dashboardcn/blob/main/LICENSE
 // Copied: 2026-10-22, sha256 9028368f1363732cef765dabad2eca3ba98b608f1e237123b09df701c41c8b5a
+// Siyahi edit: a listed part's own line is its true share of the bar above, not stretched to the longest one listed.
 // Siyahi edit: numbers follow the SiyahiProvider locale instead of
 // dashboardcn's en-US lib/format, which is not copied.
 // Siyahi edit: min and max fix the scale, for a budget or a capacity the
@@ -199,7 +200,6 @@ function DistributionBar({
   const listed = parts.filter((part) => !part.lines)
   // Where the listed parts share colours, a swatch would not tell them apart: each stands over its own length instead.
   const alike = new Set(listed.map((part) => part.color)).size < listed.length
-  const longest = Math.max(...listed.map((part) => part.width))
 
   return (
     <div
@@ -305,7 +305,7 @@ function DistributionBar({
                   data-slot="distribution-length"
                   className="h-1.5 border"
                   style={{
-                    width: `${(segment.width / longest) * 100}%`,
+                    width: `${segment.width}%`,
                     backgroundColor: barFill(segment.color),
                     borderColor: segment.color,
                   }}
