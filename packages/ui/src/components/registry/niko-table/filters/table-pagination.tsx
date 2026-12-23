@@ -8,6 +8,7 @@
 // locale's grouping with an en dash ("1–10 of 1,240 rows"), and a table's items are rows.
 // Siyahi edit: the page-size label and page field take ids from useId, so two paginated
 // tables on one page keep their own labels.
+// Siyahi edit: skip setPageIndex(0) when already on page 0 to avoid a second full-table render per filter keystroke.
 // Siyahi edit: a new search or filter goes back to the first page, so the reader does not
 // land on a page past the rows that are left. Data updates keep the page, unlike
 // TanStack's autoResetPageIndex, so a live table stays where the reader left it.
@@ -93,7 +94,7 @@ export function TablePagination<TData extends RowData>({
     const [shownColumns, shownSearch] = shownFilters.current
     if (shownColumns === columnFilters && shownSearch === globalFilter) return
     shownFilters.current = [columnFilters, globalFilter]
-    table.setPageIndex(0)
+    if (table.state.pagination.pageIndex !== 0) table.setPageIndex(0)
   }, [table, columnFilters, globalFilter])
 
   // Use totalCount if provided (server-side), otherwise use filtered row model (client-side)

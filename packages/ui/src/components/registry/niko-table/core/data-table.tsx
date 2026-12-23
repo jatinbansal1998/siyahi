@@ -8,6 +8,7 @@
 // the z-indexes inside it (pinned cells 10 and 20, sticky header 30, resize
 // line 40) rank only against each other. A page's sticky header with any
 // positive z-index paints over the table instead of under it.
+// Siyahi edit: measure the dragged column's right edge once per drag start instead of forcing layout reads on every pointermove.
 // Siyahi edit: the scrolling region is named and keyboard focusable, so every
 // column remains reachable without a pointer.
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
@@ -136,34 +137,47 @@ export interface DataTableContainerProps extends React.AriaAttributes {
 function ColumnResizePreviewLine() {
   const { resizingColumnId, deltaOffset } = useColumnResizeInfo()
   const { scrollContainer } = useDataTable()
+  const [anchor, setAnchor] = React.useState<{
+    baseLeft: number
+    height: number
+  } | null>(null)
 
-  if (!resizingColumnId || !scrollContainer) return null
+  React.useLayoutEffect(() => {
+    if (!resizingColumnId || !scrollContainer) {
+      setAnchor(null)
+      return
+    }
+    const escapedId =
+      typeof CSS !== "undefined" && CSS.escape
+        ? CSS.escape(resizingColumnId)
+        : resizingColumnId
+    const cell = scrollContainer.querySelector<HTMLElement>(
+      `thead [data-col-id="${escapedId}"]`,
+    )
+    if (!cell) {
+      setAnchor(null)
+      return
+    }
+    const containerRect = scrollContainer.getBoundingClientRect()
+    const cellRect = cell.getBoundingClientRect()
+    setAnchor({
+      baseLeft:
+        cellRect.right - containerRect.left + scrollContainer.scrollLeft,
+      height: scrollContainer.scrollHeight,
+    })
+  }, [resizingColumnId, scrollContainer])
 
-  const escapedId =
-    typeof CSS !== "undefined" && CSS.escape
-      ? CSS.escape(resizingColumnId)
-      : resizingColumnId
-  const cell = scrollContainer.querySelector<HTMLElement>(
-    `thead [data-col-id="${escapedId}"]`,
-  )
-  if (!cell) return null
-
-  const containerRect = scrollContainer.getBoundingClientRect()
-  const cellRect = cell.getBoundingClientRect()
-  // Right edge of the dragged column in the container's scrollable content
-  // space, shifted by the live drag delta.
-  const left =
-    cellRect.right -
-    containerRect.left +
-    scrollContainer.scrollLeft +
-    deltaOffset
+  if (!resizingColumnId || !anchor) return null
 
   return (
     <div
       aria-hidden
       data-slot="column-resize-preview"
-      className="bg-primary pointer-events-none absolute top-0 z-40 w-px"
-      style={{ left, height: scrollContainer.scrollHeight }}
+      className="bg-primary pointer-events-none absolute top-0 left-0 z-40 w-px will-change-transform"
+      style={{
+        transform: `translate3d(${anchor.baseLeft + deltaOffset}px, 0, 0)`,
+        height: anchor.height,
+      }}
     />
   )
 }

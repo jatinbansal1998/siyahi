@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   AreaSeries,
   BaselineSeries,
@@ -540,6 +540,8 @@ function resolveDividers(panes: TimeSeriesChartPane[], dividers: Dividers, color
   });
 }
 
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+
 /**
  * On intraday data, the first bar of each day after the first, by the date in the provider's time zone; none on
  * daily data, whose bars are days already.
@@ -547,9 +549,22 @@ function resolveDividers(panes: TimeSeriesChartPane[], dividers: Dividers, color
 function dayStarts(panes: TimeSeriesChartPane[], locale: SiyahiLocale): Time[] {
   const times = (panes[0]?.series[0]?.data ?? []).map(({ time }) => time);
   if (typeof times[0] !== "number") return [];
-  const date = new Intl.DateTimeFormat("en-CA", { timeZone: locale.timeZone, dateStyle: "short" });
-  const days = times.map((time) => date.format(timeSeconds(chartTime(time)) * 1000));
-  return times.flatMap((time, i) => (i > 0 && days[i] !== days[i - 1] ? [chartTime(time)] : []));
+  let date = dayFormatters.get(locale.timeZone);
+  if (!date) {
+    date = new Intl.DateTimeFormat("en-CA", { timeZone: locale.timeZone, dateStyle: "short" });
+    dayFormatters.set(locale.timeZone, date);
+  }
+  const result: Time[] = [];
+  let previousDay = date.format(timeSeconds(chartTime(times[0]!)) * 1000);
+  for (let i = 1; i < times.length; i += 1) {
+    const time = chartTime(times[i]!);
+    const day = date.format(timeSeconds(time) * 1000);
+    if (day !== previousDay) {
+      result.push(time);
+      previousDay = day;
+    }
+  }
+  return result;
 }
 
 /** Whether a level's label says no more than the tag its axis draws: "50%" at 50%, or "100" at 100.0. */
@@ -573,6 +588,7 @@ class Drawing {
   private readonly marks: ISeriesMarkersPluginApi<Time>[][];
   /** What `marks` draws, every word written, and which of a candle's words the last drawing left out. */
   private marked: ReturnType<typeof marks>[][] = [];
+  private hasCandleMarks = false;
   private unwritten = "";
   private readonly trendLines: ChartTrendLines[];
   private readonly periods: ChartPeriods[];
@@ -942,23 +958,34 @@ class Drawing {
    */
   private writeMarks(at?: Time, repaint = false) {
     if (this.removed) return;
+    if (repaint) {
+      this.hasCandleMarks = this.marked.some((lines, p) =>
+        lines.some((all, s) => this.kinds[p]?.[s] === "candlestick" && all.length > 0),
+      );
+    } else if (!this.hasCandleMarks) {
+      return;
+    }
     const timeScale = this.themed.chart.timeScale();
     const under = at === undefined ? undefined : timeSeconds(at);
+    let key = "";
     const drawn = this.marked.map((lines, p) =>
       lines.map((all, s) => {
-        if (this.kinds[p]?.[s] !== "candlestick") return all;
+        if (this.kinds[p]?.[s] !== "candlestick" || all.length === 0) return all;
         const room = wordsWithRoom(
           all.map(({ time, text }) => ({
             x: timeScale.timeToCoordinate(time),
             width: textWidth(text, { face: "mono" }),
           })),
         );
-        return all.map((mark, i) => (room[i] || timeSeconds(mark.time) === under ? mark : { ...mark, text: "" }));
+        return all.map((mark, i) => {
+          const keep = room[i] || (under !== undefined && timeSeconds(mark.time) === under);
+          key += keep ? "1" : "0";
+          return keep ? mark : { ...mark, text: "" };
+        });
       }),
     );
-    const unwritten = JSON.stringify(drawn.map((lines) => lines.map((all) => all.map(({ text }) => text === ""))));
-    if (!repaint && unwritten === this.unwritten) return;
-    this.unwritten = unwritten;
+    if (!repaint && key === this.unwritten) return;
+    this.unwritten = key;
     drawn.forEach((lines, p) => lines.forEach((all, s) => this.marks[p]?.[s]?.setMarkers(all)));
   }
 
@@ -1127,7 +1154,7 @@ interface SideLegendRow {
   visible: boolean;
 }
 
-const sameChanges = (a: (string | null)[][], b: (string | null)[][]) =>
+const sameGrid = <T,>(a: T[][], b: T[][]) =>
   a.length === b.length &&
   a.every((row, i) => row.length === b[i]?.length && row.every((cell, j) => cell === b[i]?.[j]));
 
@@ -1197,8 +1224,8 @@ export function TimeSeriesChart({
       plot,
       credit,
       structure,
-      setValues,
-      (next) => setRangeChanges((previous) => (sameChanges(previous, next) ? previous : next)),
+      (next) => setValues((previous) => (sameGrid(previous, next) ? previous : next)),
+      (next) => setRangeChanges((previous) => (sameGrid(previous, next) ? previous : next)),
       () => zoomed.current?.(),
       setCrowded,
     );
@@ -1234,7 +1261,8 @@ export function TimeSeriesChart({
   const heights = paneHeights(panes, plotWidth);
   const tops = heights.map((_, p) => heights.slice(0, p).reduce((top, height) => top + height + DIVIDER, 0));
   const height = heights.reduce((sum, paneHeight) => sum + paneHeight + DIVIDER, -DIVIDER) + TIME_AXIS;
-  const dates = timeLabels(locale, typeof panes[0]?.series[0]?.data[0]?.time === "number");
+  const intraday = typeof panes[0]?.series[0]?.data[0]?.time === "number";
+  const dates = useMemo(() => timeLabels(locale, intraday), [locale, intraday]);
   const legendItems = (pane: TimeSeriesChartPane, p: number) => {
     const interactive = toggleSeries && pane.series.length > 1;
     let valueIndex = 0;
@@ -1295,51 +1323,84 @@ export function TimeSeriesChart({
       ];
     });
   };
-  // The first pane's series as a side legend's rows: highest latest value first, as the lines end on the plot, so a
-  // grey line is told from the next by its place. A row with no latest value keeps its place after them.
-  const sideRows = (pane: TimeSeriesChartPane): SideLegendRow[] => {
+  // Pre-sort the first pane's side-legend order once per panes change instead of scanning latestOf + sorting on every crosshair move.
+  const firstPane = panes[0];
+  const sideOrder = useMemo(() => {
+    if (!side || !firstPane) return [];
+    type SideOrderEntry = {
+      key: string;
+      toggles: string | undefined;
+      series: TimeSeriesChartSeries;
+      seriesIndex: number;
+      valueIndex: number;
+      name: string;
+      segmentColor: string | undefined;
+      latest: number | undefined;
+      quiet: boolean;
+    };
     let valueIndex = 0;
-    const rows = pane.series.flatMap((series, s): SideLegendRow[] => {
-      const visible = !hiddenLabels.has(series.label);
+    const entries: SideOrderEntry[] = firstPane.series.flatMap((series, s): SideOrderEntry[] => {
       if (series.type === "stacked-bars") {
         return series.segments.map((segment) => {
-          const value = visible ? values[0]?.[valueIndex] : "—";
+          const idx = valueIndex;
           valueIndex += 1;
           return {
             key: `${series.label}:${segment.key}`,
+            toggles: undefined,
+            series,
+            seriesIndex: s,
+            valueIndex: idx,
             name: segment.label,
-            dot: { backgroundColor: segment.color },
-            value,
-            change: null,
+            segmentColor: segment.color,
             latest: undefined,
             quiet: false,
-            visible,
           };
         });
       }
-      const value = visible ? values[0]?.[valueIndex] : "—";
+      const idx = valueIndex;
       valueIndex += 1;
       return [
         {
           key: series.label,
           toggles: series.label,
+          series,
+          seriesIndex: s,
+          valueIndex: idx,
           name: series.label,
-          dot: visible ? swatch(series) : hollowSwatch(series),
-          value,
-          change: visible ? rangeChanges[0]?.[s] : null,
+          segmentColor: undefined,
           latest: latestOf(series),
           quiet: "color" in series && series.color === "var(--muted-foreground)",
-          visible,
         },
       ];
     });
     return [
-      ...rows.filter(({ latest }) => latest !== undefined).toSorted((a, b) => (b.latest ?? 0) - (a.latest ?? 0)),
-      ...rows.filter(({ latest }) => latest === undefined),
+      ...entries.filter(({ latest }) => latest !== undefined).toSorted((a, b) => (b.latest ?? 0) - (a.latest ?? 0)),
+      ...entries.filter(({ latest }) => latest === undefined),
     ];
-  };
+  }, [side, firstPane]);
+
+  const sideRows = (): SideLegendRow[] =>
+    sideOrder.map((entry) => {
+      const visible = !hiddenLabels.has(entry.series.label);
+      return {
+        key: entry.key,
+        toggles: entry.toggles,
+        name: entry.name,
+        dot:
+          entry.segmentColor !== undefined
+            ? { backgroundColor: entry.segmentColor }
+            : visible
+              ? swatch(entry.series)
+              : hollowSwatch(entry.series),
+        value: visible ? values[0]?.[entry.valueIndex] : "—",
+        change: entry.segmentColor !== undefined ? null : visible ? rangeChanges[0]?.[entry.seriesIndex] : null,
+        latest: entry.latest,
+        quiet: entry.quiet,
+        visible,
+      };
+    });
   const sideLegend = (pane: TimeSeriesChartPane) => {
-    const rows = sideRows(pane);
+    const rows = sideRows();
     const interactive = toggleSeries && pane.series.length > 1;
     const changes = rows.some(({ change }) => change);
     return (

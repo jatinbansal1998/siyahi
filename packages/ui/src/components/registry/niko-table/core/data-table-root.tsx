@@ -10,6 +10,7 @@
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`;
 // the TanStack options it inherits take Optional<…> for the same reason.
+// Siyahi edit: keep FittedColumns identity across 1px resizes when hidden columns do not change.
 import {
   useTable,
   type ColumnDef,
@@ -48,7 +49,12 @@ import {
   type DataTableInstance,
   type GlobalFilter,
 } from "../types"
-import { fitColumns, isCompactWidth } from "@siyahi/ui/lib/compact-columns"
+import {
+  fitColumns,
+  isCompactWidth,
+  sameFittedColumns,
+  type FittedColumns,
+} from "@siyahi/ui/lib/compact-columns"
 import type { Optional } from "@siyahi/ui/lib/optional"
 import { DataTableProvider } from "./data-table-context"
 
@@ -574,23 +580,27 @@ function DataTableRootInternal<TData extends RowData>({
   const requestedColumnVisibility =
     restState?.columnVisibility ?? columnVisibility
   const requestedColumnOrder = restState?.columnOrder ?? columnOrder
-  const fitted = React.useMemo(
-    () =>
-      fitColumns(
-        columns,
-        requestedColumnOrder,
-        requestedColumnVisibility,
-        tableWidth,
-        !showAllColumns,
-      ),
-    [
+  const prevFittedRef = React.useRef<FittedColumns | null>(null)
+  const fitted = React.useMemo(() => {
+    const next = fitColumns(
       columns,
       requestedColumnOrder,
       requestedColumnVisibility,
       tableWidth,
-      showAllColumns,
-    ],
-  )
+      !showAllColumns,
+    )
+    if (sameFittedColumns(prevFittedRef.current, next)) {
+      return prevFittedRef.current
+    }
+    prevFittedRef.current = next
+    return next
+  }, [
+    columns,
+    requestedColumnOrder,
+    requestedColumnVisibility,
+    tableWidth,
+    showAllColumns,
+  ])
   const controlledColumnVisibility = fitted
     ? fitted.visibility
     : requestedColumnVisibility

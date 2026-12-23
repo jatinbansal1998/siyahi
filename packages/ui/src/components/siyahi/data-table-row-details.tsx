@@ -27,9 +27,25 @@ function DetailsToggle<TData extends RowData>({ row }: { row: DataTableRow<TData
   );
 }
 
+// Cache an O(1) lookup from row.original to DataTableRow per row-model array so multiple expanded rows do not scan O(N).
+const rowIndexCache = new WeakMap<readonly DataTableRow<RowData>[], Map<unknown, DataTableRow<RowData>>>();
+
+function findRow<TData extends RowData>(
+  rows: readonly DataTableRow<TData>[],
+  original: TData,
+): DataTableRow<TData> | undefined {
+  let index = rowIndexCache.get(rows as readonly DataTableRow<RowData>[]);
+  if (!index) {
+    index = new Map();
+    for (const row of rows) index.set(row.original, row as DataTableRow<RowData>);
+    rowIndexCache.set(rows as readonly DataTableRow<RowData>[], index);
+  }
+  return index.get(original) as DataTableRow<TData> | undefined;
+}
+
 function RowDetails<TData extends RowData>({ original }: { original: TData }) {
   const { table, compactColumns } = useDataTable<TData>();
-  const row = table.getRowModel().rows.find((candidate) => candidate.original === original);
+  const row = findRow(table.getRowModel().rows, original);
   const cells = row?.getAllCells().filter((cell) => compactColumns?.hidden.has(cell.column.id)) ?? [];
   // A row opened on a phone closes once the table is wide enough to show every column on it.
   useEffect(() => {

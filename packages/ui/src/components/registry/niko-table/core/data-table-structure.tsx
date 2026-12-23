@@ -9,6 +9,7 @@
 // darker band in dark mode, or the page on an open surface.
 // Siyahi edit: a pinned cell draws its row's hover and selected tint as a flat
 // gradient over its opaque inline background, which outranks bg-* classes.
+// Siyahi edit: precompute per-column pinning styles once in DataTableBody and isolate per-row flashingCellKeys so flashing one cell does not re-render every row.
 // Siyahi edit: a number column's head and cells carry data-numeric, which the
 // theme right-aligns so figures line up by their units.
 // Siyahi edit: `getRowTone` on DataTableBody marks the row that needs a look
@@ -198,6 +199,8 @@ interface BodyRowProps {
    * holds; the signature below invalidates it when a width changes.
    */
   columnWidths: ReadonlyMap<string, number | string | undefined>
+  /** Precomputed `columnId -> pinning CSSProperties` built once per body render. */
+  columnPinningStyles: ReadonlyMap<string, React.CSSProperties>
   /** Column layout signature — invalidates React.memo on visibility/order/pinning/resize change. */
   columnLayoutSignature: string
   isCompact: boolean
@@ -209,8 +212,8 @@ interface BodyRowProps {
   rowMemoKey: string
   /** Whole row is flashing (highlight-what-changed). */
   isRowFlashing: boolean
-  /** Keys of individual flashing cells (`flashCellKey`). */
-  flashingCellKeys: ReadonlySet<string>
+  /** Column ids flashing in this specific row (or EMPTY_FLASH_COLUMNS when none). */
+  flashingColumns: ReadonlySet<string>
   /**
    * Right-click menu items for this row. Must be a stable callback (wrap in
    * `useCallback`) so `React.memo` keeps holding. Return `null` to opt a
@@ -225,6 +228,7 @@ interface BodyRowProps {
 
 /** Fade-pulse animation applied to a flashing cell (keyframe in the provider). */
 const FLASH_ANIMATION = "niko-row-flash 1.2s ease-out"
+const EMPTY_FLASH_COLUMNS: ReadonlySet<string> = new Set()
 
 const BodyRow = React.memo(function BodyRow({
   row,
@@ -235,8 +239,9 @@ const BodyRow = React.memo(function BodyRow({
   isExpanded,
   isSelected,
   columnWidths,
+  columnPinningStyles,
   isRowFlashing,
-  flashingCellKeys,
+  flashingColumns,
   renderRowContextMenu,
   wrapColumnId,
   tone,
@@ -265,17 +270,19 @@ const BodyRow = React.memo(function BodyRow({
       )}
     >
       {visibleCells.map(cell => {
+        const colId = cell.column.id
         const pinned = !isCompact && cell.column.getIsPinned()
-        const flashing =
-          isRowFlashing ||
-          flashingCellKeys.has(flashCellKey(row.id, cell.column.id))
-        const cellStyle = {
-          // Precomputed by the body: flex → undefined (fills), otherwise the
-          // header-fit-floored width (or the declared size when resizing off).
-          width: columnWidths.get(cell.column.id),
-          ...getCommonPinningStyles(cell.column, false, !isCompact),
-          ...(flashing ? { animation: FLASH_ANIMATION } : {}),
-        }
+        const flashing = isRowFlashing || flashingColumns.has(colId)
+        const width = columnWidths.get(colId)
+        const pinningStyle = columnPinningStyles.get(colId)
+        const cellStyle =
+          pinningStyle || width !== undefined || flashing
+            ? {
+                ...(width !== undefined ? { width } : undefined),
+                ...pinningStyle,
+                ...(flashing ? { animation: FLASH_ANIMATION } : undefined),
+              }
+            : undefined
 
         return (
           <TableCell
@@ -515,6 +522,39 @@ export function DataTableBody<TData extends RowData>({
     resizing,
   ])
 
+  // Precompute pinning styles once per visible column instead of per cell across every row.
+  const columnPinningStyles = React.useMemo(() => {
+    const styles = new Map<string, React.CSSProperties>()
+    if (isCompact) return styles
+    for (const col of table.getVisibleLeafColumns()) {
+      if (col.getIsPinned()) {
+        styles.set(col.id, getCommonPinningStyles(col, false, true))
+      }
+    }
+    return styles
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table, columnPinning, columnVisibility, columnOrder, columnSizing, isCompact])
+
+  // Group flashing cell keys (`rowId:colId`) by rowId once so flashing a cell in one row keeps EMPTY_FLASH_COLUMNS
+  // on every other row and preserves their React.memo cache.
+  const flashingByRow = React.useMemo(() => {
+    if (flashingCellKeys.size === 0) return null
+    const map = new Map<string, Set<string>>()
+    for (const key of flashingCellKeys) {
+      const sep = key.lastIndexOf(":")
+      if (sep <= 0) continue
+      const rowId = key.slice(0, sep)
+      const colId = key.slice(sep + 1)
+      let cols = map.get(rowId)
+      if (!cols) {
+        cols = new Set()
+        map.set(rowId, cols)
+      }
+      cols.add(colId)
+    }
+    return map
+  }, [flashingCellKeys])
+
   // String signature of the visible column layout. Memoized rows compare it
   // to invalidate on column add/remove / toggle / reorder / pin / width change
   // (resize OR header-fit/flex). `columns` must be included — add/remove does
@@ -656,12 +696,13 @@ export function DataTableBody<TData extends RowData>({
                 isExpanded={row.getIsExpanded()}
                 isSelected={row.getIsSelected()}
                 columnWidths={columnWidths}
+                columnPinningStyles={columnPinningStyles}
                 columnLayoutSignature={columnLayoutSignature}
                 rowMemoKey={
                   getRowMemoKey ? getRowMemoKey(row.original as TData) : ""
                 }
                 isRowFlashing={flashingRowIds.has(row.id)}
-                flashingCellKeys={flashingCellKeys}
+                flashingColumns={flashingByRow?.get(row.id) ?? EMPTY_FLASH_COLUMNS}
                 renderRowContextMenu={
                   resolvedRenderRowContextMenu as
                     ((row: unknown) => React.ReactNode) | undefined

@@ -2,6 +2,7 @@
 // Origin: https://niko-table.com/r/data-table-core.json
 // Licence: MIT, Copyright (c) 2025 Semir N., original work (c) 2025 WebDevSimplified, https://github.com/Semkoo/niko-table-registry/blob/main/LICENSE
 // Copied: 2026-10-20, sha256 ca8efb0d53f1d5053a1d7c04d315cb7f304b2413cc7c982c4540ff68e934372d
+// Siyahi edit: skip computing the header-label signature when column resizing is disabled.
 import type { RowData } from "@tanstack/react-table"
 import type { DataTableColumn, DataTableInstance } from "../types"
 import * as React from "react"
@@ -76,11 +77,13 @@ export function useHeaderMinWidths<TData extends RowData>(
   const [minWidths, setMinWidths] =
     React.useState<ReadonlyMap<string, number>>(EMPTY_MIN_WIDTHS)
 
-  const leafColumns = table.getVisibleLeafColumns()
+  const leafColumns = enabled ? table.getVisibleLeafColumns() : []
   // Signature: recompute when the visible set, a label, or sortability changes.
-  const signature = leafColumns
-    .map(c => `${c.id}:${headerLabel(c) ?? ""}:${c.getCanSort() ? 1 : 0}`)
-    .join("|")
+  const signature = enabled
+    ? leafColumns
+        .map(c => `${c.id}:${headerLabel(c) ?? ""}:${c.getCanSort() ? 1 : 0}`)
+        .join("|")
+    : ""
 
   // Measure-then-store is the canonical layout-measurement pattern (same as
   // `useColumnAutoFit`): it needs the rendered DOM (header font), so it can't

@@ -4,6 +4,9 @@
 // Copied: 2026-10-20, sha256 e58ec22ed938d674240b483ec44cbb9498311356fe7168d07f9d31b365c83106
 // Siyahi edit: formatLabel writes sentence case, as DESIGN.md asks of every label, so a
 // value such as "Out for delivery" reads as written, not "Out For Delivery".
+// Siyahi edit: cache Intl.DateTimeFormat instances in formatDate instead of constructing one per call.
+const dateFormatCache = new Map<string, Intl.DateTimeFormat>()
+
 export function formatDate(
   date: Date | string | number | undefined,
   opts: Intl.DateTimeFormatOptions = {},
@@ -11,12 +14,19 @@ export function formatDate(
   if (!date) return ""
 
   try {
-    return new Intl.DateTimeFormat("en-US", {
+    const resolved: Intl.DateTimeFormatOptions = {
       month: opts.month ?? "long",
       day: opts.day ?? "numeric",
       year: opts.year ?? "numeric",
       ...opts,
-    }).format(new Date(date))
+    }
+    const key = JSON.stringify(resolved)
+    let formatter = dateFormatCache.get(key)
+    if (!formatter) {
+      formatter = new Intl.DateTimeFormat("en-US", resolved)
+      dateFormatCache.set(key, formatter)
+    }
+    return formatter.format(date instanceof Date ? date : new Date(date))
   } catch {
     return ""
   }

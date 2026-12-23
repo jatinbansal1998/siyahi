@@ -10,12 +10,12 @@ import {
 } from "@siyahi/ui/components/ui/card";
 import { spread } from "@siyahi/ui/components/siyahi/slope-chart";
 import type { ChartColor } from "@siyahi/ui/lib/chart-series";
-import { fit, textWidth } from "@siyahi/ui/lib/fit-text";
+import { fit, textWidth, textXs } from "@siyahi/ui/lib/fit-text";
 import { flowLayout, type FlowItem, type FlowNode } from "@siyahi/ui/lib/flow";
 import { useFormat } from "@siyahi/ui/lib/format";
 import { keepAmounts } from "@siyahi/ui/lib/keep-amounts";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
-import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
+import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 
 export type { FlowItem } from "@siyahi/ui/lib/flow";
 
@@ -95,20 +95,54 @@ export function FlowChartCard({
     const tall = fixedHeight ?? Math.max(200, 56 * Math.max(names("from"), names("to")));
     return { ...flowLayout(items, tall, GAP), height: tall };
   }, [items, fixedHeight]);
-  const sourceNames = [...new Set(items.map(({ from }) => from))];
-  const colorOf = (name: string): ChartColor =>
-    colors?.[name] ?? SLOTS[sourceNames.indexOf(name)] ?? "var(--muted-foreground)";
+  const sourceColorMap = useMemo(() => {
+    const map = new Map<string, ChartColor>();
+    let slot = 0;
+    for (const { from } of items) {
+      if (map.has(from)) continue;
+      map.set(from, colors?.[from] ?? SLOTS[slot] ?? "var(--muted-foreground)");
+      slot += 1;
+    }
+    return map;
+  }, [items, colors]);
+  const colorOf = (name: string): ChartColor => sourceColorMap.get(name) ?? "var(--muted-foreground)";
 
-  const targetNote = ({ value }: FlowNode) => `${format(value)} · ${pct(value / total, 0)}`;
-  // Each column of names is as wide as its widest, 38% of the chart at most, so a phone's bands keep a quarter of it.
-  const columnWidth = (texts: readonly string[]) =>
-    Math.min(Math.ceil(Math.max(0, ...texts.map(labelWidth))) + LABEL_GAP, Math.floor(width * 0.38));
-  const measure = () => [
-    columnWidth(sources.flatMap((node) => [node.name, format(node.value)])),
-    columnWidth(targets.flatMap((node) => [node.name, targetNote(node)])),
-  ];
-  useRenderWhenFontsLoad(() => measure().join());
-  const [leftRoom = 0, rightRoom = 0] = measure();
+  // Measure column rooms and fit node labels only when data, formatters, width, or fonts change — never on hover.
+  const fontVersion = `${fontLoads()}:${textXs()}`;
+  const { leftRoom, rightRoom, sourceMiddles, targetMiddles, sourceLabels, targetLabels } = useMemo(() => {
+    const columnWidth = (texts: readonly string[]) => {
+      let widest = fontVersion ? 0 : -1;
+      for (const text of texts) widest = Math.max(widest, labelWidth(text));
+      return Math.min(Math.ceil(widest) + LABEL_GAP, Math.floor(width * 0.38));
+    };
+    const sourceNotes = sources.map((node) => format(node.value));
+    const targetNotes = targets.map((node) => `${format(node.value)} · ${pct(node.value / total, 0)}`);
+    const nextLeftRoom = columnWidth(sources.flatMap((node, i) => [node.name, sourceNotes[i]!]));
+    const nextRightRoom = columnWidth(targets.flatMap((node, i) => [node.name, targetNotes[i]!]));
+    const spreadNodes = (nodes: readonly FlowNode[]) =>
+      spread(
+        nodes.map(({ y, height: tall }) => y + tall / 2),
+        LABEL,
+        LABEL / 2,
+        height - LABEL / 2,
+      );
+    return {
+      leftRoom: nextLeftRoom,
+      rightRoom: nextRightRoom,
+      sourceMiddles: spreadNodes(sources),
+      targetMiddles: spreadNodes(targets),
+      sourceLabels: sources.map((node, i) => ({
+        name: fit(node.name, nextLeftRoom - LABEL_GAP),
+        note: fit(sourceNotes[i]!, nextLeftRoom - LABEL_GAP),
+      })),
+      targetLabels: targets.map((node, i) => ({
+        name: fit(node.name, nextRightRoom - LABEL_GAP),
+        note: fit(targetNotes[i]!, nextRightRoom - LABEL_GAP),
+      })),
+    };
+  }, [sources, targets, total, width, height, format, pct, fontVersion]);
+
+  useRenderWhenFontsLoad(() => `${leftRoom},${rightRoom}`);
   const left = leftRoom + NODE;
   const right = width - rightRoom - NODE;
 
@@ -177,21 +211,16 @@ export function FlowChartCard({
     onClick: () => setPicked(same(picked, pick) ? null : pick),
   });
 
-  const labelled = (nodes: readonly FlowNode[]) =>
-    spread(
-      nodes.map(({ y, height: tall }) => y + tall / 2),
-      LABEL,
-      LABEL / 2,
-      height - LABEL / 2,
-    );
   const column = (nodes: readonly FlowNode[], side: "from" | "to", first: number) => {
-    const middles = labelled(nodes);
     const isSource = side === "from";
+    const middles = isSource ? sourceMiddles : targetMiddles;
+    const fittedLabels = isSource ? sourceLabels : targetLabels;
     const room = isSource ? leftRoom : rightRoom;
     const textX = isSource ? leftRoom - LABEL_GAP : right + NODE + LABEL_GAP;
     return nodes.map((node, index) => {
       const pick: FlowPick = isSource ? { from: node.name } : { to: node.name };
       const middle = middles[index] ?? 0;
+      const fitted = fittedLabels[index];
       // Beside a pick the other names turn muted, never fainter: they are still read.
       const quiet = held !== null && !bands.some((band) => band[side] === node.name && covers(held, band));
       return (
@@ -216,10 +245,10 @@ export function FlowChartCard({
           />
           <text x={textX} textAnchor={isSource ? "end" : "start"} aria-hidden="true">
             <tspan x={textX} y={middle - 4} className={quiet ? "fill-muted-foreground" : "fill-foreground"}>
-              {fit(node.name, room - LABEL_GAP)}
+              {fitted?.name ?? node.name}
             </tspan>
             <tspan x={textX} y={middle + 12} className="fill-muted-foreground tabular-nums">
-              {fit(isSource ? format(node.value) : targetNote(node), room - LABEL_GAP)}
+              {fitted?.note ?? ""}
             </tspan>
           </text>
         </g>

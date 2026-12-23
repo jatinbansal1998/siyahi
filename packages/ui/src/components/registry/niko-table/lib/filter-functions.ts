@@ -2,6 +2,8 @@
 // Origin: https://niko-table.com/r/data-table-core.json
 // Licence: MIT, Copyright (c) 2025 Semir N., original work (c) 2025 WebDevSimplified, https://github.com/Semkoo/niko-table-registry/blob/main/LICENSE
 // Copied: 2026-10-20, sha256 cf04b050d923e4ef2cb033aaf39f6a48220fe8427d7e55fa0dadf7dcba5bb5f2
+// Siyahi edit: use direct case-insensitive substring matching instead of escaping and compiling RegExps per cell,
+// short-circuit MIXED OR-groups, and avoid coercing values to lowercase strings for non-text operators.
 import type { FilterFn, RowData, TableFeatures } from "@tanstack/react-table"
 import type { ExtendedColumnFilter, FilterOperator } from "../types"
 import { JOIN_OPERATORS, FILTER_OPERATORS, FILTER_VARIANTS } from "./constants"
@@ -123,17 +125,9 @@ export const extendedFilter: AnyFilterFn = (
   const cellValue = row.getValue(columnId)
   if (cellValue == null) return false
 
-  try {
-    const cellStr = String(cellValue).toLowerCase()
-    const filterStr = String(filterValue).toLowerCase()
-    const escapedFilter = filterStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    const regex = getOrCreateRegex(escapedFilter, "i") // ✅ Use cached regex
-    return regex.test(cellStr)
-  } catch {
-    return String(cellValue)
-      .toLowerCase()
-      .includes(String(filterValue).toLowerCase())
-  }
+  return String(cellValue)
+    .toLowerCase()
+    .includes(String(filterValue).toLowerCase())
 }
 
 /**
@@ -220,20 +214,17 @@ export const globalFilter: AnyFilterFn = (
       // Add the last group
       orGroups.push(currentAndGroup)
 
-      // Evaluate each OR group (AND logic within each group)
-      const groupResults = orGroups.map(andGroup => {
-        return andGroup.every((filter: ExtendedColumnFilter<RowData>) => {
+      // Short-circuit OR across AND-groups instead of eagerly mapping every group.
+      return orGroups.some(andGroup =>
+        andGroup.every((filter: ExtendedColumnFilter<RowData>) => {
           const cellValue = row.getValue(filter.id)
           return applyFilterOperator(
             cellValue as string | number | boolean | null | undefined,
             filter.operator,
             filter.value as string | number | boolean | null | undefined,
           )
-        })
-      })
-
-      // OR all group results together
-      return groupResults.some(result => result)
+        }),
+      )
     }
 
     // Default to AND logic for other cases
@@ -270,16 +261,7 @@ export const globalFilter: AnyFilterFn = (
     // Skip null/undefined values
     if (cellValue == null) return false
 
-    try {
-      // Convert cell value to string and search using regex
-      const cellStr = String(cellValue).toLowerCase()
-      const escapedFilter = searchValue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-      const regex = getOrCreateRegex(escapedFilter, "i") // ✅ Use cached regex
-      return regex.test(cellStr)
-    } catch {
-      // Fallback to simple includes if regex fails
-      return String(cellValue).toLowerCase().includes(searchValue)
-    }
+    return String(cellValue).toLowerCase().includes(searchValue)
   })
 }
 
@@ -303,38 +285,18 @@ function applyFilterOperator(
     }
   }
 
-  // Convert cell value to string for text operations
-  const cellStr = String(cellValue).toLowerCase()
-  const filterStr = String(filterValue).toLowerCase()
-
   switch (operator) {
     // Text operators
     case FILTER_OPERATORS.ILIKE:
-      try {
-        // Escape special regex characters in the filter string
-        const escapedFilter = filterStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-        const regex = getOrCreateRegex(escapedFilter, "i") // ✅ Use cached regex
-        return regex.test(cellStr)
-      } catch {
-        // Fallback to simple includes if regex fails
-        return cellStr.includes(filterStr)
-      }
+      return String(cellValue).toLowerCase().includes(String(filterValue).toLowerCase())
 
     case FILTER_OPERATORS.NOT_ILIKE:
-      try {
-        // Escape special regex characters in the filter string
-        const escapedFilter = filterStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-        const regex = getOrCreateRegex(escapedFilter, "i") // ✅ Use cached regex
-        return !regex.test(cellStr)
-      } catch {
-        // Fallback to simple includes if regex fails
-        return !cellStr.includes(filterStr)
-      }
+      return !String(cellValue).toLowerCase().includes(String(filterValue).toLowerCase())
 
     case FILTER_OPERATORS.EQ:
       // Case-insensitive comparison for strings
       if (typeof cellValue === "string" && typeof filterValue === "string") {
-        return cellStr === filterStr
+        return cellValue.toLowerCase() === filterValue.toLowerCase()
       }
       // Boolean comparison - convert boolean to string for comparison with string filter values
       // This handles cases where cellValue is boolean (true/false) and filterValue is string ("true"/"false")
@@ -375,7 +337,7 @@ function applyFilterOperator(
     case FILTER_OPERATORS.NEQ:
       // Case-insensitive comparison for strings
       if (typeof cellValue === "string" && typeof filterValue === "string") {
-        return cellStr !== filterStr
+        return cellValue.toLowerCase() !== filterValue.toLowerCase()
       }
       // Date comparison - check if cellValue is a Date object
       if (
@@ -510,14 +472,9 @@ function applyFilterOperator(
       return false
 
     default:
-      // Fallback to contains behavior using regex
-      try {
-        const escapedFilter = filterStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-        const regex = getOrCreateRegex(escapedFilter, "i") // ✅ Use cached regex
-        return regex.test(cellStr)
-      } catch {
-        return cellStr.includes(filterStr)
-      }
+      return String(cellValue)
+        .toLowerCase()
+        .includes(String(filterValue).toLowerCase())
   }
 }
 

@@ -565,18 +565,36 @@ export function seriesFill<T>(item: ChartSeriesItem<T>, data: readonly T[]): Cha
  * A Line or Area's dots: one solid dot on the latest point, ringed in the card's colour so it stands clear of the
  * grid, and none elsewhere. The eye lands on now, where a reader starts.
  */
-export function endDot(color: ChartColor, count: number, hollow = false) {
-  return ({ cx, cy, index }: { cx?: number | undefined; cy?: number | undefined; index?: number | undefined }) =>
-    index === count - 1 && cx !== undefined && cy !== undefined ? (
-      hollow ? (
-        // A forecast's end is not a reading: the dot is hollow.
-        <circle key="end" cx={cx} cy={cy} r={3.5} fill="var(--card)" stroke={color} strokeWidth={1.5} />
+type EndDotRenderer = (props: {
+  cx?: number | undefined;
+  cy?: number | undefined;
+  index?: number | undefined;
+}) => ReactElement;
+const END_DOT_CACHE_MAX = 256;
+const END_DOT_CACHE = new Map<string, EndDotRenderer>();
+
+export function endDot(color: ChartColor, count: number, hollow = false): EndDotRenderer {
+  const key = `${color}|${count}|${hollow ? 1 : 0}`;
+  let render = END_DOT_CACHE.get(key);
+  if (!render) {
+    render = ({ cx, cy, index }) =>
+      index === count - 1 && cx !== undefined && cy !== undefined ? (
+        hollow ? (
+          // A forecast's end is not a reading: the dot is hollow.
+          <circle key="end" cx={cx} cy={cy} r={3.5} fill="var(--card)" stroke={color} strokeWidth={1.5} />
+        ) : (
+          <circle key="end" cx={cx} cy={cy} r={4} fill={color} stroke="var(--card)" strokeWidth={2} />
+        )
       ) : (
-        <circle key="end" cx={cx} cy={cy} r={4} fill={color} stroke="var(--card)" strokeWidth={2} />
-      )
-    ) : (
-      <g key={index} />
-    );
+        <g key={index} />
+      );
+    if (END_DOT_CACHE.size >= END_DOT_CACHE_MAX) {
+      const oldest = END_DOT_CACHE.keys().next().value;
+      if (oldest !== undefined) END_DOT_CACHE.delete(oldest);
+    }
+    END_DOT_CACHE.set(key, render);
+  }
+  return render;
 }
 
 /**
@@ -790,6 +808,10 @@ function HorizontalAxis<T extends object, K extends keyof T>({
   xFormatter: (value: T[K]) => string;
 }) {
   const width = Math.min(240, Math.floor((useChartWidth() ?? 320) * 0.45));
+  const tick = useMemo(
+    () => fittedTick(data, xKey, xFormatter, xTickDetail, true, width - 16),
+    [data, xKey, xFormatter, xTickDetail, width],
+  );
   return (
     <YAxis
       dataKey={xKey as string}
@@ -801,7 +823,7 @@ function HorizontalAxis<T extends object, K extends keyof T>({
       tickFormatter={xFormatter}
       interval={0}
       ticks={xTicks as (number | string)[] | undefined}
-      tick={fittedTick(data, xKey, xFormatter, xTickDetail, true, width - 16)}
+      tick={tick}
     />
   );
 }
@@ -820,6 +842,7 @@ interface PlacedTooltipProps<T> extends Pick<
 }
 
 const TOOLTIP_GAP = 8;
+const TOOLTIP_CURSOR = { fillOpacity: 0.4 } as const;
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(value, high));
 
 /**
@@ -860,7 +883,12 @@ function PlacedTooltip<T>({
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     if (!box) return;
-    const observer = new ResizeObserver(() => setSize({ width: box.offsetWidth, height: box.offsetHeight }));
+    const measure = () => {
+      const w = box.offsetWidth;
+      const h = box.offsetHeight;
+      setSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
   }, [box]);
@@ -916,7 +944,7 @@ function PlacedTooltip<T>({
     <ChartTooltip
       // The core chart paints the band behind a hovered category in --muted; at full strength the pale
       // chart slots fell under 3:1 against it, so it shows at 40%.
-      cursor={{ fillOpacity: 0.4 }}
+      cursor={TOOLTIP_CURSOR}
       position={position}
       content={content}
     />
@@ -1115,13 +1143,17 @@ export function ChartFrame<T extends object, K extends keyof T>({
   const namesAtEnds = endLabels && !hasRightAxis && !showTopLegend && !marks.some(({ figure }) => figure);
   const names = namesAtEnds ? series.map(({ label }) => label) : [];
   const labelRoom = namesAtEnds ? endLabelRoom(names) : 0;
+  const xCategoryLabels = useMemo(
+    () => (xDomain && !xTicks ? [] : data.map((row) => xFormatter(row[xKey]))),
+    [data, xKey, xFormatter, xDomain, xTicks],
+  );
   // The names are measured as drawn, and again when a font load changes their room: the fallback's widths are not
   // Geist's.
   useRenderWhenFontsLoad(() =>
     [
       namesAtEnds ? endLabelRoom(names) : 0,
       // The categories, where their widths decide how the axis names them or how wide the chart is.
-      ...(xDomain && !xTicks ? [] : data.map((row) => Math.round(textWidth(xFormatter(row[xKey]))))),
+      ...xCategoryLabels.map((label) => Math.round(textWidth(label))),
     ].join(),
   );
   // The plot's height under the card's top margin and the x axis: the names must fit it 14px apart.
@@ -1145,25 +1177,30 @@ export function ChartFrame<T extends object, K extends keyof T>({
     }
   }
   const leftMarks = horizontal ? marks : [...leftSeries, ...leftLines];
-  const config: ChartConfig = Object.fromEntries([
-    ...series.flatMap(({ key, label, color, negativeColor, negativeLabel }) => [
-      [key, { label, color }],
-      ...(negativeColor && negativeLabel ? [[`${key}__negative`, { label: negativeLabel, color: negativeColor }]] : []),
-    ]),
-    ...(lines ?? []).map(({ key, label, color }) => [key, { label, color, icon: lineIcon(color) }]),
-  ]);
-  for (const { key, label, figure } of marks) {
-    if (!figure) continue;
-    config[`${key}__figure`] = {
-      ...config[key],
-      label: (
-        <>
-          {label}
-          <LegendFigure>{figure}</LegendFigure>
-        </>
-      ),
-    };
-  }
+  const config: ChartConfig = useMemo(() => {
+    const entries: ChartConfig = Object.fromEntries([
+      ...series.flatMap(({ key, label, color, negativeColor, negativeLabel }) => [
+        [key, { label, color }],
+        ...(negativeColor && negativeLabel
+          ? [[`${key}__negative`, { label: negativeLabel, color: negativeColor }]]
+          : []),
+      ]),
+      ...(lines ?? []).map(({ key, label, color }) => [key, { label, color, icon: lineIcon(color) }]),
+    ]);
+    for (const { key, label, figure } of [...series, ...(lines ?? [])]) {
+      if (!figure) continue;
+      entries[`${key}__figure`] = {
+        ...entries[key],
+        label: (
+          <>
+            {label}
+            <LegendFigure>{figure}</LegendFigure>
+          </>
+        ),
+      };
+    }
+    return entries;
+  }, [series, lines]);
   const crossesZero = data.some((row) => leftMarks.some(({ key }) => Number(row[key as keyof T]) < 0));
   // A page's fixed range must fit the log axis too, so its ends count as values.
   const values = [...data.flatMap((row) => leftMarks.map(({ key }) => row[key as keyof T])), ...(yDomain ?? [])].filter(
@@ -1222,7 +1259,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
   const tickStep =
     horizontal || xTicks || xTickDetail || xDomain || slot <= 0
       ? 0
-      : Math.max(1, Math.ceil((widest(data.map((row) => xFormatter(row[xKey]))) + 12) / slot));
+      : Math.max(1, Math.ceil((widest(xCategoryLabels) + 12) / slot));
   // One array until the data or the step changes: Recharts takes a new one for new ticks and lays the chart out again.
   const evenTicks = useMemo(
     () =>
@@ -1316,6 +1353,26 @@ export function ChartFrame<T extends object, K extends keyof T>({
   // places it.
   const notePlacedByChart = (line: ChartReferenceLine) =>
     !horizontal && line.x !== undefined && line.label !== undefined && line.labelPosition === undefined;
+  const xAxisTick = useMemo(
+    () => (xTickDetail || xTicks ? fittedTick(data, xKey, xFormatter, xTickDetail, false, slot - 4, nameLines) : TICK),
+    [data, xKey, xFormatter, xTickDetail, xTicks, slot, nameLines],
+  );
+  const tooltipLabelFormatter = useCallback(
+    (_: unknown, payload: readonly { payload?: unknown }[]) => {
+      const row = payload[0]?.payload as T | undefined;
+      return row ? xTooltipFormatter(row[xKey]) : null;
+    },
+    [xTooltipFormatter, xKey],
+  );
+  const tooltipFormatter = useMemo(
+    () => tooltipRow ?? seriesRow(series, formatValue, lines, rightFormatValue),
+    [tooltipRow, series, formatValue, lines, rightFormatValue],
+  );
+  const chartMarginRight = hasRightAxis ? Math.max(8, edges.right - rightRoom) : edges.right;
+  const chartMargin = useMemo(
+    () => ({ top: topMargin, left: 0, right: chartMarginRight }),
+    [topMargin, chartMarginRight],
+  );
   const [crowdedKey, setCrowdedKey] = useState("");
   const [crowdedAnnotationKey, setCrowdedAnnotationKey] = useState("");
   const crowded = crowdedKey ? crowdedKey.split(",").flatMap((index) => referenceLines[Number(index)] ?? []) : [];
@@ -1378,11 +1435,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
                 // Room above the plot for half the top tick label, so that label centres on its gridline.
                 // With names at the line ends, the plot stops short of the card's edge and the names sit in that gutter.
                 // Charts linked by a syncId take the widest room any of them needs on each side (useSharedEdges).
-                margin={{
-                  top: topMargin,
-                  left: 0,
-                  right: hasRightAxis ? Math.max(8, edges.right - rightRoom) : edges.right,
-                }}
+                margin={chartMargin}
               >
                 {!horizontal && hasLeftAxis && !leftTicks && (
                   <AxisWidth tickText={yTickText} titled={yLabel !== undefined} onWidth={setAxisWidth} />
@@ -1441,11 +1494,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
                       axisLine={false}
                       tickMargin={8}
                       tickFormatter={(value: T[K]) => xFormatter(value)}
-                      tick={
-                        xTickDetail || xTicks
-                          ? fittedTick(data, xKey, xFormatter, xTickDetail, false, slot - 4, nameLines)
-                          : TICK
-                      }
+                      tick={xAxisTick}
                       // Recharts' default drops a tick it thinks would collide or overflow; these are the page's own,
                       // each with a second line, or chosen to fit.
                       interval={xTickDetail || drawnTicks ? 0 : undefined}
@@ -1568,11 +1617,8 @@ export function ChartFrame<T extends object, K extends keyof T>({
                   rightExtent={rightExtent}
                   // The heading comes from the hovered row, not Recharts' label,
                   // which is the series name whenever the category is not a string.
-                  labelFormatter={(_, payload) => {
-                    const row = payload[0]?.payload as T | undefined;
-                    return row ? xTooltipFormatter(row[xKey]) : null;
-                  }}
-                  formatter={tooltipRow ?? seriesRow(series, formatValue, lines, rightFormatValue)}
+                  labelFormatter={tooltipLabelFormatter}
+                  formatter={tooltipFormatter}
                 />
                 {!horizontal && periods && periods.length > 0 && (
                   <ShadedPeriods data={data} xKey={xKey} periods={periods} />

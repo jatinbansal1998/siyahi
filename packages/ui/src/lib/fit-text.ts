@@ -16,14 +16,50 @@ const MONO_ADVANCE = 7 / 12;
 
 // Each text's width by its font. The font's name is the same before and after its file arrives, so a width measured
 // before the last load may be the fallback's.
+const MAX_WIDTH_CACHE = 4096;
 const widths = new Map<string, number>();
 let measuredAfter = 0;
 let canvas: CanvasRenderingContext2D | null | undefined;
 
+// Per-microtask cache for root font size and body font family: hundreds of textWidth() calls during a single render
+// or hover loop share one getComputedStyle() read instead of forcing repeated style lookups, while still picking up
+// any dynamic font-size or theme change on the next task/frame.
+let cachedRootFontSize: number | undefined;
+let cachedBodyFontFamily: string | undefined;
+let styleResetScheduled = false;
+
+function scheduleStyleReset() {
+  if (styleResetScheduled) return;
+  styleResetScheduled = true;
+  queueMicrotask(() => {
+    cachedRootFontSize = undefined;
+    cachedBodyFontFamily = undefined;
+    styleResetScheduled = false;
+  });
+}
+
+/** Root font size in pixels (1rem), cached within the current microtask. */
+export function rootFontSize(): number {
+  if (typeof document === "undefined") return 16;
+  if (cachedRootFontSize === undefined) {
+    cachedRootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    scheduleStyleReset();
+  }
+  return cachedRootFontSize;
+}
+
+function bodyFontFamily(): string {
+  if (cachedBodyFontFamily === undefined) {
+    cachedBodyFontFamily = getComputedStyle(document.body).fontFamily;
+    scheduleStyleReset();
+  }
+  return cachedBodyFontFamily;
+}
+
 /** text-xs in pixels, as the page sets it. */
 export function textXs(): number {
   if (typeof document === "undefined") return 12;
-  return (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) * 0.75;
+  return rootFontSize() * 0.75;
 }
 
 /** A label's width in pixels, as the browser draws it: San Francisco on an Apple device, Geist elsewhere. */
@@ -32,16 +68,23 @@ export function textWidth(text: string, { face = "page", size = textXs(), weight
     canvas = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
   }
   if (face === "mono" || !canvas) return text.length * size * MONO_ADVANCE;
-  if (fontLoads() !== measuredAfter) {
+  const loads = fontLoads();
+  if (loads !== measuredAfter) {
     widths.clear();
-    measuredAfter = fontLoads();
+    measuredAfter = loads;
+    cachedRootFontSize = undefined;
+    cachedBodyFontFamily = undefined;
   }
-  const font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily}`;
+  const font = `${weight} ${size}px ${bodyFontFamily()}`;
   const id = `${font}\n${text}`;
   let width = widths.get(id);
   if (width === undefined) {
     canvas.font = font;
     width = canvas.measureText(text).width;
+    if (widths.size >= MAX_WIDTH_CACHE) {
+      const oldest = widths.keys().next().value;
+      if (oldest !== undefined) widths.delete(oldest);
+    }
     widths.set(id, width);
   }
   return width;
@@ -72,7 +115,17 @@ export const valueAxisWidth = (labels: readonly string[], titled: boolean): numb
 /** The label, cut with an ellipsis when it would draw wider than `width` pixels. */
 export function fit(text: string, width: number, type?: TextType): string {
   if (textWidth(text, type) <= width) return text;
-  let end = text.length - 1;
-  while (end > 1 && textWidth(`${text.slice(0, end).trimEnd()}…`, type) > width) end--;
-  return `${text.slice(0, Math.max(end, 1)).trimEnd()}…`;
+  let low = 1;
+  let high = text.length - 1;
+  let best = 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (textWidth(`${text.slice(0, mid).trimEnd()}…`, type) <= width) {
+      best = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return `${text.slice(0, best).trimEnd()}…`;
 }

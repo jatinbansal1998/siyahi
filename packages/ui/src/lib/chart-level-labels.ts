@@ -73,34 +73,34 @@ export class ChartLevelLabels implements ISeriesPrimitive<Time> {
   private drawn(width: number): [number, number, number, number][] {
     const timeScale = this.chart?.timeScale();
     if (!timeScale) return [];
-    return this.series
-      .filter((series) => series.options().visible !== false)
-      .flatMap((series) => {
-        const segments: [number, number, number, number][] = [];
-        let last: [number, number] | undefined;
-        for (const item of series.data()) {
-          const [high, low] =
-            "high" in item
-              ? [item.high, item.low]
-              : "value" in item
-                ? [item.value, item.value]
-                : [undefined, undefined];
-          const x = high === undefined ? null : timeScale.timeToCoordinate(item.time);
-          if (high === undefined || low === undefined || x === null) {
-            last = undefined;
-            continue;
-          }
-          const top = series.priceToCoordinate(high);
-          const bottom = series.priceToCoordinate(low);
-          if (top === null || bottom === null) continue;
-          if (x >= -EDGE && x <= width + EDGE) {
-            segments.push([x, top, x, bottom]);
-            if (last) segments.push([last[0], last[1], x, top]);
-          }
-          last = [x, top];
+    const visible = timeScale.getVisibleLogicalRange();
+    const segments: [number, number, number, number][] = [];
+    for (const series of this.series) {
+      if (series.options().visible === false) continue;
+      const all = series.data();
+      const start = visible ? Math.max(0, Math.floor(visible.from) - 2) : 0;
+      const end = visible ? Math.min(all.length - 1, Math.ceil(visible.to) + 2) : all.length - 1;
+      let last: [number, number] | undefined;
+      for (let i = start; i <= end; i += 1) {
+        const item = all[i]!;
+        const [high, low] =
+          "high" in item ? [item.high, item.low] : "value" in item ? [item.value, item.value] : [undefined, undefined];
+        const x = high === undefined ? null : timeScale.timeToCoordinate(item.time);
+        if (high === undefined || low === undefined || x === null) {
+          last = undefined;
+          continue;
         }
-        return segments;
-      });
+        const top = series.priceToCoordinate(high);
+        const bottom = series.priceToCoordinate(low);
+        if (top === null || bottom === null) continue;
+        if (x >= -EDGE && x <= width + EDGE) {
+          segments.push([x, top, x, bottom]);
+          if (last) segments.push([last[0], last[1], x, top]);
+        }
+        last = [x, top];
+      }
+    }
+    return segments;
   }
 
   private draw({

@@ -207,11 +207,24 @@ export function WaterfallChartCard({
   ...props
 }: WaterfallChartCardProps) {
   const locale = useLocale();
-  const levels = (props.referenceLines ?? []).flatMap(({ y }) => (y === undefined ? [] : [y]));
-  const cut = yFrom === undefined ? undefined : cutAxis(steps, yFrom, levels);
+  const levels = useMemo(
+    () => (props.referenceLines ?? []).flatMap(({ y }) => (y === undefined ? [] : [y])),
+    [props.referenceLines],
+  );
+  const cut = useMemo(() => (yFrom === undefined ? undefined : cutAxis(steps, yFrom, levels)), [steps, yFrom, levels]);
   const bars = useMemo(() => waterfallBars(steps, cut?.foot), [steps, cut?.foot]);
-  const format = props.valueFormatter ?? stepFigures(steps, locale);
-  const names = new Map(bars.map((bar) => [bar.key, bar.label]));
+  const format = useMemo(
+    () => props.valueFormatter ?? stepFigures(steps, locale),
+    [props.valueFormatter, steps, locale],
+  );
+  const names = useMemo(() => new Map(bars.map((bar) => [bar.key, bar.label])), [bars]);
+  const xFormatter = useMemo(() => (key: string) => names.get(key) ?? key, [names]);
+  const series = useMemo(() => [{ key: "level" as const, label: labels.total, color: COLOR.total }], [labels.total]);
+  const cutAbove = cut === undefined ? undefined : cut.foot > 0;
+  const barShape = useMemo(
+    () => levelShape(horizontal, cutAbove === undefined ? undefined : { above: cutAbove }),
+    [horizontal, cutAbove],
+  );
   const unknown = unknownStep(steps);
   return (
     <ChartFrame
@@ -231,8 +244,8 @@ export function WaterfallChartCard({
       yTicks={cut?.ticks}
       data={bars}
       xKey="key"
-      xFormatter={(key) => names.get(key) ?? key}
-      series={[{ key: "level", label: labels.total, color: COLOR.total }]}
+      xFormatter={xFormatter}
+      series={series}
       legend={<Legend labels={labels} cut={cut !== undefined} />}
       tooltipRow={(_value, _name, item) => {
         const bar = item.payload as WaterfallBar;
@@ -274,7 +287,7 @@ export function WaterfallChartCard({
         name={labels.total}
         maxBarSize={horizontal ? 24 : 48}
         isAnimationActive={false}
-        shape={levelShape(horizontal, cut && { above: cut.foot > 0 })}
+        shape={barShape}
       >
         {bars.map((bar) => (
           <Cell key={bar.key} fill={fill(bar.kind)} stroke={COLOR[bar.kind]} strokeWidth={1} />

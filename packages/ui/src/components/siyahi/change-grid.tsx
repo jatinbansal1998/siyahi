@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@siyahi/ui/components/ui/table";
-import { signed, signOf, useFormat } from "@siyahi/ui/lib/format";
+import { signedParts, useFormat } from "@siyahi/ui/lib/format";
 import { heat } from "@siyahi/ui/lib/heat";
 import type { Tone } from "@siyahi/ui/lib/tone";
 
@@ -86,10 +86,6 @@ interface SortState {
 const known = (value: number | null | undefined): number | null =>
   value != null && Number.isFinite(value) ? value : null;
 
-/** The largest change by size, 0 where there is none. */
-const largest = (values: readonly (number | null | undefined)[]): number =>
-  Math.max(0, ...values.map((value) => Math.abs(known(value) ?? 0)));
-
 /**
  * Unpin the sticky first column when it exceeds 45% of the scroll container's width, leaving a margin under
  * `siyahi-shots`'s 50% frozen-column bar so long row labels scroll freely on phones while short labels stay put.
@@ -140,13 +136,14 @@ export function ChangeGrid({
     const table = tableRef.current;
     const container = table?.parentElement;
     if (!table || !container) return;
+    let cancelled = false;
     const measure = () => {
+      if (cancelled) return;
       const containerWidth = container.clientWidth;
       if (containerWidth <= 0) return;
-      let widest = 0;
-      for (const cell of table.querySelectorAll<HTMLElement>("tr > th:first-child")) {
-        widest = Math.max(widest, cell.getBoundingClientRect().width);
-      }
+      // Column 0 shares one resolved width across every row, so one cell read replaces an O(rows) DOM scan.
+      const firstCell = table.querySelector<HTMLElement>("tr > th:first-child");
+      const widest = firstCell ? firstCell.getBoundingClientRect().width : 0;
       setPinned(widest <= containerWidth * MAX_PINNED_SHARE);
     };
     measure();
@@ -155,7 +152,10 @@ export function ChangeGrid({
     observer.observe(container);
     observer.observe(table);
     void document.fonts?.ready.then(measure);
-    return () => observer.disconnect();
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
   }, []);
 
   const activeSort =
@@ -183,19 +183,32 @@ export function ChangeGrid({
     });
   };
 
-  const gridLargest = largest(rows.flatMap(({ values }) => values));
-  const columnLargest = columns.map((_, index) => largest(rows.map(({ values }) => values[index])));
+  const { gridLargest, columnLargest } = useMemo(() => {
+    let grid = 0;
+    const perCol = Array.from({ length: columns.length }, () => 0);
+    for (const row of rows) {
+      for (let i = 0; i < columns.length; i += 1) {
+        const num = known(row.values[i]);
+        if (num === null) continue;
+        const abs = Math.abs(num);
+        if (abs > grid) grid = abs;
+        if (abs > perCol[i]!) perCol[i] = abs;
+      }
+    }
+    return { gridLargest: grid, columnLargest: perCol };
+  }, [rows, columns.length]);
   /** The change that takes the deepest tint among a column's cells, and sets an amount's unit there. */
   const deepestFor = (key: SortKey) =>
     known(range) ?? (scale === "column" && key !== "total" ? (columnLargest[key] ?? gridLargest) : gridLargest);
   const sizeFor = (key: SortKey) =>
     valueFormatter ?? (format === "money" ? (value: number) => f.moneyCompact(value, deepestFor(key)) : f.pct);
-  const write = (value: number | null, key: SortKey) => (value === null ? "—" : signed(value, sizeFor(key)));
-  const tint = (value: number | null, key: SortKey) => {
+  const formatCell = (value: number | null, key: SortKey): { text: string; bg: string } => {
     const deepest = deepestFor(key);
-    if (value === null || signOf(value, sizeFor(key)) === 0) return heat(0, deepest);
-    return heat(rise === "bad" ? -value : value, deepest);
+    if (value === null) return { text: "—", bg: heat(0, deepest) };
+    const { sign, text } = signedParts(value, sizeFor(key));
+    return { text, bg: sign === 0 ? heat(0, deepest) : heat(rise === "bad" ? -value : value, deepest) };
   };
+  const write = (value: number | null, key: SortKey) => (value === null ? "—" : signedParts(value, sizeFor(key)).text);
   const allRows = [...(headerRows ?? []), ...rows, footer];
   const totals = allRows.some((row) => row?.total !== undefined);
   const hasStatus = allRows.some((row) => row?.status !== undefined);
@@ -279,14 +292,15 @@ export function ChangeGrid({
             {hasStatus && statusCell(row.status)}
             {columns.map((column, index) => {
               const value = known(row.values[index]);
+              const cell = formatCell(value, index);
               return (
                 <TableCell
                   key={column}
                   data-slot="change-grid-cell"
                   className={cn("rounded-sm text-right tabular-nums", value === null && "text-muted-foreground")}
-                  style={{ backgroundColor: tint(value, index) }}
+                  style={{ backgroundColor: cell.bg }}
                 >
-                  {write(value, index)}
+                  {cell.text}
                 </TableCell>
               );
             })}

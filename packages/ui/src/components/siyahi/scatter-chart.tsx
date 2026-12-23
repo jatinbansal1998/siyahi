@@ -1,5 +1,6 @@
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -56,7 +57,7 @@ import {
 } from "@siyahi/ui/lib/scatter";
 import type { Tone } from "@siyahi/ui/lib/tone";
 import { fitsLog, ticksFor, type AxisScale } from "@siyahi/ui/lib/ticks";
-import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
+import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 import { fittedChartHeight } from "@siyahi/ui/lib/chart-series";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
 
@@ -246,6 +247,8 @@ export function ScatterChartCard<T extends ScatterPoint>({
   useEffect(() => {
     const key = keyed.current;
     if (key === null) return;
+    const current = plotRef.current?.querySelector<SVGElement>(`[data-key="${CSS.escape(key)}"]`);
+    if (current && document.activeElement === current) return;
     const frame = requestAnimationFrame(() => {
       const dot = plotRef.current?.querySelector<SVGElement>(`[data-key="${CSS.escape(key)}"]`);
       if (dot && document.activeElement !== dot) dot.focus();
@@ -276,6 +279,8 @@ export function ScatterChartCard<T extends ScatterPoint>({
       .map((name) => (name ? measure(name) : 0))
       .join();
   });
+  // Invalidate memoized label layers when a late webfont arrives or root font size changes, while skipping hover renders.
+  const fontVersion = `${fontLoads()}:${textXs()}`;
   const [unnamedKeys, setUnnamedKeys] = useState("");
   const unnamed = unnamedKeys ? unnamedKeys.split("\n").flatMap((key) => byKey.get(key) ?? []) : [];
   const trails = useMemo(() => new Map(drawn.map((p) => [keyOf(p), trailSteps(p)])), [drawn]);
@@ -322,20 +327,37 @@ export function ScatterChartCard<T extends ScatterPoint>({
   const splitY = split?.y;
   // The axes reach the split and every trail step even when every head sits on one side.
   const xRange = useMemo(() => {
-    const xs = [...drawn.map((p) => p.x), ...allTrailPoints.map((p) => p.x), ...(splitX === undefined ? [] : [splitX])];
-    return { min: Math.min(...xs), max: Math.max(...xs) };
+    let min = splitX ?? Infinity;
+    let max = splitX ?? -Infinity;
+    for (const p of drawn) {
+      if (p.x < min) min = p.x;
+      if (p.x > max) max = p.x;
+    }
+    for (const p of allTrailPoints) {
+      if (p.x < min) min = p.x;
+      if (p.x > max) max = p.x;
+    }
+    return { min, max };
   }, [drawn, allTrailPoints, splitX]);
   const yRange = useMemo(() => {
-    const ys = [
-      ...drawn.map((p) => p.y ?? 0),
-      ...allTrailPoints.map((p) => p.y),
-      ...(splitY === undefined ? [] : [splitY]),
-    ];
-    return {
-      min: Math.min(...ys),
-      max: Math.max(...ys),
-      crossesZero: ys.some((y) => y < 0) && ys.some((y) => y > 0),
-    };
+    let min = splitY ?? Infinity;
+    let max = splitY ?? -Infinity;
+    let hasNeg = (splitY ?? 0) < 0;
+    let hasPos = (splitY ?? 0) > 0;
+    for (const p of drawn) {
+      const y = p.y ?? 0;
+      if (y < min) min = y;
+      if (y > max) max = y;
+      if (y < 0) hasNeg = true;
+      else if (y > 0) hasPos = true;
+    }
+    for (const p of allTrailPoints) {
+      if (p.y < min) min = p.y;
+      if (p.y > max) max = p.y;
+      if (p.y < 0) hasNeg = true;
+      else if (p.y > 0) hasPos = true;
+    }
+    return { min, max, crossesZero: hasNeg && hasPos };
   }, [drawn, allTrailPoints, splitY]);
   // Room past the data for the largest dot, and above or below it for the corner names, so no dot reaches a name.
   const reach = sized ? MAX_RADIUS + RING : 0;
@@ -478,20 +500,41 @@ export function ScatterChartCard<T extends ScatterPoint>({
     },
     [onSelect, onSelectTrailPoint],
   );
-  const selectTrailStep = (selection: HoveredTrail<T>) => {
-    const key = keyOf(selection.point);
-    const same = selectedTrail?.key === key && selectedTrail.index === selection.index;
-    if (same) {
-      setSelectedTrailState(null);
-      setHoveredTrailState(null);
-      onSelectTrailPoint?.(null);
-      return;
-    }
-    setSelectedTrailState({ sig: dataSignature, key, index: selection.index });
-    // Fire onSelect before onSelectTrailPoint so consumers that reset trail selection in onSelect keep this step.
-    onSelect?.(selection.point);
-    onSelectTrailPoint?.({ point: selection.point, step: selection.step, index: selection.index });
-  };
+  const selectedTrailKey = selectedTrail?.key ?? null;
+  const selectedTrailIndex = selectedTrail?.index ?? -1;
+  const selectTrailStep = useCallback(
+    (selection: HoveredTrail<T>) => {
+      const key = keyOf(selection.point);
+      const same = selectedTrailKey === key && selectedTrailIndex === selection.index;
+      if (same) {
+        setSelectedTrailState(null);
+        setHoveredTrailState(null);
+        onSelectTrailPoint?.(null);
+        return;
+      }
+      setSelectedTrailState({ sig: dataSignature, key, index: selection.index });
+      // Fire onSelect before onSelectTrailPoint so consumers that reset trail selection in onSelect keep this step.
+      onSelect?.(selection.point);
+      onSelectTrailPoint?.({ point: selection.point, step: selection.step, index: selection.index });
+    },
+    [selectedTrailKey, selectedTrailIndex, dataSignature, onSelect, onSelectTrailPoint],
+  );
+  const onHoverStepEnter = useCallback(
+    (target: HoveredTrail<T>) => {
+      setHovered(null);
+      setHoveredTrailState({ sig: dataSignature, ...target });
+    },
+    [dataSignature],
+  );
+  const onHoverStepLeave = useCallback((key: string, index: number) => {
+    setHoveredTrailState((prev) => (prev && keyOf(prev.point) === key && prev.index === index ? null : prev));
+  }, []);
+  const activeTrailKey = hoveredTrail ? keyOf(hoveredTrail.point) : (selectedTrail?.key ?? null);
+  const activeTrailIndex = hoveredTrail ? hoveredTrail.index : (selectedTrail?.index ?? -1);
+  const activeTrail = useMemo(
+    () => (activeTrailKey !== null ? { key: activeTrailKey, index: activeTrailIndex } : null),
+    [activeTrailKey, activeTrailIndex],
+  );
   const rows = useCallback(
     (p: T): readonly ScatterDetail[] => {
       if (details) return details(p);
@@ -509,6 +552,8 @@ export function ScatterChartCard<T extends ScatterPoint>({
     },
     [details, trails, xLabel, formatX, yLabel, formatY, sizeLabel, formatSize],
   );
+  const pointTooltipElement = useMemo(() => <PointTooltip details={rows} />, [rows]);
+  const tooltipContent = hoveredTrail ? EMPTY_TOOLTIP : pointTooltipElement;
   const first = order[0];
   const focusKey = order.some((p) => keyOf(p) === focusedKey)
     ? focusedKey
@@ -658,7 +703,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
                     {split.tones && <QuadrantWashes quadrants={split} />}
                     <ReferenceLine x={split.x} stroke="var(--muted-foreground)" strokeDasharray="4 4" />
                     <ReferenceLine y={split.y} stroke="var(--muted-foreground)" strokeDasharray="4 4" />
-                    <QuadrantNames quadrants={split} />
+                    <QuadrantNames quadrants={split} fontVersion={fontVersion} />
                   </>
                 ) : (
                   crossesZero && <ReferenceLine y={0} stroke="var(--border)" />
@@ -669,30 +714,17 @@ export function ScatterChartCard<T extends ScatterPoint>({
                     trails={trails}
                     split={split}
                     activeKey={activeKey}
-                    activeTrail={
-                      hoveredTrail ? { key: keyOf(hoveredTrail.point), index: hoveredTrail.index } : selectedTrail
-                    }
+                    activeTrail={activeTrail}
                     xLabel={xLabel}
                     yLabel={yLabel}
                     formatX={formatX}
                     formatY={formatY}
-                    onHoverStepEnter={(target) => {
-                      setHovered(null);
-                      setHoveredTrailState({ sig: dataSignature, ...target });
-                    }}
-                    onHoverStepLeave={(key, index) => {
-                      setHoveredTrailState((prev) =>
-                        prev && keyOf(prev.point) === key && prev.index === index ? null : prev,
-                      );
-                    }}
+                    onHoverStepEnter={onHoverStepEnter}
+                    onHoverStepLeave={onHoverStepLeave}
                     onSelectStep={selectTrailStep}
                   />
                 )}
-                <Tooltip
-                  cursor={false}
-                  isAnimationActive={false}
-                  content={hoveredTrail ? () => null : <PointTooltip details={rows} />}
-                />
+                <Tooltip cursor={false} isAnimationActive={false} content={tooltipContent} />
                 <Scatter data={painted} fill="var(--chart-1)" isAnimationActive={false} shape={DOT_SHAPE} />
                 <PointLabels
                   points={drawn}
@@ -701,6 +733,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
                   radiusOf={radiusOf}
                   quadrants={split}
                   onUnnamed={setUnnamedKeys}
+                  fontVersion={fontVersion}
                 />
               </ScatterChart>
             </ChartContainer>
@@ -841,6 +874,7 @@ const MAX_WRITTEN = 12;
 // Constant element so <Scatter>'s shape prop stays reference-equal across hover/selection renders and Recharts does not
 // bump animationId and remount every <circle> under the pointer (which drops mouseleave in Safari).
 const DOT_SHAPE = <Dot />;
+const EMPTY_TOOLTIP = () => null;
 
 /** The labels' type: text-xs at a medium weight, measured in the page's face. */
 function labelType(): LabelType {
@@ -858,7 +892,7 @@ function useSplit(quadrants: ScatterQuadrants | undefined) {
 }
 
 /** Subtle surface washes behind the grid for each quadrant that specifies a tone. */
-function QuadrantWashes({ quadrants }: { quadrants: ScatterQuadrants }) {
+const QuadrantWashes = memo(function QuadrantWashes({ quadrants }: { quadrants: ScatterQuadrants }) {
   const plot = usePlotArea();
   const split = useSplit(quadrants);
   if (!plot || !quadrants.tones) return null;
@@ -883,7 +917,7 @@ function QuadrantWashes({ quadrants }: { quadrants: ScatterQuadrants }) {
       </g>
     </ZIndexLayer>
   );
-}
+});
 
 /** Tooltip anchored inside the plot when hovering or tapping an individual trail stop. */
 function TrailStepTooltip<T extends ScatterPoint>({
@@ -1092,7 +1126,14 @@ function PointTrails<T extends ScatterPoint>({
 }
 
 /** The quadrants' names, muted, in the plot's corners. */
-function QuadrantNames({ quadrants }: { quadrants: ScatterQuadrants }) {
+const QuadrantNames = memo(function QuadrantNames({
+  quadrants,
+  fontVersion,
+}: {
+  quadrants: ScatterQuadrants;
+  fontVersion: string;
+}) {
+  void fontVersion;
   const plot = usePlotArea();
   const split = useSplit(quadrants);
   if (!plot) return null;
@@ -1120,15 +1161,16 @@ function QuadrantNames({ quadrants }: { quadrants: ScatterQuadrants }) {
       </g>
     </ZIndexLayer>
   );
-}
+});
 
-function PointLabels({
+const PointLabels = memo(function PointLabels({
   points,
   trails,
   limit,
   radiusOf,
   quadrants,
   onUnnamed,
+  fontVersion,
 }: {
   points: readonly ScatterPoint[];
   trails: ReadonlyMap<string, ScatterTrailStep[]>;
@@ -1137,7 +1179,9 @@ function PointLabels({
   quadrants: ScatterQuadrants | undefined;
   /** The keys of the points left with no name, joined by newlines, each time they change. */
   onUnnamed: (keys: string) => void;
+  fontVersion: string;
 }) {
+  void fontVersion;
   const x = useXAxisScale();
   const y = useYAxisScale();
   const plot = usePlotArea();
@@ -1199,4 +1243,4 @@ function PointLabels({
       </g>
     </ZIndexLayer>
   );
-}
+});

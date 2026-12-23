@@ -19,6 +19,7 @@
 // label truncates before the figure does.
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
+// Siyahi edit: compute max and total in a single memoized pass without spreading into Math.max.
 import * as React from "react"
 
 import { cn } from "@siyahi/ui/lib/utils"
@@ -75,8 +76,15 @@ function BarList({
     const sorted = [...data].sort((a, b) => a.value - b.value)
     return sortOrder === "descending" ? sorted.reverse() : sorted
   }, [data, sortOrder])
-  const max = scale ?? Math.max(...items.map((item) => item.value), 0)
-  const total = items.reduce((sum, item) => sum + item.value, 0)
+  const { max, total } = React.useMemo(() => {
+    let highest = 0
+    let sum = 0
+    for (const item of items) {
+      if (item.value > highest) highest = item.value
+      sum += item.value
+    }
+    return { max: scale ?? highest, total: sum }
+  }, [items, scale])
 
   return (
     <div

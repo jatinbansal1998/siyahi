@@ -33,6 +33,8 @@
 // market was shut has none.
 // Siyahi edit: cells and legend swatches are square (blockRadius 0, was 2), as every
 // box is; a signed loss day stays round, since its shape carries the sign.
+// Siyahi edit: stabilize weekdays/labels memos, separate month-label computation from resize,
+// throttle MonthTicks horizontal scroll via requestAnimationFrame, and skip ResizeObserver when blockSize is fixed.
 import type { Locale, Day as WeekDay } from "date-fns";
 import {
   differenceInCalendarDays,
@@ -451,16 +453,27 @@ const nameYear = (ticks: MonthLabel[], weeks: Week[]): MonthLabel[] => {
   return day ? [{ ...first, label: `${first.label} ${getYear(parseISO(day.date))}` }, ...ticks.slice(1)] : ticks;
 };
 
-/** How far the strip is scrolled, kept in a leaf so a scroll redraws the ticks and not every day. */
+/** How far the strip is scrolled, throttled to animation frames so 120Hz scrolling only updates once per frame. */
 const useScrollLeft = (scroller: RefObject<HTMLElement | null>): number => {
   const [left, setLeft] = useState(0);
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    const onScroll = () => setLeft(element.scrollLeft);
-    onScroll();
+    let frame = 0;
+    const sync = () => {
+      frame = 0;
+      const next = Math.round(element.scrollLeft);
+      setLeft((prev) => (prev === next ? prev : next));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(sync);
+    };
+    sync();
     element.addEventListener("scroll", onScroll, { passive: true });
-    return () => element.removeEventListener("scroll", onScroll);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      element.removeEventListener("scroll", onScroll);
+    };
   }, [scroller]);
   return left;
 };
@@ -584,18 +597,23 @@ export const CalendarHeatmap = ({
   ...props
 }: CalendarHeatmapProps) => {
   const levels = Math.max(1, levelsProp);
-  const [rootRef, rootWidth] = useElementWidth<HTMLDivElement>();
+  const [rootRef, rootWidth] = useElementWidth<HTMLDivElement>(blockSizeProp === undefined);
+  const weekdaysKey = weekdays ? weekdays.join(",") : "";
+  const weekdaySet = useMemo(
+    () => (weekdaysKey ? new Set(weekdaysKey.split(",").map(Number) as WeekDay[]) : null),
+    [weekdaysKey],
+  );
   const rows = useMemo(
     () =>
       Array.from({ length: 7 }, (_, i) => ((weekStart + i) % 7) as WeekDay).filter(
-        (day) => !weekdays || weekdays.includes(day),
+        (day) => !weekdaySet || weekdaySet.has(day),
       ),
-    [weekStart, weekdays],
+    [weekStart, weekdaySet],
   );
   // A day that is not drawn sets no scale and counts in no total.
   const shown = useMemo(
-    () => (weekdays ? data.filter(({ date }) => weekdays.includes(getDay(parseISO(date)) as WeekDay)) : data),
-    [data, weekdays],
+    () => (weekdaySet ? data.filter(({ date }) => weekdaySet.has(getDay(parseISO(date)) as WeekDay)) : data),
+    [data, weekdaySet],
   );
 
   const dataWithLevels = useMemo((): ActivityWithLevel[] => {
@@ -629,32 +647,62 @@ export const CalendarHeatmap = ({
   const signedRange = useMemo(() => {
     if (!signed) return null;
     if (range !== undefined && Number.isFinite(range) && range > 0) return range;
-    return Math.max(0, ...shown.map((d) => (Number.isFinite(d.value) ? Math.abs(d.value) : 0)));
+    let max = 0;
+    for (const d of shown) {
+      if (Number.isFinite(d.value)) {
+        const abs = Math.abs(d.value);
+        if (abs > max) max = abs;
+      }
+    }
+    return max;
   }, [signed, range, shown]);
 
+  const defaultMonthLabels = useMemo(() => generateMonthLabels(locale), [locale]);
+  const defaultWeekdayLabels = useMemo(() => generateWeekdayLabels(locale), [locale]);
+  const labelMonthsKey = labelsProp?.months?.join("\0");
+  const labelWeekdaysKey = labelsProp?.weekdays?.join("\0");
+  const labelStat = labelsProp?.stat;
+  const labelCell = labelsProp?.cellLabel;
+  const labelHeatmap = labelsProp?.heatmapLabel;
+  const labelLegend = labelsProp?.legendLabel;
+  const labelLegendLevel = labelsProp?.legendLevelLabel;
   const labels = useMemo(
     () => ({
-      months: generateMonthLabels(locale),
-      weekdays: generateWeekdayLabels(locale),
-      cellLabel: "{{date}}: {{value}} contributions",
-      heatmapLabel: "Contribution heatmap for {{year}}",
-      legendLabel: "Activity intensity legend",
-      legendLevelLabel: "{{level}} contributions",
-      ...labelsProp,
+      months: labelsProp?.months ?? defaultMonthLabels,
+      weekdays: labelsProp?.weekdays ?? defaultWeekdayLabels,
+      stat: labelStat,
+      cellLabel: labelCell ?? "{{date}}: {{value}} contributions",
+      heatmapLabel: labelHeatmap ?? "Contribution heatmap for {{year}}",
+      legendLabel: labelLegend ?? "Activity intensity legend",
+      legendLevelLabel: labelLegendLevel ?? "{{level}} contributions",
     }),
-    [locale, labelsProp],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by content strings so inline `labels={{ ... }}` stays stable across hover/click renders
+    [
+      defaultMonthLabels,
+      defaultWeekdayLabels,
+      labelMonthsKey,
+      labelWeekdaysKey,
+      labelStat,
+      labelCell,
+      labelHeatmap,
+      labelLegend,
+      labelLegendLevel,
+    ],
   );
   const labelHeight = fontSize + LABEL_MARGIN;
 
-  const year =
-    data.length > 0
-      ? getYear(parseISO(data[0].date))
-      : new Date().getFullYear();
+  const year = useMemo(
+    () => (data.length > 0 ? getYear(parseISO(data[0].date)) : new Date().getFullYear()),
+    [data],
+  );
 
-  const totalCount =
-    typeof totalCountProp === "number"
-      ? totalCountProp
-      : dataWithLevels.reduce((sum, activity) => sum + activity.value, 0);
+  const totalCount = useMemo(
+    () =>
+      typeof totalCountProp === "number"
+        ? totalCountProp
+        : dataWithLevels.reduce((sum, activity) => sum + activity.value, 0),
+    [totalCountProp, dataWithLevels],
+  );
 
   const fitted =
     (rootWidth - WEEKDAY_LABEL_WIDTH - STROKE_PADDING * 2 + blockMargin) /
@@ -912,34 +960,34 @@ export const CalendarHeatmapBody = ({
   const weekdayLabelWidth = hideWeekdayLabels ? 0 : WEEKDAY_LABEL_WIDTH;
   const strokePadding = STROKE_PADDING;
 
-  const rowData = useMemo(() => {
-    return yearRows.map((yearRow) => {
-      const width =
-        yearRow.weeks.length * (blockWidth + blockMargin) - blockMargin;
-      const height = labelHeight + (blockSize + blockMargin) * rows.length - blockMargin;
-      const monthLabels = getMonthLabels(yearRow.weeks, labels.months, continuousMonths);
-      const yearTotalCount = yearRow.weeks
-        .flat()
-        .reduce((sum, activity) => sum + (activity?.value ?? 0), 0);
+  // Split data-derived month labels & totals from size-derived dimensions so window resizes never re-parse ISO dates.
+  const rowMeta = useMemo(
+    () =>
+      yearRows.map((yearRow) => {
+        let yearTotalCount = 0;
+        for (const week of yearRow.weeks) {
+          for (const activity of week) {
+            if (activity) yearTotalCount += activity.value;
+          }
+        }
+        return {
+          yearRow,
+          monthLabels: getMonthLabels(yearRow.weeks, labels.months, continuousMonths),
+          yearTotalCount,
+        };
+      }),
+    [yearRows, labels.months, continuousMonths],
+  );
 
-      return {
-        yearRow,
-        width,
-        height,
-        monthLabels,
-        yearTotalCount,
-      };
-    });
-  }, [
-    yearRows,
-    blockSize,
-    blockWidth,
-    blockMargin,
-    labelHeight,
-    labels.months,
-    continuousMonths,
-    rows,
-  ]);
+  const rowData = useMemo(
+    () =>
+      rowMeta.map((entry) => ({
+        ...entry,
+        width: entry.yearRow.weeks.length * (blockWidth + blockMargin) - blockMargin,
+        height: labelHeight + (blockSize + blockMargin) * rows.length - blockMargin,
+      })),
+    [rowMeta, blockSize, blockWidth, blockMargin, labelHeight, rows.length],
+  );
 
   const maxWidth = Math.max(...rowData.map((r) => r.width));
   const totalWidth = weekdayLabelWidth + maxWidth + strokePadding * 2;

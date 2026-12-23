@@ -4,6 +4,7 @@
 // Copied: 2026-10-20, sha256 c16d04f3dbb792defdc82b386fb3961af6c6fd70858a980dcb93223260cb03b7
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
+// Siyahi edit: skip per-column option generation work when precomputedOptions is already supplied.
 import * as React from "react"
 import {
   TableFacetedFilter,
@@ -14,7 +15,7 @@ import {
 import { useDataTable } from "../core/data-table-context"
 import type { DataTableInstance, Option } from "../types"
 import { useDerivedColumnTitle } from "../hooks/use-derived-column-title"
-import { useGeneratedOptionsForColumn } from "../hooks/use-generated-options"
+import { useGeneratedOptions } from "../hooks/use-generated-options"
 import { buildFacetedOptions } from "../lib/build-faceted-options"
 
 import type { RowData } from "@tanstack/react-table"
@@ -100,6 +101,8 @@ interface UseFacetedOptionsArgs<TData extends RowData> {
 // Resolves option list in priority order: 1) caller `options`, 2) meta-aware
 // generator (select/multiSelect), 3) data-derived fallback. Memo gates it so
 // we don't walk rows twice.
+const EMPTY_INCLUDE: string[] = []
+
 function useFacetedOptions<TData extends RowData>({
   table,
   accessorKey,
@@ -117,17 +120,18 @@ function useFacetedOptions<TData extends RowData>({
   // how we detect "fall back to data-derived options."
   const metaGenerated = precomputedOptions?.[accessorKey] ?? []
   const needsFallbackGeneration = !precomputedOptions
-  const perColumnGenerated = useGeneratedOptionsForColumn(
-    table,
-    needsFallbackGeneration ? accessorKey : "__noop__",
-    {
-      showCounts,
-      dynamicCounts,
-      limitToFilteredRows,
-    },
+  const includeColumns = React.useMemo(
+    () => (needsFallbackGeneration ? [accessorKey] : EMPTY_INCLUDE),
+    [needsFallbackGeneration, accessorKey],
   )
+  const perColumnGeneratedMap = useGeneratedOptions(table, {
+    showCounts,
+    dynamicCounts,
+    limitToFilteredRows,
+    includeColumns,
+  })
   const resolvedMetaGenerated = needsFallbackGeneration
-    ? perColumnGenerated
+    ? (perColumnGeneratedMap[accessorKey] ?? [])
     : metaGenerated
 
   // Pull state slices for memo reactivity.

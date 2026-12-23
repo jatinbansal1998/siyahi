@@ -30,6 +30,7 @@
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
 // Siyahi edit: bars and legend swatches are square (blockRadius 0, was 2), as every box is.
+// Siyahi edit: hoist default statusValues and disable ResizeObserver when blockAspectRatio is fixed.
 import type { Locale } from "date-fns";
 import { format } from "date-fns";
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
@@ -192,6 +193,7 @@ const blockPaint = (value: StatusValue, degradedId: string, colors?: StatusColor
     : { fill: isHollow(value, colors) ? "transparent" : resolveColor(value, colors) };
 
 const EMPTY_STYLE: CSSProperties = {};
+const DEFAULT_STATUS_VALUES = [0, 1, 2, 3];
 const PADDING = 3;
 const LEGEND_SWATCH = 10;
 const MIN_FITTED_BAR = 2;
@@ -274,14 +276,15 @@ export const StatusHeatmap = ({
   labels: labelsProp,
   fontSize = 14,
   emptyState,
-  statusValues = [0, 1, 2, 3],
+  statusValues = DEFAULT_STATUS_VALUES,
   healthyValue = 3,
   style = EMPTY_STYLE,
   className,
   children,
   ...props
 }: StatusHeatmapProps) => {
-  const [rootRef, rootWidth] = useElementWidth<HTMLDivElement>();
+  const fits = blockAspectRatioProp === undefined;
+  const [rootRef, rootWidth] = useElementWidth<HTMLDivElement>(fits);
   // React's ids carry characters a url(#…) reference would have to escape.
   const degradedId = `status-degraded-${useId().replace(/[^\w-]/g, "")}`;
   const labels = useMemo<StatusHeatmapLabels>(
@@ -308,7 +311,6 @@ export const StatusHeatmap = ({
     return Array.from(uniqueDates).sort();
   }, [data]);
 
-  const fits = blockAspectRatioProp === undefined;
   const fitted =
     (rootWidth - PADDING * 2 + blockMargin) / Math.max(dates.length, 1) -
     blockMargin;

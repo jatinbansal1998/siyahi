@@ -52,30 +52,32 @@ export function CatalogueSearch({ pages }: { pages: Page[] }) {
         title="Search the catalogue"
         description="Find a page, component or section by name"
       >
-        <Command filter={byWords}>
-          <CommandInput placeholder="Find a component, chart or rule…" />
-          <CommandList>
-            <CommandEmpty>Nothing by that name.</CommandEmpty>
-            {pages.map((page) => (
-              <CommandGroup key={page.id} heading={page.title}>
-                <CommandItem value={page.title} onSelect={() => go(`#/${page.id}`)}>
-                  All of {page.title}
-                </CommandItem>
-                {page.families.map((family) => (
-                  <CommandItem
-                    key={family.id}
-                    value={`${page.title} ${family.title}`}
-                    // A developer often knows the export, not the catalogue's name for it: BarChartCard finds Bar chart.
-                    keywords={family.imports}
-                    onSelect={() => go(`#/${page.id}/${family.id}`)}
-                  >
-                    {family.title}
+        {open && (
+          <Command filter={byWords}>
+            <CommandInput placeholder="Find a component, chart or rule…" />
+            <CommandList>
+              <CommandEmpty>Nothing by that name.</CommandEmpty>
+              {pages.map((page) => (
+                <CommandGroup key={page.id} heading={page.title}>
+                  <CommandItem value={page.title} onSelect={() => go(`#/${page.id}`)}>
+                    All of {page.title}
                   </CommandItem>
-                ))}
-              </CommandGroup>
-            ))}
-          </CommandList>
-        </Command>
+                  {page.families.map((family) => (
+                    <CommandItem
+                      key={family.id}
+                      value={`${page.title} ${family.title}`}
+                      // A developer often knows the export, not the catalogue's name for it: BarChartCard finds Bar chart.
+                      keywords={family.imports}
+                      onSelect={() => go(`#/${page.id}/${family.id}`)}
+                    >
+                      {family.title}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ))}
+            </CommandList>
+          </Command>
+        )}
       </CommandDialog>
     </>
   );

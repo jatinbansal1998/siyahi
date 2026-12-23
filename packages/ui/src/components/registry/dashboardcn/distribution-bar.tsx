@@ -32,15 +32,18 @@
 // that, each over a line of its own length where they share a colour.
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
+// Siyahi edit: memoize the default Intl.NumberFormat and segment label layout (keyed
+// on font load generation) so hover highlight changes do not recreate formatters or
+// re-measure labels, and transition colors only instead of animating layout geometry.
 import * as React from "react"
 
 import { cn } from "@siyahi/ui/lib/utils"
 import { useLocale } from "@siyahi/ui/components/siyahi/siyahi-provider"
 import type { ChartColor } from "@siyahi/ui/lib/chart-series"
 import { barFill } from "@siyahi/ui/lib/chart-frame"
-import { textWidth, wrap } from "@siyahi/ui/lib/fit-text"
+import { textWidth, textXs, wrap } from "@siyahi/ui/lib/fit-text"
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width"
-import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load"
+import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load"
 import { pct } from "@siyahi/ui/lib/format"
 
 export interface DistributionSegment {
@@ -133,6 +136,8 @@ function LegendEntry({
   )
 }
 
+const EMPTY_MARKERS: DistributionMarker[] = []
+
 function DistributionBar({
   segments,
   valueFormatter,
@@ -140,7 +145,7 @@ function DistributionBar({
   showValues = false,
   max,
   min,
-  markers = [],
+  markers = EMPTY_MARKERS,
   highlighted = null,
   onHover,
   className,
@@ -148,58 +153,87 @@ function DistributionBar({
   ...props
 }: DistributionBarProps) {
   const locale = useLocale()
-  const format =
-    valueFormatter ??
-    ((value: number) =>
-      new Intl.NumberFormat(locale.numberLocale, { notation: "compact", maximumFractionDigits: 1 }).format(value))
-  const total = segments.reduce((sum, segment) => sum + Math.abs(segment.value), 0)
-  const gains = segments.reduce((sum, segment) => sum + Math.max(segment.value, 0), 0)
-  const losses = segments.reduce((sum, segment) => sum + Math.min(segment.value, 0), 0)
-  const bottom = min ?? losses
-  const top = max ?? gains
-  const span = top - bottom || 1
-  const position = (value: number) => ((value - bottom) / span) * 100
-  // A marker past either end has nowhere on the bar to go, as Recharts drops a reference line outside its domain.
-  const shown = markers
-    .filter((marker) => marker.at >= bottom && marker.at <= top)
-    .map((marker, index) => ({ ...marker, key: `${marker.at}:${marker.label ?? ""}:${index}` }))
-  let above = 0
-  let below = 0
-  const resolved = segments.map((segment, index) => {
-    const key = segment.key ?? segment.name
-    const size = Math.abs(segment.value)
-    // Positive segments stack rightward from zero, negative ones leftward.
-    const start = segment.value < 0 ? (below -= size) : (above += size) - size
-    return {
-      ...segment,
-      key,
-      color: segment.color ?? defaultColors[index % defaultColors.length],
-      share: total > 0 ? size / total : 0,
-      left: position(start),
-      width: (size / span) * 100,
-    }
-  })
-  const figure = (segment: (typeof resolved)[number]) =>
-    max === undefined ? pct(segment.share, locale) : format(segment.value)
+  const defaultFormatter = React.useMemo(
+    () => new Intl.NumberFormat(locale.numberLocale, { notation: "compact", maximumFractionDigits: 1 }),
+    [locale.numberLocale],
+  )
+  const format = React.useCallback(
+    (value: number) => (valueFormatter ? valueFormatter(value) : defaultFormatter.format(value)),
+    [valueFormatter, defaultFormatter],
+  )
   const [track, trackWidth] = useElementWidth<HTMLDivElement>()
   useRenderWhenFontsLoad(() => (showLegend ? segments.map(({ name }) => textWidth(name, NAME)).join() : 0))
-  const px = (share: number) => (share / 100) * trackWidth
-  const fitted = resolved.map((segment) => {
-    const lines = showLegend ? nameOn(segment.name, figure(segment), px(segment.width)) : undefined
-    const start = px(segment.left)
-    const end = start + PART_PADDING + Math.max(0, ...(lines ?? []).map((line) => textWidth(line, NAME)))
-    // A marker's line would run through the words.
-    const crossed = shown.some((marker) => px(position(marker.at)) > start + 2 && px(position(marker.at)) < end)
-    return { ...segment, lines: crossed ? undefined : lines }
-  })
-  // One name on a bar of eight says less than eight in the list: names go on the bar once they cover half of it.
-  const covered = fitted.reduce((sum, part) => sum + (part.lines ? part.width : 0), 0)
-  const filled = fitted.reduce((sum, part) => sum + part.width, 0)
-  const named = covered > 0 && covered >= filled / 2
-  const parts = named ? fitted : fitted.map((part) => ({ ...part, lines: undefined }))
-  const listed = parts.filter((part) => !part.lines)
-  // Where the listed parts share colours, a swatch would not tell them apart: each stands over its own length instead.
-  const alike = new Set(listed.map((part) => part.color)).size < listed.length
+  const fontVersion = `${fontLoads()}:${textXs()}`
+
+  const { bottom, span, shown, resolved, parts, named, listed, alike, figures, valueLabels } = React.useMemo(() => {
+    void fontVersion
+    const total = segments.reduce((sum, segment) => sum + Math.abs(segment.value), 0)
+    const gains = segments.reduce((sum, segment) => sum + Math.max(segment.value, 0), 0)
+    const losses = segments.reduce((sum, segment) => sum + Math.min(segment.value, 0), 0)
+    const nextBottom = min ?? losses
+    const top = max ?? gains
+    const nextSpan = top - nextBottom || 1
+    const pos = (value: number) => ((value - nextBottom) / nextSpan) * 100
+    // A marker past either end has nowhere on the bar to go, as Recharts drops a reference line outside its domain.
+    const nextShown = markers
+      .filter((marker) => marker.at >= nextBottom && marker.at <= top)
+      .map((marker, index) => ({ ...marker, key: `${marker.at}:${marker.label ?? ""}:${index}`, pos: pos(marker.at) }))
+    let above = 0
+    let below = 0
+    const nextResolved = segments.map((segment, index) => {
+      const key = segment.key ?? segment.name
+      const size = Math.abs(segment.value)
+      // Positive segments stack rightward from zero, negative ones leftward.
+      const start = segment.value < 0 ? (below -= size) : (above += size) - size
+      return {
+        ...segment,
+        key,
+        color: segment.color ?? defaultColors[index % defaultColors.length],
+        share: total > 0 ? size / total : 0,
+        left: pos(start),
+        width: (size / nextSpan) * 100,
+      }
+    })
+    const nextFigures = new Map<string, string>()
+    const nextValues = new Map<string, string>()
+    for (const segment of nextResolved) {
+      nextFigures.set(segment.key, max === undefined ? pct(segment.share, locale) : format(segment.value))
+      if (showValues && max === undefined) nextValues.set(segment.key, format(segment.value))
+    }
+    const px = (share: number) => (share / 100) * trackWidth
+    const fitted = nextResolved.map((segment) => {
+      const fig = nextFigures.get(segment.key) ?? ""
+      const lines = showLegend ? nameOn(segment.name, fig, px(segment.width)) : undefined
+      const start = px(segment.left)
+      const end = start + PART_PADDING + Math.max(0, ...(lines ?? []).map((line) => textWidth(line, NAME)))
+      // A marker's line would run through the words.
+      const crossed = nextShown.some((marker) => px(marker.pos) > start + 2 && px(marker.pos) < end)
+      return { ...segment, lines: crossed ? undefined : lines }
+    })
+    // One name on a bar of eight says less than eight in the list: names go on the bar once they cover half of it.
+    const covered = fitted.reduce((sum, part) => sum + (part.lines ? part.width : 0), 0)
+    const filled = fitted.reduce((sum, part) => sum + part.width, 0)
+    const nextNamed = covered > 0 && covered >= filled / 2
+    const nextParts = nextNamed ? fitted : fitted.map((part) => ({ ...part, lines: undefined }))
+    const nextListed = nextParts.filter((part) => !part.lines)
+    // Where the listed parts share colours, a swatch would not tell them apart: each stands over its own length instead.
+    const nextAlike = new Set(nextListed.map((part) => part.color)).size < nextListed.length
+    return {
+      bottom: nextBottom,
+      span: nextSpan,
+      shown: nextShown,
+      resolved: nextResolved,
+      parts: nextParts,
+      named: nextNamed,
+      listed: nextListed,
+      alike: nextAlike,
+      figures: nextFigures,
+      valueLabels: nextValues,
+    }
+  }, [segments, min, max, markers, locale, format, showValues, showLegend, trackWidth, fontVersion])
+  const position = (value: number) => ((value - bottom) / span) * 100
+  const figure = (segment: (typeof resolved)[number]) => figures.get(segment.key) ?? ""
+  void listed
 
   return (
     <div
@@ -248,7 +282,7 @@ function DistributionBar({
               <div
                 key={segment.key}
                 data-slot="distribution-segment"
-                className="border-card absolute inset-y-0 overflow-hidden border-x transition-[width,left,background-color] duration-300"
+                className="border-card absolute inset-y-0 overflow-hidden border-x transition-colors duration-150"
                 style={{
                   left: `${segment.left}%`,
                   width: `${segment.width}%`,
@@ -297,7 +331,7 @@ function DistributionBar({
               )}
             >
               <LegendEntry segment={segment} figure={figure(segment)} swatch={!alike}>
-                {showValues && max === undefined ? format(segment.value) : undefined}
+                {valueLabels.get(segment.key)}
               </LegendEntry>
               {alike && !segment.lines ? (
                 <span

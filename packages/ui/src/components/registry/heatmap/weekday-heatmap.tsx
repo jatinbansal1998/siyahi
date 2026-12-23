@@ -18,6 +18,8 @@
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
 // Siyahi edit: cells and legend swatches are square (blockRadius 0, was 2), as every box is.
+// Siyahi edit: disable ResizeObserver when blockSize is fixed, stabilize hours/weekdays keys, memoize totalCount,
+// and use O(1) index maps instead of findIndex per block.
 import type { Locale, Day as WeekDay } from "date-fns";
 import { format } from "date-fns";
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
@@ -109,6 +111,8 @@ type WeekdayHeatmapContextType = {
   weekStart: WeekDay;
   hours: readonly number[];
   weekdays: readonly number[];
+  hourIndexMap: ReadonlyMap<number, number>;
+  weekdayIndexMap: ReadonlyMap<number, number>;
   colors?: ColorConfig | undefined;
 };
 
@@ -306,8 +310,19 @@ export const WeekdayHeatmap = ({
   ...props
 }: WeekdayHeatmapProps) => {
   const levels = Math.max(1, levelsProp);
-  const [rootRef, rootWidth] = useElementWidth<HTMLDivElement>();
-  const weekdays = useMemo(() => displayedWeekdays ?? Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7), [displayedWeekdays, weekStart]);
+  const [rootRef, rootWidth] = useElementWidth<HTMLDivElement>(blockSizeProp === undefined);
+  const weekdaysKey = displayedWeekdays ? displayedWeekdays.join(",") : "";
+  const hoursKey = hours.join(",");
+  const weekdays = useMemo(
+    () =>
+      weekdaysKey
+        ? weekdaysKey.split(",").map(Number)
+        : Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7),
+    [weekdaysKey, weekStart],
+  );
+  const stableHours = useMemo(() => (hours === HOURS ? HOURS : hoursKey.split(",").map(Number)), [hours, hoursKey]);
+  const weekdayIndexMap = useMemo(() => new Map(weekdays.map((day, idx) => [day, idx])), [weekdays]);
+  const hourIndexMap = useMemo(() => new Map(stableHours.map((hour, idx) => [hour, idx])), [stableHours]);
 
   const dataWithLevels = useMemo((): WeekdayHourlyActivityWithLevel[] => {
     if (data.length === 0) return [];
@@ -382,10 +397,13 @@ export const WeekdayHeatmap = ({
 
   const labelWidth = fontSize * 3.5 + LABEL_MARGIN;
 
-  const totalCount =
-    typeof totalCountProp === "number"
-      ? totalCountProp
-      : dataWithLevels.reduce((sum, a) => sum + a.value, 0);
+  const totalCount = useMemo(
+    () =>
+      typeof totalCountProp === "number"
+        ? totalCountProp
+        : dataWithLevels.reduce((sum, a) => sum + a.value, 0),
+    [totalCountProp, dataWithLevels],
+  );
 
   const hasExtraColumn = resolvedExtraColumn !== null;
   // Solves the body's width for the cell width: n cells and their gaps, plus
@@ -441,8 +459,10 @@ export const WeekdayHeatmap = ({
       width,
       height,
       weekStart,
-      hours,
+      hours: stableHours,
       weekdays,
+      hourIndexMap,
+      weekdayIndexMap,
       colors,
     }),
     [
@@ -464,8 +484,10 @@ export const WeekdayHeatmap = ({
       width,
       height,
       weekStart,
-      hours,
+      stableHours,
       weekdays,
+      hourIndexMap,
+      weekdayIndexMap,
       colors,
     ],
   );
@@ -533,6 +555,8 @@ export const WeekdayHeatmapBlock = ({
     isNormalized,
     hours,
     weekdays,
+    hourIndexMap,
+    weekdayIndexMap,
     labels,
     colors,
   } = useWeekdayHeatmap();
@@ -545,8 +569,8 @@ export const WeekdayHeatmapBlock = ({
   const isExtraRow = extra === "row";
   const isExtraColumn = extra === "column";
 
-  const rowIndex = isExtraRow ? weekdays.length : weekdays.findIndex(day => day === activity.weekday);
-  const hourIndex = isExtraColumn ? hours.length : hours.findIndex(hour => hour === activity.hour);
+  const rowIndex = isExtraRow ? weekdays.length : (weekdayIndexMap.get(activity.weekday) ?? -1);
+  const hourIndex = isExtraColumn ? hours.length : (hourIndexMap.get(activity.hour) ?? -1);
   if (rowIndex < 0 || hourIndex < 0) return null;
   const extraRowGap = isExtraRow ? blockSize + blockMargin : 0;
   const yPosition =

@@ -1,4 +1,14 @@
-import { Fragment, lazy, startTransition, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
+import {
+  Fragment,
+  lazy,
+  startTransition,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
 import {
   Button,
   Card,
@@ -43,6 +53,8 @@ function Example({ name, caption }: ExampleSpec) {
   const path = `./examples/${name}.tsx`;
   const Component = examples[path];
   const Source = code[path];
+  // Keep the live example element identity stable so toggling "Show source" never re-renders heavy charts or tables.
+  const preview = useMemo(() => (Component ? <Component /> : null), [Component]);
   if (!Component || !Source) throw new Error(`no example ${path}`);
   return (
     // Every frame takes the page's width, as the import line and props table do, so the page has one right edge.
@@ -66,7 +78,7 @@ function Example({ name, caption }: ExampleSpec) {
           {/* The well is the page's canvas, so a card inside it sits raised in both schemes; a muted wash was lighter
             than the card in dark, and the cards looked sunk into a tray. */}
           <div data-slot="example-preview" className="flex min-w-0 flex-col gap-4 bg-background p-4 md:p-6">
-            <Component />
+            {preview}
           </div>
           <CollapsibleContent className="min-w-0">
             <div className="border-t xl:border-t-0 xl:border-l">
@@ -243,9 +255,34 @@ export function FamilyView({ page, family }: { page: Page; family: Family }) {
   );
 }
 
+// Share one IntersectionObserver across every index tile and pre-mount 200px before entering the viewport
+// so scrolling through a long component index stays smooth without pop-in flashes or 30 separate observers.
+const nearCallbacks = new WeakMap<Element, () => void>();
+let sharedNearObserver: IntersectionObserver | null = null;
+
+function getNearObserver(): IntersectionObserver {
+  if (!sharedNearObserver) {
+    sharedNearObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const callback = nearCallbacks.get(entry.target);
+          if (callback) {
+            nearCallbacks.delete(entry.target);
+            sharedNearObserver?.unobserve(entry.target);
+            callback();
+          }
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+  }
+  return sharedNearObserver;
+}
+
 /**
- * True once the element is in view, and stays true. It flips in a transition, so mounting a preview never holds up
- * a click to another page: that navigation interrupts it.
+ * True once the element is near the viewport, and stays true. It flips in a transition, so mounting a preview never
+ * holds up a click to another page: that navigation interrupts it.
  */
 function useNear<E extends Element>() {
   const ref = useRef<E>(null);
@@ -253,11 +290,13 @@ function useNear<E extends Element>() {
   useEffect(() => {
     const element = ref.current;
     if (!element || near) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => entry?.isIntersecting && startTransition(() => setNear(true)),
-    );
+    const observer = getNearObserver();
+    nearCallbacks.set(element, () => startTransition(() => setNear(true)));
     observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      nearCallbacks.delete(element);
+      observer.unobserve(element);
+    };
   }, [near]);
   return [ref, near] as const;
 }
