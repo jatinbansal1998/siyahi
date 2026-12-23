@@ -1,7 +1,7 @@
 // The frame every app page sits in: the sidebar, one bar with the page's name, and the page's column. The Book and
 // market-view each wrote their own, with bars of two heights, titles in two places and dates in three.
 
-import { Fragment, useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppSidebar, type AppSidebarNavGroup } from "@siyahi/ui/components/registry/sidebar-07/app-sidebar";
 import { defaultSidebarOpen } from "@siyahi/ui/components/siyahi/default-sidebar-open";
 import { SidebarToggle } from "@siyahi/ui/components/siyahi/sidebar-toggle";
@@ -60,27 +60,28 @@ function useShortScreen(): boolean {
  */
 export function AppShell({ brand, navGroups, title, titleAs: Title = "h1", trail, actions, children }: AppShellProps) {
   const short = useShortScreen();
+  const [initialOpen] = useState(defaultSidebarOpen);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [strip, setStrip] = useState<HTMLElement | null>(null);
+  const sidebarHeader = useMemo(
+    () => (
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton size="lg" render={<a href={brand.href} aria-label={brand.name} />}>
+            <span className="grid size-8 shrink-0 place-items-center [&>*]:size-8">{brand.mark}</span>
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate font-semibold">{brand.name}</span>
+              {brand.detail && <span className="truncate text-xs text-muted-foreground">{brand.detail}</span>}
+            </span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    ),
+    [brand.href, brand.name, brand.detail, brand.mark],
+  );
   return (
-    <SidebarProvider defaultOpen={defaultSidebarOpen()}>
-      <AppSidebar
-        collapsible={short ? "offcanvas" : "icon"}
-        navGroups={navGroups}
-        header={
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="lg" render={<a href={brand.href} aria-label={brand.name} />}>
-                <span className="grid size-8 shrink-0 place-items-center [&>*]:size-8">{brand.mark}</span>
-                <span className="flex min-w-0 flex-col leading-tight">
-                  <span className="truncate font-semibold">{brand.name}</span>
-                  {brand.detail && <span className="truncate text-xs text-muted-foreground">{brand.detail}</span>}
-                </span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        }
-      />
+    <SidebarProvider defaultOpen={initialOpen}>
+      <AppSidebar collapsible={short ? "offcanvas" : "icon"} navGroups={navGroups} header={sidebarHeader} />
       {/* min-w-0: as a flex item the inset would grow to its widest content and slide the bar under the sidebar.
           @container: what fits beside an open sidebar goes by this column, never by the window. */}
       <SidebarInset className="@container/page min-w-0">

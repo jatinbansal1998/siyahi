@@ -32,17 +32,18 @@
 // that, each over a line of its own length where they share a colour.
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
-// Siyahi edit: memoize the default Intl.NumberFormat and segment label layout so
-// hover highlight changes do not recreate formatters or re-measure labels.
+// Siyahi edit: memoize the default Intl.NumberFormat and segment label layout (keyed
+// on font load generation) so hover highlight changes do not recreate formatters or
+// re-measure labels, and transition colors only instead of animating layout geometry.
 import * as React from "react"
 
 import { cn } from "@siyahi/ui/lib/utils"
 import { useLocale } from "@siyahi/ui/components/siyahi/siyahi-provider"
 import type { ChartColor } from "@siyahi/ui/lib/chart-series"
 import { barFill } from "@siyahi/ui/lib/chart-frame"
-import { textWidth, wrap } from "@siyahi/ui/lib/fit-text"
+import { textWidth, textXs, wrap } from "@siyahi/ui/lib/fit-text"
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width"
-import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load"
+import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load"
 import { pct } from "@siyahi/ui/lib/format"
 
 export interface DistributionSegment {
@@ -162,8 +163,10 @@ function DistributionBar({
   )
   const [track, trackWidth] = useElementWidth<HTMLDivElement>()
   useRenderWhenFontsLoad(() => (showLegend ? segments.map(({ name }) => textWidth(name, NAME)).join() : 0))
+  const fontVersion = `${fontLoads()}:${textXs()}`
 
   const { bottom, span, shown, resolved, parts, named, listed, alike, figures, valueLabels } = React.useMemo(() => {
+    void fontVersion
     const total = segments.reduce((sum, segment) => sum + Math.abs(segment.value), 0)
     const gains = segments.reduce((sum, segment) => sum + Math.max(segment.value, 0), 0)
     const losses = segments.reduce((sum, segment) => sum + Math.min(segment.value, 0), 0)
@@ -227,7 +230,7 @@ function DistributionBar({
       figures: nextFigures,
       valueLabels: nextValues,
     }
-  }, [segments, min, max, markers, locale, format, showValues, showLegend, trackWidth])
+  }, [segments, min, max, markers, locale, format, showValues, showLegend, trackWidth, fontVersion])
   const position = (value: number) => ((value - bottom) / span) * 100
   const figure = (segment: (typeof resolved)[number]) => figures.get(segment.key) ?? ""
   void listed
@@ -279,7 +282,7 @@ function DistributionBar({
               <div
                 key={segment.key}
                 data-slot="distribution-segment"
-                className="border-card absolute inset-y-0 overflow-hidden border-x transition-[width,left,background-color] duration-300"
+                className="border-card absolute inset-y-0 overflow-hidden border-x transition-colors duration-150"
                 style={{
                   left: `${segment.left}%`,
                   width: `${segment.width}%`,

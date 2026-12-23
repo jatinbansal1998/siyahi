@@ -6,6 +6,7 @@ import { HEAT_STEPS, heat, heatFill, heatRange } from "@siyahi/ui/lib/heat";
 import { textWidth, textXs } from "@siyahi/ui/lib/fit-text";
 import { layout } from "@siyahi/ui/lib/treemap";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
+import { fontLoads } from "@siyahi/ui/lib/use-render-when-fonts-load";
 
 export interface TreemapItem {
   name: string;
@@ -70,12 +71,13 @@ export function Treemap<T extends TreemapItem>({
   const focusKey = tiles.some(({ item }) => (item.key ?? item.name) === focusedKey)
     ? focusedKey
     : (tiles[0]?.item.key ?? tiles[0]?.item.name);
+  const fontVersion = `${fontLoads()}:${textXs()}`;
   const { prepared, unlabelled } = useMemo(() => {
     const formatChange = (value: number | null) => (value === null ? "—" : signed(value, pct));
     const list = tiles.map((tile) => ({
       ...tile,
       key: tile.item.key ?? tile.item.name,
-      size: nameSize(tile.item.name, tile.width),
+      size: fontVersion ? nameSize(tile.item.name, tile.width) : null,
       changeText: formatChange(tile.item.change),
     }));
     const small = list
@@ -84,7 +86,7 @@ export function Treemap<T extends TreemapItem>({
       )
       .map(({ item, changeText }) => ({ item, changeText }));
     return { prepared: list, unlabelled: small };
-  }, [tiles, pct]);
+  }, [tiles, pct, fontVersion]);
   // Each label sits in a nested <svg>, which clips it to its tile or group row.
   return (
     <div ref={ref} data-slot="treemap">

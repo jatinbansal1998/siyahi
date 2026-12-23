@@ -4,6 +4,7 @@
 // Copied: 2026-10-20, sha256 926e6f27dc8b1f0d87c3576f113877333e7c58a89f72760fba02b2a001de0584
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
+// Siyahi edit: memoize NavMain and its drawer close callback so unrelated shell updates do not rebuild sidebar items.
 import {
   Collapsible,
   CollapsibleContent,
@@ -21,13 +22,13 @@ import {
   useSidebar,
 } from "@siyahi/ui/components/ui/sidebar"
 import { ChevronRightIcon } from "lucide-react"
-import { useState } from "react"
+import { memo, useCallback, useState } from "react"
 
 // Siyahi edit: the group label is a prop instead of the sample "Platform".
 // Siyahi edit: every item takes an icon. The sidebar collapses to a strip
 // one icon wide, so an item without one showed the first letters of its
 // title cut off ("Siya", "Fou") on the catalogue.
-export function NavMain({
+export const NavMain = memo(function NavMain({
   items,
   label = "Navigation",
 }: {
@@ -55,9 +56,9 @@ export function NavMain({
   // Siyahi edit: active routes change after mount; keep Base UI controlled
   // while preserving groups the reader explicitly opened or closed.
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
-  const closeDrawer = () => {
+  const closeDrawer = useCallback(() => {
     if (isMobile) setOpenMobile(false)
-  }
+  }, [isMobile, setOpenMobile])
   // Siyahi edit: an item without sub-items is a plain link, so a nav of flat
   // views navigates; upstream made every item a collapsible group. The
   // active one carries aria-current="page" for screen readers.
@@ -135,4 +136,4 @@ export function NavMain({
       </SidebarMenu>
     </SidebarGroup>
   )
-}
+})

@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, Cell, useChartWidth, usePlotArea, useXAxisScale } from "recharts";
 import { ChartFrame, barFill, haloLine } from "@siyahi/ui/lib/chart-frame";
 import type { SeriesChartProps } from "@siyahi/ui/lib/chart-series";
-import { textWidth } from "@siyahi/ui/lib/fit-text";
+import { textWidth, textXs } from "@siyahi/ui/lib/fit-text";
 import { useFormat } from "@siyahi/ui/lib/format";
 import { countTicks, decimalsOf, linearTicks } from "@siyahi/ui/lib/ticks";
+import { fontLoads } from "@siyahi/ui/lib/use-render-when-fonts-load";
 
 /** One bucket: the values from `from` up to, not including, `to`; the last bucket takes its upper edge too. */
 export interface HistogramBin {
@@ -256,7 +257,11 @@ export function HistogramChartCard({
   const counts = countTicks(Math.max(0, ...bins.map(({ count }) => count)));
   // Until the chart has drawn, a phone's.
   const [chartWidth, setChartWidth] = useState(320);
-  const xTicks = useMemo(() => edgeTicks(bins, tickFormat, chartWidth), [bins, tickFormat, chartWidth]);
+  const fontVersion = `${fontLoads()}:${textXs()}`;
+  const xTicks = useMemo(
+    () => (fontVersion ? edgeTicks(bins, tickFormat, chartWidth) : []),
+    [bins, tickFormat, chartWidth, fontVersion],
+  );
   const series = useMemo(
     () => [{ key: "count" as const, label: countLabel, color: "var(--chart-1)" as const }],
     [countLabel],

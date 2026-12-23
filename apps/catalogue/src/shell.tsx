@@ -10,16 +10,18 @@ export interface ShellProps {
   children: ReactNode;
 }
 
+const BRAND = {
+  name: "Siyahi",
+  detail: "@siyahi/ui catalogue",
+  mark: <img src="/icon.svg" alt="" className="bg-sidebar-accent p-1.5" />,
+  href: "#/",
+};
+
 /** The catalogue in an AppShell. Its pages open on a PageHeader, so the bar's title is not the h1. */
 export function Shell({ nav, trail, actions, children }: ShellProps) {
   return (
     <AppShell
-      brand={{
-        name: "Siyahi",
-        detail: "@siyahi/ui catalogue",
-        mark: <img src="/icon.svg" alt="" className="bg-sidebar-accent p-1.5" />,
-        href: "#/",
-      }}
+      brand={BRAND}
       navGroups={[{ label: "Catalogue", items: nav }]}
       trail={trail.slice(0, -1)}
       title={trail.at(-1)?.title ?? "Siyahi"}

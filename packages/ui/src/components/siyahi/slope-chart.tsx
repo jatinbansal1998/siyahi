@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { cn } from "cn";
-import { fit, textWidth } from "@siyahi/ui/lib/fit-text";
+import { fit, textWidth, textXs } from "@siyahi/ui/lib/fit-text";
 import { useFormat } from "@siyahi/ui/lib/format";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
+import { fontLoads } from "@siyahi/ui/lib/use-render-when-fonts-load";
 
 export interface SlopeItem {
   name: string;
@@ -70,6 +71,7 @@ export function SlopeChart({
 }: SlopeChartProps) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const { pct } = useFormat();
+  const fontVersion = `${fontLoads()}:${textXs()}`;
   const { items, height, low, high, fromTexts, toTexts, column, left, right, lefts, rights } = useMemo(() => {
     const format = valueFormatter ?? ((value: number) => pct(value));
     // An item without both values has no line to draw, and a NaN would throw every other line off the scale.
@@ -90,7 +92,7 @@ export function SlopeChart({
         : TOP + ((maxVal - value) / (maxVal - minVal)) * (tall - TOP - BOTTOM - ROW) + ROW / 2;
     const froms = valid.map(({ from }) => format(from));
     const tos = valid.map(({ to }) => format(to));
-    let widestRight = textWidth(toLabel);
+    let widestRight = fontVersion ? textWidth(toLabel) : 0;
     for (const text of tos) widestRight = Math.max(widestRight, textWidth(text));
     const col = Math.min(Math.ceil(widestRight * 1.1) + 8, Math.round(width * 0.4));
     const leftEdge = Math.min(Math.max(Math.round(width * 0.45), width - col - 96), 240);
@@ -118,7 +120,7 @@ export function SlopeChart({
         tall - BOTTOM - ROW / 2,
       ),
     };
-  }, [given, valueFormatter, pct, toLabel, width]);
+  }, [given, valueFormatter, pct, toLabel, width, fontVersion]);
   const y = (value: number) =>
     high === low
       ? (TOP + height - BOTTOM) / 2

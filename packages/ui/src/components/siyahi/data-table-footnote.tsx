@@ -15,7 +15,10 @@ export function DataTableFootnote({ children }: DataTableFootnoteProps) {
   const [viewport, setViewport] = useState<number>();
   useEffect(() => {
     if (!scrollContainer) return;
-    const observer = new ResizeObserver(() => setViewport(scrollContainer.clientWidth));
+    const observer = new ResizeObserver(([entry]) => {
+      const next = Math.round(entry?.contentRect.width ?? scrollContainer.clientWidth);
+      setViewport((previous) => (previous === next ? previous : next));
+    });
     observer.observe(scrollContainer);
     return () => observer.disconnect();
   }, [scrollContainer]);

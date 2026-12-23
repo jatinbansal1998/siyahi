@@ -57,7 +57,7 @@ import {
 } from "@siyahi/ui/lib/scatter";
 import type { Tone } from "@siyahi/ui/lib/tone";
 import { fitsLog, ticksFor, type AxisScale } from "@siyahi/ui/lib/ticks";
-import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
+import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 import { fittedChartHeight } from "@siyahi/ui/lib/chart-series";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
 
@@ -279,6 +279,8 @@ export function ScatterChartCard<T extends ScatterPoint>({
       .map((name) => (name ? measure(name) : 0))
       .join();
   });
+  // Invalidate memoized label layers when a late webfont arrives or root font size changes, while skipping hover renders.
+  const fontVersion = `${fontLoads()}:${textXs()}`;
   const [unnamedKeys, setUnnamedKeys] = useState("");
   const unnamed = unnamedKeys ? unnamedKeys.split("\n").flatMap((key) => byKey.get(key) ?? []) : [];
   const trails = useMemo(() => new Map(drawn.map((p) => [keyOf(p), trailSteps(p)])), [drawn]);
@@ -701,7 +703,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
                     {split.tones && <QuadrantWashes quadrants={split} />}
                     <ReferenceLine x={split.x} stroke="var(--muted-foreground)" strokeDasharray="4 4" />
                     <ReferenceLine y={split.y} stroke="var(--muted-foreground)" strokeDasharray="4 4" />
-                    <QuadrantNames quadrants={split} />
+                    <QuadrantNames quadrants={split} fontVersion={fontVersion} />
                   </>
                 ) : (
                   crossesZero && <ReferenceLine y={0} stroke="var(--border)" />
@@ -731,6 +733,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
                   radiusOf={radiusOf}
                   quadrants={split}
                   onUnnamed={setUnnamedKeys}
+                  fontVersion={fontVersion}
                 />
               </ScatterChart>
             </ChartContainer>
@@ -1123,7 +1126,14 @@ function PointTrails<T extends ScatterPoint>({
 }
 
 /** The quadrants' names, muted, in the plot's corners. */
-const QuadrantNames = memo(function QuadrantNames({ quadrants }: { quadrants: ScatterQuadrants }) {
+const QuadrantNames = memo(function QuadrantNames({
+  quadrants,
+  fontVersion,
+}: {
+  quadrants: ScatterQuadrants;
+  fontVersion: string;
+}) {
+  void fontVersion;
   const plot = usePlotArea();
   const split = useSplit(quadrants);
   if (!plot) return null;
@@ -1160,6 +1170,7 @@ const PointLabels = memo(function PointLabels({
   radiusOf,
   quadrants,
   onUnnamed,
+  fontVersion,
 }: {
   points: readonly ScatterPoint[];
   trails: ReadonlyMap<string, ScatterTrailStep[]>;
@@ -1168,7 +1179,9 @@ const PointLabels = memo(function PointLabels({
   quadrants: ScatterQuadrants | undefined;
   /** The keys of the points left with no name, joined by newlines, each time they change. */
   onUnnamed: (keys: string) => void;
+  fontVersion: string;
 }) {
+  void fontVersion;
   const x = useXAxisScale();
   const y = useYAxisScale();
   const plot = usePlotArea();

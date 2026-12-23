@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@siyahi/ui/components/ui/button";
 import { ButtonGroup } from "@siyahi/ui/components/ui/button-group";
@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@siyahi/ui/components/ui/select";
 import { textWidth, textXs } from "@siyahi/ui/lib/fit-text";
-import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
+import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 
 export interface Period {
   value: string;
@@ -38,9 +38,20 @@ const TRIGGER_ROOM = 44;
  */
 export function PeriodStepper({ label, periods, value, onValueChange, size = "default" }: PeriodStepperProps) {
   // The trigger's text-sm, where textXs() is text-xs as the reader's root size makes it.
-  const nameWidth = () =>
-    Math.ceil(Math.max(0, ...periods.map((period) => textWidth(period.label, { size: (textXs() * 14) / 12 }))));
-  useRenderWhenFontsLoad(nameWidth);
+  const measureWidth = () => {
+    const fontSize = (textXs() * 14) / 12;
+    let widest = 0;
+    for (const period of periods) widest = Math.max(widest, textWidth(period.label, { size: fontSize }));
+    return Math.ceil(widest);
+  };
+  useRenderWhenFontsLoad(measureWidth);
+  const fontGeneration = fontLoads();
+  const fontSize = (textXs() * 14) / 12;
+  const minWidth = useMemo(() => {
+    let widest = fontGeneration < 0 ? -1 : 0;
+    for (const period of periods) widest = Math.max(widest, textWidth(period.label, { size: fontSize }));
+    return Math.ceil(widest) + TRIGGER_ROOM;
+  }, [periods, fontGeneration, fontSize]);
   const index = periods.findIndex((period) => period.value === value);
   const arrow = (name: "Previous" | "Next", target: Period | undefined, icon: ReactNode) => (
     <Button
@@ -67,7 +78,7 @@ export function PeriodStepper({ label, periods, value, onValueChange, size = "de
           if (next !== null) onValueChange(next);
         }}
       >
-        <SelectTrigger size={size} aria-label={label} style={{ minWidth: nameWidth() + TRIGGER_ROOM }}>
+        <SelectTrigger size={size} aria-label={label} style={{ minWidth }}>
           <SelectValue aria-live="polite" />
         </SelectTrigger>
         <SelectContent>

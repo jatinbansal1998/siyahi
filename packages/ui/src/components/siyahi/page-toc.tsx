@@ -23,6 +23,9 @@ export interface PageTocProps {
   className?: string | undefined;
 }
 
+const scrollBehavior = (): ScrollBehavior =>
+  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
 /**
  * A long page's sections as one sticky "On this page" index. It stays at the top while the reader scrolls,
  * underlines the section in view in the link colour, and scrolls sideways on a phone with the current link kept
@@ -40,7 +43,7 @@ export function PageToc({ items, label = "On this page", placement = "top", clas
     if (!link || !box) return;
     // Scroll the strip only; scrollIntoView would also move the page.
     const left = link.offsetLeft - box.clientWidth / 2 + link.offsetWidth / 2;
-    box.scrollTo({ left, behavior: "smooth" });
+    box.scrollTo({ left, behavior: scrollBehavior() });
   }, [active]);
   const index = (
     <nav
@@ -74,7 +77,7 @@ export function PageToc({ items, label = "On this page", placement = "top", clas
             onClick={(event) => {
               // Hash routers own the URL hash; jump without changing it.
               event.preventDefault();
-              document.getElementById(item.id)?.scrollIntoView({ behavior: "smooth" });
+              document.getElementById(item.id)?.scrollIntoView({ behavior: scrollBehavior() });
             }}
             className="shrink-0 text-sm whitespace-nowrap text-muted-foreground decoration-2 underline-offset-6 transition-colors hover:text-foreground hover:underline hover:decoration-border aria-[current=location]:font-medium aria-[current=location]:text-link aria-[current=location]:underline aria-[current=location]:decoration-current"
           >

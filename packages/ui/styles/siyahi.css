@@ -1005,15 +1005,36 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
 /*
  * The sidebar collapses and expands in one step. shadcn slides it and the page's edge for 200ms, so every chart on the
  * page lays out again on each frame: a page of charts was blocked for 280 to 460ms of a toggle, and is for 60 to 115ms
- * now. The sidebar's own parts go with the edge, as one still sliding shows from under an app's sticky header.
+ * now. The sidebar's own parts (including its hover rail) go with the edge, as one still sliding shows from under an
+ * app's sticky header.
  */
 :is(
   [data-slot="sidebar-gap"],
   [data-slot="sidebar-container"],
   [data-slot="sidebar-group-label"],
-  [data-slot="sidebar-menu-button"]
+  [data-slot="sidebar-menu-button"],
+  [data-slot="sidebar-rail"]
 ) {
   transition: none;
+}
+
+/*
+ * Stock shadcn puts `transition-all` on buttons, toggles, tabs, switches, accordions and progress bars, which animates
+ * layout geometry (width, height, padding, font-weight) on toggle presses, sidebar collapse, resize and theme switches.
+ * Restrict transitions to visual/compositor properties so controls stay crisp at 120 FPS without per-frame reflows.
+ */
+:is(
+  [class~="group/button"],
+  [data-slot="toggle"],
+  [data-slot="toggle-group-item"],
+  [data-slot="tabs-trigger"],
+  [data-slot="switch"],
+  [data-slot="accordion-trigger"]
+) {
+  transition-property: color, background-color, border-color, opacity, box-shadow;
+}
+[data-slot="progress-indicator"] {
+  transition-property: transform, background-color, border-color;
 }
 
 /* Touch targets follow input capability, including touch laptops. */
@@ -1236,6 +1257,18 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
     );
     animation: table-edge-fade linear both;
     animation-timeline: scroll(self inline);
+    /* Prevent horizontal trackpad/touch scrolls on wide tables and toolbars from triggering browser back/forward navigation. */
+    overscroll-behavior-x: contain;
+  }
+  /* Keep sidebar, command palette, menu and scroll-area inertia from chaining into the page behind them. */
+  :is(
+    [data-slot="sidebar-content"],
+    [data-slot="command-list"],
+    [data-slot="select-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="scroll-area-viewport"]
+  ) {
+    overscroll-behavior: contain;
   }
   /* Scroll position, not motion: the reduced-motion reset above must not collapse it. */
   @media (prefers-reduced-motion: reduce) {

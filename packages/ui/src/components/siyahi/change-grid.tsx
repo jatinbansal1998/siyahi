@@ -141,10 +141,9 @@ export function ChangeGrid({
       if (cancelled) return;
       const containerWidth = container.clientWidth;
       if (containerWidth <= 0) return;
-      let widest = 0;
-      for (const cell of table.querySelectorAll<HTMLElement>("tr > th:first-child")) {
-        widest = Math.max(widest, cell.getBoundingClientRect().width);
-      }
+      // Column 0 shares one resolved width across every row, so one cell read replaces an O(rows) DOM scan.
+      const firstCell = table.querySelector<HTMLElement>("tr > th:first-child");
+      const widest = firstCell ? firstCell.getBoundingClientRect().width : 0;
       setPinned(widest <= containerWidth * MAX_PINNED_SHARE);
     };
     measure();

@@ -10,12 +10,12 @@ import {
 } from "@siyahi/ui/components/ui/card";
 import { spread } from "@siyahi/ui/components/siyahi/slope-chart";
 import type { ChartColor } from "@siyahi/ui/lib/chart-series";
-import { fit, textWidth } from "@siyahi/ui/lib/fit-text";
+import { fit, textWidth, textXs } from "@siyahi/ui/lib/fit-text";
 import { flowLayout, type FlowItem, type FlowNode } from "@siyahi/ui/lib/flow";
 import { useFormat } from "@siyahi/ui/lib/format";
 import { keepAmounts } from "@siyahi/ui/lib/keep-amounts";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
-import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
+import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 
 export type { FlowItem } from "@siyahi/ui/lib/flow";
 
@@ -107,10 +107,11 @@ export function FlowChartCard({
   }, [items, colors]);
   const colorOf = (name: string): ChartColor => sourceColorMap.get(name) ?? "var(--muted-foreground)";
 
-  // Measure column rooms and fit node labels only when data, formatters, or width change — never on hover.
+  // Measure column rooms and fit node labels only when data, formatters, width, or fonts change — never on hover.
+  const fontVersion = `${fontLoads()}:${textXs()}`;
   const { leftRoom, rightRoom, sourceMiddles, targetMiddles, sourceLabels, targetLabels } = useMemo(() => {
     const columnWidth = (texts: readonly string[]) => {
-      let widest = 0;
+      let widest = fontVersion ? 0 : -1;
       for (const text of texts) widest = Math.max(widest, labelWidth(text));
       return Math.min(Math.ceil(widest) + LABEL_GAP, Math.floor(width * 0.38));
     };
@@ -139,7 +140,7 @@ export function FlowChartCard({
         note: fit(targetNotes[i]!, nextRightRoom - LABEL_GAP),
       })),
     };
-  }, [sources, targets, total, width, height, format, pct]);
+  }, [sources, targets, total, width, height, format, pct, fontVersion]);
 
   useRenderWhenFontsLoad(() => `${leftRoom},${rightRoom}`);
   const left = leftRoom + NODE;
