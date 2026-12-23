@@ -2,6 +2,9 @@
 
 ## 0.1.9
 
+- `FloatingBar` takes `placement="bar"`, which makes a page's control strip part of an `AppShell`'s
+  bar. Use it in place of `placement="top" className="top-12"`: Safari on an iPhone shook that
+  strip against the bar while the page scrolled.
 - Added `PeriodStepper`: an arrow to the period before, one to the period after, and the whole
   list behind the period's name.
 - A `Treemap` writes a tile's name whole, a size smaller where that makes it fit, or leaves

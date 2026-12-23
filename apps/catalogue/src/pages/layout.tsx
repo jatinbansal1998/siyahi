@@ -165,21 +165,22 @@ export const layout: Page = {
         },
         {
           name: "placement",
-          type: '"foot" | "top"',
+          type: '"foot" | "top" | "bar"',
           default: '"foot"',
           purpose:
-            '"top" docks the bar as a strip across the head of its container, under the page\'s tabs, where it covers no block.',
+            '"top" docks the bar as a strip across the head of its container, under the page\'s tabs, where it covers no block. "bar" makes it part of an AppShell\'s bar; outside an AppShell it is "top".',
         },
         {
           name: "className",
           type: "string",
           default: "—",
-          purpose: "Layout only, such as bottom-6, fixed inset-x-4 bottom-4, or top-12 under a page's sticky header.",
+          purpose: "Layout only, such as bottom-6 or fixed inset-x-4 bottom-4.",
         },
       ],
       rules: [
         "A control shows what it changes: the black fill is for what changes the whole page, here and in a row of view chips, and a toggle in a card's action row is quiet (plain words, the chosen one heavier over a 2px rule), since it changes that block alone.",
         'With placement="top", place it first in the page or scroll container: it sticks to the container\'s head and covers no block. Choose it where charts carry labels or legends at their feet, which a bar at the foot would cover.',
+        'In an AppShell, a strip for the whole page takes placement="bar", never "top" with top-12: Safari on an iPhone moves two sticky boxes apart as the page scrolls, so the strip shakes against the bar.',
         "A page with two kinds of page-wide control gives each a FloatingBarRow with its label (Horizon, View): the rows stick together, and each scrolls sideways on its own where it does not fit, never up and down. Keep it to two rows, three at most: on a phone each row takes 44px of the screen for good.",
         "Place FloatingBar at the end of the page or scroll container: sticky bottom positioning keeps it 16px above the viewport's foot while scrolling, centred in the content column, and lets it rest below the last block at the bottom.",
         "Use a ToggleGroup with its default variant (no outline) and spacing={0} inside the bar, so the bar's own 1px hairline frames the group without double borders.",
@@ -199,6 +200,11 @@ export const layout: Page = {
           name: "floating-bar-rows",
           caption:
             "Two rows docked at the head, each with its label: a horizon, and a view with a button beside it. Both stay as the page scrolls, and each scrolls sideways on its own on a phone.",
+        },
+        {
+          name: "floating-bar-app",
+          caption:
+            "placement=\"bar\" puts a page's horizon in the app's own bar: here, in the bar at the top of this catalogue page.",
         },
         {
           name: "floating-bar-scope",

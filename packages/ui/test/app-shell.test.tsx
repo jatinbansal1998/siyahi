@@ -3,6 +3,7 @@ import type { DetachedWindowAPI } from "happy-dom";
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { AppShell } from "../src/components/siyahi/app-shell";
+import { FloatingBar } from "../src/components/siyahi/floating-bar";
 import { PageFacts } from "../src/components/siyahi/page-facts";
 import { PageIntro } from "../src/components/siyahi/page-intro";
 import { mount } from "./render";
@@ -40,6 +41,21 @@ describe("AppShell", () => {
     await mount(frame());
     expect(bar().querySelector('[data-slot="app-bar-facts"]')?.textContent).toBe("as of 31 Oct 2026");
     expect(document.querySelector('[data-slot="page-facts"]')?.textContent).toBe("as of 31 Oct 2026");
+  });
+
+  it("draws a page's strip once, inside the bar, so the two can't move apart", async () => {
+    await mount(
+      <AppShell brand={{ name: "The Book", mark: <svg />, href: "#/" }} navGroups={[]} title="Holdings">
+        <FloatingBar placement="bar" aria-label="Horizon">
+          <span>1Y</span>
+        </FloatingBar>
+      </AppShell>,
+    );
+    const strips = document.querySelectorAll('[data-slot="floating-bar"]');
+    expect(strips).toHaveLength(1);
+    expect(strips[0]?.closest('[data-slot="app-bar"]')).not.toBeNull();
+    // The bar sticks; a strip that stuck too would be a second box for Safari to move on its own.
+    expect(strips[0]?.className).not.toContain("sticky");
   });
 
   it("names the app's link when the collapsed sidebar shows its mark alone", async () => {

@@ -1351,6 +1351,16 @@
       ]
     },
     {
+      "file": "agents/examples/floating-bar-app.tsx",
+      "components": [
+        "BarChartCard",
+        "FloatingBar",
+        "ToggleGroup",
+        "ToggleGroupItem",
+        "useFormat"
+      ]
+    },
+    {
       "file": "agents/examples/floating-bar-rows.tsx",
       "components": [
         "BarChartCard",

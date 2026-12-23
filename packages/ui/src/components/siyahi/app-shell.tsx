@@ -20,6 +20,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from "@siyahi/ui/components/ui/sidebar";
+import { AppBarStripSlot } from "@siyahi/ui/lib/app-bar-strip-slot";
 import { PageFactsSlot } from "@siyahi/ui/lib/page-facts-slot";
 
 export interface AppShellProps {
@@ -54,12 +55,13 @@ function useShortScreen(): boolean {
 
 /**
  * An app's frame: a sidebar that collapses to icons, a 48px bar that stays put with the page's name, and the page
- * under it. A page's own sticky strip sits at `top-12`. On a phone held sideways the sidebar hides and the bar scrolls
- * away with the page.
+ * under it. A page's own control strip, a `FloatingBar` with `placement="bar"`, is part of the bar. On a phone held
+ * sideways the sidebar hides and the bar scrolls away with the page.
  */
 export function AppShell({ brand, navGroups, title, titleAs: Title = "h1", trail, actions, children }: AppShellProps) {
   const short = useShortScreen();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [strip, setStrip] = useState<HTMLElement | null>(null);
   return (
     <SidebarProvider defaultOpen={defaultSidebarOpen()}>
       <AppSidebar
@@ -82,42 +84,49 @@ export function AppShell({ brand, navGroups, title, titleAs: Title = "h1", trail
       {/* min-w-0: as a flex item the inset would grow to its widest content and slide the bar under the sidebar.
           @container: what fits beside an open sidebar goes by this column, never by the window. */}
       <SidebarInset className="@container/page min-w-0">
+        {/* One sticky box holds the bar and the page's strip. As two, iOS Safari placed each on its own while scrolling,
+            and the strip shook against the bar with the page showing between them. */}
         <header
           data-slot="app-bar"
-          className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4 @2xl/page:px-6 [@media(max-height:32rem)]:static"
+          className="sticky top-0 z-20 shrink-0 bg-background [@media(max-height:32rem)]:static"
         >
-          <SidebarToggle className="-ml-1.5 shrink-0" />
-          <Separator orientation="vertical" className="mr-1 shrink-0 data-vertical:h-4 data-vertical:self-auto" />
-          {trail && trail.length > 0 && (
-            <Breadcrumb className="hidden shrink-0 @2xl/page:block">
-              <BreadcrumbList className="flex-nowrap">
-                {trail.map((step) => (
-                  <Fragment key={step.title}>
-                    <BreadcrumbItem>
-                      {step.href ? <BreadcrumbLink href={step.href}>{step.title}</BreadcrumbLink> : step.title}
-                    </BreadcrumbItem>
-                    <BreadcrumbSeparator />
-                  </Fragment>
-                ))}
-              </BreadcrumbList>
-            </Breadcrumb>
-          )}
-          <Title data-slot="app-bar-title" className="min-w-0 truncate text-sm font-semibold">
-            {title}
-          </Title>
-          <div
-            ref={setSlot}
-            data-slot="app-bar-facts"
-            className="ml-auto hidden min-w-0 items-center gap-x-4 overflow-hidden text-xs whitespace-nowrap text-muted-foreground @4xl/page:flex"
-          />
-          {actions && <div className="ml-auto flex shrink-0 items-center gap-2 @4xl/page:ml-2">{actions}</div>}
+          <div className="flex h-12 items-center gap-2 border-b px-4 @2xl/page:px-6">
+            <SidebarToggle className="-ml-1.5 shrink-0" />
+            <Separator orientation="vertical" className="mr-1 shrink-0 data-vertical:h-4 data-vertical:self-auto" />
+            {trail && trail.length > 0 && (
+              <Breadcrumb className="hidden shrink-0 @2xl/page:block">
+                <BreadcrumbList className="flex-nowrap">
+                  {trail.map((step) => (
+                    <Fragment key={step.title}>
+                      <BreadcrumbItem>
+                        {step.href ? <BreadcrumbLink href={step.href}>{step.title}</BreadcrumbLink> : step.title}
+                      </BreadcrumbItem>
+                      <BreadcrumbSeparator />
+                    </Fragment>
+                  ))}
+                </BreadcrumbList>
+              </Breadcrumb>
+            )}
+            <Title data-slot="app-bar-title" className="min-w-0 truncate text-sm font-semibold">
+              {title}
+            </Title>
+            <div
+              ref={setSlot}
+              data-slot="app-bar-facts"
+              className="ml-auto hidden min-w-0 items-center gap-x-4 overflow-hidden text-xs whitespace-nowrap text-muted-foreground @4xl/page:flex"
+            />
+            {actions && <div className="ml-auto flex shrink-0 items-center gap-2 @4xl/page:ml-2">{actions}</div>}
+          </div>
+          <div ref={setStrip} data-slot="app-bar-strip" className="px-4 not-empty:border-b @2xl/page:px-6" />
         </header>
         {/* isolate: no z-index inside a page, such as a table's pinned column, can paint over the bar. */}
         <div
           data-slot="app-page"
           className="isolate flex min-w-0 flex-1 flex-col gap-6 overflow-x-clip px-4 py-6 @2xl/page:px-6"
         >
-          <PageFactsSlot value={slot}>{children}</PageFactsSlot>
+          <PageFactsSlot value={slot}>
+            <AppBarStripSlot value={strip}>{children}</AppBarStripSlot>
+          </PageFactsSlot>
         </div>
       </SidebarInset>
     </SidebarProvider>
