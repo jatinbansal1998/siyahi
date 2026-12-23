@@ -13,7 +13,8 @@ import { useDerivedColumnTitle } from "@siyahi/ui/components/registry/niko-table
  * data table guide draws it: a ghost button with the direction's arrow. An
  * unsorted column's arrow shows on hover and focus, or faintly on a touchscreen. The
  * column menu takes two clicks for the same. Use it as a column's `header`:
- * `header: () => <DataTableSortHeader />`; the title defaults to `meta.label`.
+ * `header: () => <DataTableSortHeader />`; the title defaults to `meta.label`. It moves out by the button's padding and
+ * edge, 11px, so its name starts where the column's cells do.
  */
 export function DataTableSortHeader<TData extends RowData>({ title }: { title?: string | undefined }) {
   const { column } = useColumnHeaderContext<TData, unknown>(true);
@@ -22,7 +23,7 @@ export function DataTableSortHeader<TData extends RowData>({ title }: { title?: 
   const Icon = sorted === "asc" ? ArrowUpIcon : sorted === "desc" ? ArrowDownIcon : ArrowUpDownIcon;
   return (
     <DataTableColumnHeader>
-      <Button variant="ghost" size="sm" className="-ml-2" onClick={() => column.toggleSorting(sorted !== "desc")}>
+      <Button variant="ghost" size="sm" className="-ml-2.75" onClick={() => column.toggleSorting(sorted !== "desc")}>
         {label}
         <Icon aria-hidden="true" data-slot={sorted ? "sort-icon" : "sort-icon-idle"} />
         {sorted && <span className="sr-only">, sorted {sorted === "asc" ? "ascending" : "descending"}</span>}

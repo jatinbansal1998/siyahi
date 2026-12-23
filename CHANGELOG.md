@@ -2,6 +2,20 @@
 
 ## 0.1.9
 
+- Sizes step apart: a strip's figures are 24px (20px on a phone; were 18px), a section's
+  title 22px (was 20px), a block's 16px (was 17px) and a lead figure at most 40px (was
+  48px).
+- The first block of a `PageSection` draws no rule of its own under the section's, and a
+  section keeps 40px over its rule.
+- A `DataTable` that needs two thirds of its block or more fills it. Its column heads start
+  and end exactly where its cells do, and the controls over it stand at one height.
+- Chart gridlines are fainter than dividers (new token `--grid`). A sideways bar's name
+  sits level with its bar. In a `TimeSeriesChart` pane of three series or more only the
+  first tags the axis, as the legend holds every value.
+- `DistributionBar` draws each listed part at its true share, not stretched to the
+  longest. `ChangeGrid`'s figures are in the page's face.
+- A marked `MetricStrip` figure's box reaches 8px, not 12px, so it stays off a phone's
+  edge. A link button without an icon is underlined.
 - Added `AppShell`, the frame every app page sits in: the sidebar, one 48px bar with the
   page's name and its controls, and the page's column. `PageFacts` says how fresh a page
   is, in the bar where it has room; `PageIntro` is a page's first line, with "How to read

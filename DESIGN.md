@@ -43,7 +43,7 @@ a meaning:
   are fine.
 - **Edges that matter reach 3:1; the rest are hairlines.** A field's edge (input,
   textarea, select, input group, the command search) is `--input`, at 3:1 on the
-  canvas and the card; dividers, card rings, gridlines and the outlines of
+  canvas and the card; dividers, card rings and the outlines of
   buttons, toggles and code blocks are the `--border` hairline (the text colour
   at 18% in light, white at 20% in dark), firm enough to carry the page's
   structure. Focus is drawn inside the control, so no neighbour or clipping box
@@ -67,7 +67,7 @@ a meaning:
   item, `data-tone="negative"` or `"warning"` on a `TableRow`,
   and `getRowTone` on a `DataTableBody`, returning the tone for the row. It
   takes a faint wash of the colour over the card (7% in light, 12% in dark),
-  and a figure an outline of it, reaching 12px past the figure so its text
+  and a figure an outline of it, reaching 8px past the figure so its text
   stays in line with its neighbours'. The page decides, never the sign: a falling cost is good news.
   Mark one or two; a page where every row is washed marks nothing.
 
@@ -78,7 +78,7 @@ padding, so its content sits level with the page's text. Space, not a box or a
 rule, parts the blocks: 24px across and 32px down in a `PanelGrid`, and 24px
 between `MetricStrip` figures. Inside a card, `CardHeader` opens with a 1px
 `--border` hairline across its top (`12px` above the title, never under the
-text where a rule can read as a link) and sets `CardTitle` at 17px semibold
+text where a rule can read as a link) and sets `CardTitle` at 16px semibold
 with tight tracking in the foreground colour, 16px above the content, so each
 block's heading stands apart on the open page. A block's title and description
 always span the full card width so prose never competes with controls at any
@@ -140,10 +140,11 @@ the page, not bigger type.
 - **One line of controls, not a block of them.** A row of tabs or toggles that
   does not fit scrolls sideways and fades at the edge; never give it
   `flex-wrap`, nor a scrolling wrapper of your own.
-- **Gaps are set, not invented.** Stack a page's blocks and its
-  `PageSection`s 24px apart (`gap-6`), the room each section keeps under its
-  rule, so a rule sits evenly between what it parts; add no padding or gap of
-  your own around a block. The room goes inside the blocks (a table's rows,
+- **Gaps are set, not invented.** Stack a page's blocks 24px apart (`gap-6`). A
+  `PageSection` takes 40px over its rule and 24px under it, so a new part of the
+  page reads as one; add no padding or gap of your own around a block. The first
+  block of a section stands under the section's own rule and draws none, so give
+  a section a title only when it holds more than one block or the block has none. The room goes inside the blocks (a table's rows,
   a grid's gaps, a card's title), where the eye reads; more space around the
   rules only floats a block between two lines.
 
@@ -194,6 +195,21 @@ page's column. No app draws a bar, a gutter or a sidebar of its own.
   this page" for its terms. Then its figure.
 - **The bar's controls fit a phone in one row.** What a control reports (a
   refresh that failed) goes on the page.
+
+## Sizes
+
+Six steps carry a page, each plainly larger than the one below: 14px text and
+tables, 16px a block's title, 22px a section's, 24px a figure in a strip (20px on
+a phone), 40px the figure a page is about, with 12px for notes and 11px capitals
+for labels. Never set a size between two of them.
+
+- **The whole leads its parts.** The largest figure on a page is the one the page
+  is about, never a part of a larger one above it.
+- **Say a figure once.** A note under a figure adds something, such as what it
+  covers; it does not write the figure again in another form.
+- **Black means chosen.** Only a selected control is filled black. A state or a
+  side in the data is an outline or plain words, and never a solid green or red
+  slab: large marks take the same tint inside a full-colour edge as a bar.
 
 ## Page header
 
@@ -434,7 +450,7 @@ from the catalogue.
   fades at the edge with more behind it. Months are named at one even step back
   from the latest, and a line for a new financial year stands between two bars
   (`edge: "start"`), never through one.
-- Gridlines are solid hairlines, the scatter chart's too. Lines draw in left to right over 1.3s on
+- Gridlines are solid hairlines a step fainter than a divider (`--grid`), the scatter chart's too. Lines draw in left to right over 1.3s on
   first draw, a stack's fills revealed with them; then the names fade in, and
   each end dot as its line finishes; bars fade in rather than grow. Reduced
   motion shows them at once.
@@ -507,8 +523,9 @@ the attribute). Row hairlines stay; never stripes, never column rules.
 Only the sorted column shows a sort arrow; another's shows on hover, or
 faintly on a touchscreen.
 
-- **A table is as wide as its columns**, up to its block, so each figure sits
-  by its label rather than across a band of blank space; a wider table
+- **A table is as wide as its columns**, so each figure sits by its label. A
+  `DataTable` that needs two thirds of its block or more fills it, as a frame that
+  stops just short of everyone else's edge reads as a mistake. A wider table
   scrolls sideways inside its block. On a phone every table fills its block, so
   their edges line up. Where a table must fill its block elsewhere, such
   as one lined up with a chart beside it, the page sets `--table-width: 100%`

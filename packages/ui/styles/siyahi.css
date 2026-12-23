@@ -148,6 +148,8 @@
   --destructive: oklch(0.49 0.19 27.325);
   /* A step firmer than shadcn's 0.922 grey: with square, filled panels the hairlines carry the page's structure. */
   --border: oklch(0.145 0 0 / 18%);
+  /* A chart's gridlines: fainter than a divider, so the marks are what the eye meets first. */
+  --grid: oklch(0.145 0 0 / 10%);
   /* The edge of a field (input, textarea, select, input group) at 3:1: --border stays faint for dividers. */
   --input: oklch(0.64 0 0);
   /* Focus is the text colour, as black reads strongest: a field's edge thickens in it, any other control takes a halo. */
@@ -246,6 +248,8 @@
     /* Paler and calmer than the loss red, so a destructive label reads on its red tint over the card, hovered too. */
     --destructive: oklch(0.8 0.1 22.216);
     --border: oklch(1 0 0 / 20%);
+    /* Stock's 10% white all but vanished on this page. */
+    --grid: oklch(1 0 0 / 13%);
     --input: oklch(0.62 0 0);
     --ring: oklch(0.922 0 0);
     /*
@@ -700,7 +704,20 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
   flex-direction: row-reverse;
   /* Out to the cell's edge, and no further, with the cell's own padding inside. */
   margin-inline-end: -0.5rem;
-  padding-inline-end: 0.5rem;
+  /* Less the button's own 1px edge, so the name ends exactly where its figures do. */
+  padding-inline-end: calc(0.5rem - 1px);
+}
+/*
+ * The controls over a table stand at one height, the field's 32px: stock's compact button and toggle are 28px, and a
+ * row that mixed the two looked ragged. A touchscreen's larger targets (below) still win.
+ */
+@media (pointer: fine) {
+  [role="toolbar"]:not([data-slot="floating-bar"])
+    :is([class~="group/button"], [data-slot="toggle"], [data-slot="toggle-group-item"]):not(
+      [data-slot="input-group"] *
+    ) {
+    height: 2rem;
+  }
 }
 /*
  * A Progress in a table is a bar among bars: a DataBar's or a ChangeBar's height, and a tint inside a full-colour edge
@@ -753,6 +770,18 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
   width: var(--table-width, fit-content);
   max-width: 100%;
 }
+/*
+ * A data table that takes two thirds of its block or more fills it: a framed one 40px short of the edge everything else
+ * reaches reads as a mistake. The factor turns the least bit past two thirds into more than the block, which the clamp
+ * cuts to it. A browser without calc-size keeps the columns' width.
+ */
+@supports (width: calc-size(fit-content, size)) {
+  @media (min-width: 48rem) {
+    [data-slot="table-container"][role="region"] {
+      width: var(--table-width, calc-size(fit-content, clamp(size, (size - 66%) * 1000, 100%)));
+    }
+  }
+}
 /* On a phone the band of blank space is too narrow to matter, and tables of different widths leave a ragged edge. */
 @media (max-width: 47.99rem) {
   [data-slot="table-container"] {
@@ -784,10 +813,10 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
 }
 /*
  * A MetricStrip figure has no padding of its own, so its text lines up with its neighbours'; its wash and outline
- * reach 12px past it, into the gap, as a picked figure's outline does. --figure-wash is the wash the whole box takes.
+ * reach 8px past it, into the gap, as a picked figure's outline does. --figure-wash is the wash the whole box takes.
  */
 [data-slot="metric-strip-item"] {
-  --figure-reach: calc(var(--spacing) * 3);
+  --figure-reach: calc(var(--spacing) * 2);
   &:is([data-tone="negative"], [data-tone="warning"]) {
     --figure-wash: color-mix(in oklab, var(--exception) var(--wash), var(--card));
     background-color: var(--figure-wash);
@@ -911,11 +940,11 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
 }
 
 /*
- * Chart gridlines take the full border colour: stock shadcn draws them at half of it, which all but vanishes on the
- * dark page (10% white).
+ * Chart gridlines take --grid, a step under a divider: at a divider's weight a chart's grid drew as strongly as its
+ * thin marks. A zero line keeps the divider's.
  */
 [data-slot="chart"] .recharts-cartesian-grid line {
-  stroke: var(--border);
+  stroke: var(--grid);
 }
 
 /*
@@ -1045,16 +1074,40 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
 /*
  * Without a box or panel counter numbers, a block's heading needs its own anchor on the open page: a 1px hairline
  * above the header (12px over the title, matching PageSection's top-rule rhythm without reading as an underline) and
- * a 17px semibold, tight-tracked title in the foreground colour. Compact cards (`size="sm"`) keep their 14px size.
+ * a 16px semibold, tight-tracked title in the foreground colour. Compact cards (`size="sm"`) keep their 14px size.
  */
 [data-slot="card-header"] {
   border-top: 1px solid var(--border);
   padding-top: calc(var(--spacing) * 3);
 }
 [data-slot="card-title"] {
-  font-size: 1.0625rem;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
+}
+/*
+ * A block that opens a section stands under the section's own rule and title, so it draws no second rule: two within
+ * 100px, each with a title, read as two empty sections. Side by side, every block of the grid goes without, so their
+ * titles stay level; stacked, only the first does.
+ */
+[data-slot="page-section"] > :nth-child(2) {
+  &[data-slot="card"] > [data-slot="card-header"],
+  &[data-slot="panel-grid"] [data-slot="panel"]:first-child [data-slot="card-header"] {
+    border-top-width: 0;
+    padding-top: 0;
+  }
+  &[data-slot="panel-grid"] [data-slot="card-header"] {
+    @container panels (width >= 42rem) {
+      border-top-width: 0;
+      padding-top: 0;
+    }
+  }
+}
+/* A button drawn as a link has no edge or colour to tell it from bold text, so it is underlined at rest; one with an
+   icon, such as a chevron, already says it does something. */
+[class~="group/button"][class~="hover:underline"]:not(:has(svg)) {
+  text-decoration: underline;
+  text-decoration-color: var(--muted-foreground);
 }
 [data-slot="card"][data-size="sm"] [data-slot="card-title"] {
   font-size: 0.875rem;

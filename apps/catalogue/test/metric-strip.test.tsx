@@ -51,7 +51,7 @@ describe("MetricStrip sparklines", { timeout: 60_000 }, () => {
 });
 
 describe("MetricStrip tones", { timeout: 60_000 }, () => {
-  it("washes only the figure the page marks, in the page's colour, and outlines it 12px out so its text stays in line", async () => {
+  it("washes only the figure the page marks, in the page's colour, and outlines it 8px out so its text stays in line", async () => {
     const figures = october().locator('[data-slot="metric-strip-item"]');
     const fills = await figures.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
     // The wash as the theme mixes it, probed inside the strip's own card: an open card has no fill, so the tone mixes
@@ -78,12 +78,12 @@ describe("MetricStrip tones", { timeout: 60_000 }, () => {
       const neighbour = el.nextElementSibling?.querySelector('[data-slot="metric-strip-label"]') as Element;
       return {
         outline: [style.outlineWidth, style.outlineOffset],
-        shadow: style.boxShadow.endsWith("0px 0px 0px 12px"),
+        shadow: style.boxShadow.endsWith("0px 0px 0px 8px"),
         // The label's top against its neighbour's: the wash reaches out, the text does not move in.
         offset: label.getBoundingClientRect().top - neighbour.getBoundingClientRect().top,
       };
     });
-    expect(marked).toEqual({ outline: ["1px", "12px"], shadow: true, offset: 0 });
+    expect(marked).toEqual({ outline: ["1px", "8px"], shadow: true, offset: 0 });
   });
 });
 
@@ -248,7 +248,7 @@ describe("a lead MetricStrip", { timeout: 60_000 }, () => {
     expect(lead.colour).toBe(await themeColor(page, "--foreground"));
     expect(figures.map((figure) => figure.fill)).toEqual(figures.map(() => "rgba(0, 0, 0, 0)"));
     for (const figure of supporting) {
-      expect(figure.size * 2).toBeLessThan(lead.size);
+      expect(figure.size * 1.5).toBeLessThan(lead.size);
       // Beside the lead on a laptop, its value within the lead figure's height.
       expect(figure.left).toBeGreaterThan(lead.right);
       expect(Math.abs(figure.bottom - lead.bottom)).toBeLessThan(lead.size / 2);

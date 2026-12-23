@@ -128,7 +128,7 @@ export function TimeSeriesChartCard({
             <span className="text-xs text-muted-foreground">
               Chart by{" "}
               <a
-                className="text-link underline-offset-4 hover:underline"
+                className="underline decoration-border underline-offset-4 hover:text-foreground"
                 href="https://www.tradingview.com/lightweight-charts/"
               >
                 TradingView Lightweight Charts

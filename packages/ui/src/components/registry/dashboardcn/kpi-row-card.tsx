@@ -115,12 +115,12 @@ export interface MetricStripProps extends Omit<React.ComponentProps<typeof Card>
 }
 
 // Tailwind finds classes by scanning source, so each step is written out whole. A figure stays at least about 150px
-// wide, room for ₹45,12,300 at text-lg, and up to eight figures, none sits alone under a full row: five run 3 + 2
+// wide, room for ₹45,12,300 at text-xl, and up to eight figures, none sits alone under a full row: three run 1 + 2, five 3 + 2
 // and seven 4 + 3 rather than leave one under pairs.
 const COLUMNS: Record<number, string> = {
   1: "",
   2: "@2xs/strip:grid-cols-2",
-  3: "@lg/strip:grid-cols-3",
+  3: "@2xs/strip:grid-cols-2 @2xs/strip:*:first:col-span-2 @lg/strip:grid-cols-3 @lg/strip:*:first:col-span-1",
   4: "@2xs/strip:grid-cols-2 @3xl/strip:grid-cols-4",
   5: "@lg/strip:grid-cols-3 @3xl/strip:grid-cols-5",
   6: "@2xs/strip:grid-cols-2 @xl/strip:grid-cols-3 @5xl/strip:grid-cols-6",
@@ -139,14 +139,14 @@ const FIGURE_MAX = "40rem"
 type Role = "strip" | "blocks" | "lead" | "supporting"
 
 const VALUE_SIZE: Record<Role, string> = {
-  strip: "text-lg tracking-tight",
+  strip: "text-xl tracking-tight @2xl/strip:text-2xl",
   // A container, so the figure inside it (BLOCK_FIGURE) is sized by its block's width. The block itself cannot be the
   // container: containment ends its subgrid, and a label that wraps would no longer lower its neighbours' values.
   blocks: "mt-2 @container",
   // Sized by the strip's width, so sixteen characters (₹12,45,23,800.50) fit a phone; a longer figure breaks rather
   // than push the page sideways.
-  lead: "text-[length:clamp(1.5rem,10cqi,3rem)] leading-tight wrap-anywhere",
-  supporting: "text-lg tracking-tight",
+  lead: "text-[length:clamp(1.5rem,10cqi,2.5rem)] leading-tight wrap-anywhere",
+  supporting: "text-xl tracking-tight @2xl/strip:text-2xl",
 }
 
 // Ten characters and a Delta's icon (−₹1,42,600) fit the narrowest block a headline takes, 112px inside its padding

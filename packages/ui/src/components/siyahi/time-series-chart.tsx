@@ -807,8 +807,14 @@ class Drawing {
     this.width = width;
     // A side legend gives every series of the first pane a row with its value, so the tags would only pile up on
     // the axis and hide its ticks. Stacked bars never take one.
-    this.lines[0]?.forEach((line, s) =>
-      line.applyOptions({ lastValueVisible: valueTags && this.kinds[0]?.[s] !== "stacked-bars" }),
+    // In any pane of three series or more only the first keeps its tag, for the same reason: the legend has them all.
+    this.lines.forEach((lines, p) =>
+      lines.forEach((line, s) =>
+        line.applyOptions({
+          lastValueVisible:
+            (p > 0 || valueTags) && (s === 0 || lines.length < 3) && this.kinds[p]?.[s] !== "stacked-bars",
+        }),
+      ),
     );
     if (this.narrow !== width < NARROW) {
       this.narrow = width < NARROW;

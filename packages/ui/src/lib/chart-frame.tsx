@@ -656,6 +656,9 @@ export const everyNth = <V,>(values: readonly V[], step: number): V[] =>
 
 /** The height of one line of a tick's text. */
 const TICK_LINE = 14;
+// The same in the label's own unit: Recharts centres a name by adding its line height to a cap height in em, and with
+// one in px the sum is invalid, so the name stood on the bar's middle, 4px high of it.
+const TICK_LINE_EM = `${TICK_LINE / 12}em`;
 /**
  * How far a sideways bar's name ends above, and its detail starts below, the line that parts them. A name's last
  * line sits on its baseline and a detail's first line hangs from its top, so their boxes reach about 3px into this
@@ -710,7 +713,7 @@ function fittedTick<T extends object, K extends keyof T>(
             maxLines={2}
             textAnchor="end"
             verticalAnchor={detail ? "end" : "middle"}
-            lineHeight={TICK_LINE}
+            lineHeight={TICK_LINE_EM}
             style={{ fontSize: "var(--text-xs)" }}
             aria-label={name}
             className="recharts-cartesian-axis-tick-value fill-muted-foreground"
@@ -725,7 +728,7 @@ function fittedTick<T extends object, K extends keyof T>(
               maxLines={2}
               textAnchor="end"
               verticalAnchor="start"
-              lineHeight={TICK_LINE}
+              lineHeight={TICK_LINE_EM}
               style={{ fontSize: "var(--text-xs)", fontVariantNumeric: "tabular-nums" }}
               aria-label={detail}
               className="fill-muted-foreground tabular-nums"
