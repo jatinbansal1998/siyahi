@@ -89,28 +89,6 @@ describe("FloatingBar", { timeout: 60_000 }, () => {
     expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("1D");
   });
 
-  it("keeps a placement bar strip joined to the app's bar however far the page scrolls", async () => {
-    const bar = page.locator('[data-slot="app-bar"]');
-    const strip = bar.locator('[data-slot="floating-bar"]');
-    await strip.waitFor();
-    try {
-      for (const top of [0, 137, 2000]) {
-        await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), top);
-        expect(await page.evaluate(() => scrollY)).toBe(top);
-        const title = await bar.locator("> div").first().boundingBox();
-        const box = await strip.boundingBox();
-        // The title's row is 48px at the window's head, and the strip starts on its foot.
-        expect([title?.y, title?.height, box?.y]).toEqual([0, 48, 48]);
-      }
-      expect(await strip.evaluate((el) => getComputedStyle(el).position)).toBe("static");
-      // Its controls still change the page it was written in.
-      await strip.getByRole("button", { name: "3Y", exact: true }).click();
-      await page.locator("#app-returns").getByText("Yearly return over 3 years").waitFor();
-    } finally {
-      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-    }
-  });
-
   it("fits a 390px phone without sideways document scroll", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     try {
@@ -199,5 +177,34 @@ describe("FloatingBar", { timeout: 60_000 }, () => {
     expect(stuck.tops[1]! - stuck.tops[0]!).toBeGreaterThanOrEqual(28);
     expect(stuck.tops[1]).toBeLessThan(60);
     await scope.evaluate((el) => el.scrollTo(0, 0));
+  });
+
+  it("keeps a placement bar strip joined to the app's bar however far the page scrolls", async () => {
+    await page.goto(page.url().replace(/#.*/, "#/pages/page-controls"));
+    const bar = page.locator('[data-slot="app-bar"]');
+    const strip = bar.locator('[data-slot="floating-bar"]');
+    await strip.waitFor();
+    // Room to scroll, whatever the page's length: inside the column the bar sticks in, not under it.
+    await page.locator('[data-slot="app-page"]').evaluate((el) => (el.style.paddingBottom = "3000px"));
+    for (const top of [0, 137, 2000]) {
+      await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), top);
+      expect(await page.evaluate(() => scrollY)).toBe(top);
+      const title = await bar.locator("> div").first().boundingBox();
+      const box = await strip.boundingBox();
+      // The title's row is 48px at the window's head, and the strip starts on its foot.
+      expect([title?.y, title?.height, box?.y]).toEqual([0, 48, 48]);
+    }
+    expect(await strip.evaluate((el) => getComputedStyle(el).position)).toBe("static");
+    // Its controls still change the page it was written in.
+    await strip.getByRole("button", { name: "3Y", exact: true }).click();
+    await page.locator("#app-returns").getByText("Yearly return over 3 years").waitFor();
+  });
+
+  it("leaves a page's own section strip in reach where no page control sits in the bar", async () => {
+    await page.goto(page.url().replace(/#.*/, "#/layout"));
+    await page.getByRole("heading", { level: 1, name: "Page layout", exact: true }).waitFor();
+    await page.locator("#floating-bar").waitFor();
+    // An example on this page that drew into the bar would hide the sections' strip on a phone.
+    expect(await page.locator('[data-slot="app-bar-strip"]').evaluate((el) => el.childElementCount)).toBe(0);
   });
 });

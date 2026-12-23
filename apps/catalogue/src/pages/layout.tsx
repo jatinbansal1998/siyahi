@@ -202,11 +202,6 @@ export const layout: Page = {
             "Two rows docked at the head, each with its label: a horizon, and a view with a button beside it. Both stay as the page scrolls, and each scrolls sideways on its own on a phone.",
         },
         {
-          name: "floating-bar-app",
-          caption:
-            "placement=\"bar\" puts a page's horizon in the app's own bar: here, in the bar at the top of this catalogue page.",
-        },
-        {
           name: "floating-bar-scope",
           caption:
             "An index Select and timeframe ToggleGroup composed inside FloatingBar, parted by a vertical Separator.",
