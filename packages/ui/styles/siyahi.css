@@ -148,6 +148,8 @@
   --destructive: oklch(0.49 0.19 27.325);
   /* A step firmer than shadcn's 0.922 grey: with square, filled panels the hairlines carry the page's structure. */
   --border: oklch(0.145 0 0 / 18%);
+  /* What dims the page behind a dialog or a sheet, in both schemes: enough that a dark page, too, visibly steps back. */
+  --scrim: oklch(0 0 0 / 40%);
   /* A chart's gridlines: fainter than a divider, so the marks are what the eye meets first. */
   --grid: oklch(0.145 0 0 / 10%);
   /* The edge of a field (input, textarea, select, input group) at 3:1: --border stays faint for dividers. */
@@ -651,6 +653,27 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
   [class~="text-muted-foreground/80"]
 ) {
   color: var(--muted-foreground);
+}
+
+/*
+ * Depth is a solid surface, a hairline and, under a dialog or a sheet, a dimmed page (DESIGN.md, "Floating surfaces lie
+ * flat"). Stock dims the page by 10% black, which on the dark page is no change the eye can see, and blurs it, which
+ * hides the figures a dialog is about. The -webkit- line is for Safari before 18, which reads no other.
+ */
+[data-slot$="-overlay"] {
+  background-color: var(--scrim);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/*
+ * Stock edges a floating surface (a menu, a popover, a dialog, a chart's tooltip) at about 1.2:1 against the page,
+ * fainter than the dividers it covers, and with no shadow that edge is all that parts it from the data under it.
+ */
+[class~="bg-popover"][class~="ring-foreground/10"] {
+  --tw-ring-color: var(--border);
+}
+[class~="bg-background"][class~="border-border/50"] {
+  border-color: var(--border);
 }
 
 /*

@@ -9,6 +9,10 @@ Published as `0.2.0-next.<n>` pre-releases.
   mounting a Recharts instance per tile, shared text/number formatters cache `Intl` instances
   and style reads, chart and table hot paths skip redundant redraws and layout scans, interactive
   controls transition visual properties only, and horizontal/overlay scrollers contain overscroll.
+- A dialog, sheet or drawer dims the page behind it by 40% black (new token `--scrim`) and no
+  longer blurs it: in dark the old 10% could not be seen, and the blur hid the figures the dialog
+  was about. Menus, popovers, dialogs and chart tooltips take the divider colour (`--border`) on
+  their edge, a step firmer. `DESIGN.md` says how Siyahi shows depth: no glass, blur or shadows.
 
 ## 0.1.9
 

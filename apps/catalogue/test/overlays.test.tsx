@@ -117,6 +117,41 @@ describe("floating surfaces lie flat", { timeout: 60_000 }, () => {
     await box.evaluate((el) => (el as Element).remove());
   });
 
+  it("dims the page behind a dialog and a sheet, light or dark, and never blurs it", async () => {
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const [route, title] of [
+        ["inputs/dialog", "Dialog"],
+        ["inputs/sheet", "Sheet"],
+      ] as const) {
+        const preview = await open(route, title);
+        await preview.getByRole("button").first().click();
+        const overlay = page.locator('[data-slot$="-overlay"]');
+        await overlay.waitFor();
+        expect(await style(overlay, "background-color", "backdrop-filter"), `${scheme} ${title}`).toEqual([
+          await themeColor(page, "--scrim"),
+          "none",
+        ]);
+      }
+    }
+    await page.emulateMedia({ colorScheme: null });
+  });
+
+  it("edges a floating surface in the divider colour, a chart's tooltip too", async () => {
+    // The classes stock shadcn writes on a menu, a popover and a dialog, and on a chart's tooltip.
+    const [ring = "", edge] = await probe(
+      `<div id="popup" class="bg-popover ring-1 ring-foreground/10"></div>
+       <div id="tooltip" class="border border-border/50 bg-background"></div>`,
+      [
+        ["#popup", "box-shadow"],
+        ["#tooltip", "border-top-color"],
+      ],
+    );
+    const border = await themeColor(page, "--border");
+    expect(drawnLayers(ring)).toEqual([`${border} 0px 0px 0px 1px`]);
+    expect(edge).toBe(border);
+  });
+
   it("washes any invalid field, and a box that holds one, though neither is named", async () => {
     const [plain, chips, inner] = await probe(
       `<input id="plain" aria-invalid="true" />
