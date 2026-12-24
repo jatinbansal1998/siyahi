@@ -19,7 +19,9 @@ For any UI need, take the first of these that works:
 
 A component added from shadcn needs no styling of its own. The theme sets
 tokens, and components keep the look shadcn gives them: `--radius` is 0;
-every shadow size is transparent, so `shadow-md` draws nothing; a faded muted
+every shadow size is transparent, so `shadow-md` draws nothing; a slot named
+`*-overlay` dims the page by `--scrim` with no blur; a `bg-popover` surface's
+faint ring reads at `--border`; a faded muted
 text class reads at the muted colour; and a field is what HTML
 makes one (`input`, `textarea`, `select`, plus Base UI's select trigger), so a
 new field takes the focus edge and invalid wash, shown on the box when it

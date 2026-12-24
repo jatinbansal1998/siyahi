@@ -159,11 +159,21 @@ the page, not bigger type.
 - **Square corners**: `--radius` is 0, so every corner a component takes from
   the theme is square. A part shadcn rounds fully (a dot, a pill, a switch)
   stays round. Never add a `rounded-*` class to a box.
-- **Floating surfaces lie flat.** Nothing casts a drop shadow: every shadow
-  size is transparent. A page-wide control bar (`FloatingBar`) sits on the
-  `--popover` surface inside a 1px `--border` hairline with square corners,
-  sticks near the foot of the viewport as the reader scrolls, and settles at
-  the end of the page without covering the last block.
+- **Floating surfaces lie flat.** Depth comes from three things: a solid
+  surface, a 1px `--border` hairline round it and, under a dialog or a sheet,
+  a dimmed page. Nothing casts a drop shadow (every shadow size is
+  transparent) and nothing is see-through or blurred: glass over figures can take
+  a label under 4.5:1 where a chart's mark passes beneath it, and a shadow
+  all but vanishes in dark. Never add `backdrop-blur`, a `shadow-*` or a
+  see-through fill to a bar, a menu or a header.
+  - A bar, a menu, a popover or a chart's tooltip covers what it needs and
+    leaves the page at full strength, since the reader is still on the page.
+  - A dialog, a sheet or a drawer stops the page, so the page dims behind it by
+    `--scrim`, 40% black in light and dark, and stays sharp: the row or the
+    figure the dialog is about can still be read.
+  - A page-wide control bar (`FloatingBar`) sits on the `--popover` surface,
+    sticks near the foot of the viewport as the reader scrolls, and settles at
+    the end of the page without covering the last block.
 - Badges stay boxed (an outline), the primary button and the pressed toggle
   black (white in dark).
 

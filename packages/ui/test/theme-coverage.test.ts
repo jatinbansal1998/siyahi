@@ -49,4 +49,17 @@ describe("the theme covers every shadcn component", () => {
       );
     expect(gaps).toEqual([]);
   });
+
+  it("leaves no blurred backdrop the theme does not clear, as it clears an overlay's", () => {
+    const gaps = readdirSync(ui)
+      .filter((file) => file.endsWith(".tsx"))
+      .flatMap((file) =>
+        readFileSync(path.join(ui, file), "utf8")
+          // One piece per element that names its slot, so a class is read beside the slot it is drawn on.
+          .split(/(?=data-slot=")/)
+          .filter((element) => /\bbackdrop-blur/.test(element) && !/^data-slot="[\w-]+-overlay"/.test(element))
+          .map((element) => `${file}: ${element.slice(0, 60)}`),
+      );
+    expect(gaps).toEqual([]);
+  });
 });
