@@ -1,6 +1,6 @@
 import { FamilyIndex, FamilyView, Section } from "./example";
 import { PageHeader, PageToc } from "@siyahi/ui";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import type { Page } from "./page";
 import { blocks } from "./pages/blocks";
 import { components, inputs } from "./pages/components";
@@ -14,6 +14,12 @@ import { CatalogueSearch } from "./search";
 import { Shell } from "./shell";
 
 const PAGES: Page[] = [overview, foundations, components, inputs, layout, data, blocks, pages];
+// Exact routes for the screenshot check: every category page, plus each family's own page
+// when the category is not drawn as one stacked page.
+const CATALOGUE_ROUTES = PAGES.flatMap((p) => [
+  `#/${p.id}`,
+  ...(p.layout === "stack" ? [] : p.families.map((f) => `#/${p.id}/${f.id}`)),
+]);
 
 function PageBody({ page }: { page: Page }) {
   if (page.layout !== "stack") return <FamilyIndex page={page} />;
@@ -32,6 +38,9 @@ function PageBody({ page }: { page: Page }) {
 
 export function App() {
   const route = useRoute();
+  useEffect(() => {
+    document.documentElement.dataset.catalogueRoutes = JSON.stringify(CATALOGUE_ROUTES);
+  }, []);
   const page = PAGES.find((p) => p.id === route.page) ?? overview;
   const family = page.families.find((f) => f.id === route.section);
   const nav = PAGES.map((p) => ({

@@ -60,7 +60,7 @@ import { parseArgs } from "node:util";
 import { chromium, errors, webkit } from "playwright";
 
 /** @typedef {{ name: string, width: number, height: number, dark: boolean, touch: boolean }} Mode */
-/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], crushed: string[], wobbly: string[], hiding: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, h1: string | null }} Probe */
+/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], crushed: string[], wobbly: string[], hiding: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, hasChart: boolean, h1: string | null }} Probe */
 // How long --wait-for may take to appear before the mode fails.
 const WAIT_FOR_TIMEOUT = 15_000;
 // Tallest PNG written. Headless Chromium renders taller pages, but many image
@@ -78,12 +78,18 @@ const { values, positionals } = parseArgs({
     widths: { type: "string", default: "1920,768,440,390" },
     script: { type: "string" },
     browser: { type: "string", default: "chromium" },
+    concurrency: { type: "string", default: "2" },
   },
 });
 if (positionals.length === 0) {
   console.error(
-    "usage: siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font 'Geist'] [--chrome <selector>] [--wait-for <selector>] [--widths 1920,768,440,390] [--script probe.mjs] [--browser chromium|webkit]",
+    "usage: siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font 'Geist'] [--chrome <selector>] [--wait-for <selector>] [--widths 1920,768,440,390] [--script probe.mjs] [--browser chromium|webkit] [--concurrency 2]",
   );
+  process.exit(2);
+}
+const concurrency = Number(values.concurrency);
+if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) {
+  console.error("--concurrency must be an integer between 1 and 16");
   process.exit(2);
 }
 const engine = { chromium, webkit }[values.browser];
@@ -448,6 +454,7 @@ const PROBE = `((chrome) => {
     font: first,
     fontLoaded: systemFace || (document.fonts.check('16px "' + first + '"') && [...document.fonts].some((f) => f.family.replace(/["']/g, "") === first && f.status === "loaded")),
     docHeight: de.scrollHeight,
+    hasChart: Boolean(document.querySelector("svg.recharts-surface, canvas")),
     h1: h1 ? h1.textContent.trim().slice(0, 60) : null,
   };
 })(${JSON.stringify(values.chrome)})`;
@@ -505,9 +512,13 @@ async function shoot(browser, url, mode) {
     /** @type {Probe} */
     const probe = await page.evaluate(PROBE);
     const height = Math.max(probe.docHeight, mode.height);
-    await page.setViewportSize({ width: mode.width, height });
-    await page.waitForTimeout(1500);
-    await page.evaluate(SETTLE);
+    // Only grow the viewport and wait for resize/chart animations when the viewport actually
+    // changed height or the page contains a chart canvas/SVG that may still be animating.
+    if (height !== mode.height || probe.hasChart) {
+      if (height !== mode.height) await page.setViewportSize({ width: mode.width, height });
+      await page.waitForTimeout(1500);
+      await page.evaluate(SETTLE);
+    }
     const base = `${slugOf(url)}-${mode.name}`;
     clearShots(base);
     const count = Math.ceil(height / SEGMENT_MAX);
@@ -600,7 +611,7 @@ async function capturePages() {
 try {
   // Share one browser and keep all modes of a page together without opening
   // the whole catalogue at once.
-  const results = await Promise.allSettled(Array.from({ length: Math.min(2, urls.length) }, capturePages));
+  const results = await Promise.allSettled(Array.from({ length: Math.min(concurrency, urls.length) }, capturePages));
   const rejected = results.find((result) => result.status === "rejected");
   if (rejected) throw rejected.reason;
 } finally {
