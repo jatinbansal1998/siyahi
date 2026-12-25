@@ -24,27 +24,115 @@ concurrency:
 
 jobs:
   shots-shard:
-    name: Screenshots ${{ matrix.shard }}/4
+    name: Screenshots ${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    # One runner took about 8 minutes, 7 of them shooting pages one after another;
-    # four parts each shoot every fourth page. Each part finds the pages itself, as
-    # a separate job to find them would add its own setup before any part starts.
+    timeout-minutes: 15
+    # 10 balanced shards match the 4:1 Chromium:WebKit mode ratio (8 Chromium modes vs 2 WebKit
+    # modes per page), so every shard captures ~80 screenshots and finishes together.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        include:
+          - browser: chromium
+            shard: 1
+            total: 8
+            extra_args: ""
+          - browser: chromium
+            shard: 2
+            total: 8
+            extra_args: ""
+          - browser: chromium
+            shard: 3
+            total: 8
+            extra_args: ""
+          - browser: chromium
+            shard: 4
+            total: 8
+            extra_args: ""
+          - browser: chromium
+            shard: 5
+            total: 8
+            extra_args: ""
+          - browser: chromium
+            shard: 6
+            total: 8
+            extra_args: ""
+          - browser: chromium
+            shard: 7
+            total: 8
+            extra_args: ""
+          - browser: chromium
+            shard: 8
+            total: 8
+            extra_args: ""
+          - browser: webkit
+            shard: 1
+            total: 2
+            extra_args: "--browser webkit --widths 1366-light,390-dark"
+          - browser: webkit
+            shard: 2
+            total: 2
+            extra_args: "--browser webkit --widths 1366-light,390-dark"
     # Same Playwright image as the CI test jobs; its tag must match the lockfile.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
     steps:
       - uses: actions/checkout@v7
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      - name: Resolve toolchain versions
+        id: vp
+        run: |
+          echo "version=$(sed -nE 's/^  vite-plus: ([0-9][^ ]*)$/\1/p' pnpm-workspace.yaml)" >> "$GITHUB_OUTPUT"
+          echo "node=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json","utf8")).engines?.node ?? "")')" >> "$GITHUB_OUTPUT"
+          echo "pnpm=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json","utf8")).packageManager ?? "")')" >> "$GITHUB_OUTPUT"
+      - name: Restore Vite+ toolchain
+        id: vp_cache
+        if: steps.vp.outputs.version != ''
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.vite-plus
+          key: vite-plus-v1-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.vp.outputs.version }}-node${{ steps.vp.outputs.node }}-${{ steps.vp.outputs.pnpm }}
+      - name: Activate cached Vite+
+        if: steps.vp_cache.outputs.cache-hit == 'true'
+        run: |
+          echo "$HOME/.vite-plus/bin" >> "$GITHUB_PATH"
+          "$HOME/.vite-plus/bin/vp" env use "${{ steps.vp.outputs.node }}"
+      - name: Install Vite+
+        if: steps.vp_cache.outputs.cache-hit != 'true'
+        uses: voidzero-dev/setup-vp@v1.21.2
         with:
           node-version-file: package.json
-          cache: true
+          cache: false
+          run-install: false
+      - name: Warm pnpm shim
+        if: steps.vp.outputs.version != '' && steps.vp_cache.outputs.cache-hit != 'true'
+        run: vp pm cache dir
+      - name: Save Vite+ toolchain
+        if: steps.vp.outputs.version != '' && steps.vp_cache.outputs.cache-hit != 'true' && matrix.browser == 'chromium' && matrix.shard == 1
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.vite-plus
+          key: ${{ steps.vp_cache.outputs.cache-primary-key }}
+      - name: Resolve pnpm store
+        id: pnpm_store
+        run: echo "path=$(vp pm cache dir)" >> "$GITHUB_OUTPUT"
+      - name: Restore pnpm store
+        id: pnpm_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.pnpm_store.outputs.path }}
+          key: pnpm-v1-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+          restore-keys: |
+            pnpm-v1-playwright-${{ runner.os }}-${{ runner.arch }}-
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+      - name: Save pnpm store
+        if: steps.pnpm_cache.outputs.cache-hit != 'true' && matrix.browser == 'chromium' && matrix.shard == 1
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ steps.pnpm_store.outputs.path }}
+          key: ${{ steps.pnpm_cache.outputs.cache-primary-key }}
       - name: Build
         run: vp run -r build
-      - name: Shoot every catalogue page and family
+      - name: Shoot catalogue shard
         run: |
           pnpm --filter @siyahi/catalogue preview --port 4173 --strictPort &
           # Up to a minute for the preview server to answer.
@@ -52,42 +140,32 @@ jobs:
             node -e "fetch('http://localhost:4173/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))" && break
             sleep 1
           done
-          # A category's index shows each family's first example, clipped; its cards link every family's own
-          # page (#/<category>/<id>), which shows the whole family. Run from packages/tools, where playwright is.
+          # Read the catalogue's exact route list from #/overview (~1s instead of loading every lazy
+          # example across all 8 category pages, which previously took ~67s per shard). Also keep any
+          # in-page #/overview/* section links rendered in main (such as #/overview/install).
           (cd packages/tools && node --input-type=module -e '
             import { chromium } from "playwright";
             const base = "http://localhost:4173/";
-            const categories = ["overview", "foundations", "components", "inputs", "layout", "data", "blocks", "pages"];
             const browser = await chromium.launch();
-            const routes = categories.map((category) => `#/${category}`);
-            for (const category of categories) {
-              // A new tab per category: in one tab only the hash changes, and the old category is still drawn
-              // until React re-renders. Once the examples have loaded, a category drawn as one page
-              // (Foundations, Layout) has no links; waiting for a link there cost 10s each.
-              const page = await browser.newPage();
-              await page.goto(`${base}#/${category}`);
-              await page.getByRole("heading", { level: 1 }).first().waitFor();
-              await page.getByRole("status").filter({ hasText: "Loading examples" }).waitFor({ state: "detached" });
-              const anchors = page.locator(`main a[href^="#/${category}/"]`);
-              const links = await anchors.evaluateAll((all) => all.map((anchor) => anchor.getAttribute("href")));
-              for (const link of links) if (link && !routes.includes(link)) routes.push(link);
-              await page.close();
-            }
+            const page = await browser.newPage();
+            await page.goto(`${base}#/overview`);
+            await page.waitForFunction(() => Boolean(document.documentElement.dataset.catalogueRoutes));
+            const routes = JSON.parse(await page.evaluate(() => document.documentElement.dataset.catalogueRoutes));
+            const extra = await page.locator("main a[href^=\"#/overview/\"]").evaluateAll((all) =>
+              all.map((anchor) => anchor.getAttribute("href")),
+            );
+            for (const link of extra) if (link && !routes.includes(link)) routes.push(link);
             await browser.close();
             console.log(routes.map((route) => base + route).join("\n"));
           ') > routes.txt
-          awk -v part=${{ matrix.shard }} 'NR % 4 == part - 1' routes.txt > part.txt
-          echo "Shooting $(wc -l < part.txt) of $(wc -l < routes.txt) pages"
-          status=0
-          pnpm shots --out shots $(cat part.txt) || status=1
-          # Safari's engine, on a laptop and a phone: a scheme each, as what differs there is layout, not colour.
-          pnpm shots --browser webkit --out shots --widths 1366-light,390-dark $(cat part.txt) || status=1
-          exit $status
+          awk -v part=${{ matrix.shard }} -v total=${{ matrix.total }} 'NR % total == part - 1' routes.txt > part.txt
+          echo "Shooting $(wc -l < part.txt) of $(wc -l < routes.txt) pages (${{ matrix.browser }})"
+          pnpm shots --concurrency 4 --out shots ${{ matrix.extra_args }} $(cat part.txt)
       - name: Attach this part's images
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: shots-${{ matrix.shard }}
+          name: shots-${{ matrix.browser }}-${{ matrix.shard }}
           path: shots/
           retention-days: 1
 

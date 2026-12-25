@@ -198,6 +198,22 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     expect(run.output).toContain("--widths must be");
   });
 
+  it("accepts a positive --concurrency and rejects values outside 1..16", async () => {
+    const ok = await shoot('<main style="padding:16px"><h1>Fast</h1></main>', PAGE_FONT, [
+      "--widths",
+      "390-light",
+      "--concurrency",
+      "4",
+    ]);
+    expect(ok.status, ok.output).toBe(0);
+    expect(ok.sizesOf("390-light")).toEqual([{ width: 390, height: 844 }]);
+    for (const bad of ["0", "17", "abc"]) {
+      const rejected = await shoot("<main><h1>Bad</h1></main>", PAGE_FONT, ["--concurrency", bad]);
+      expect(rejected.status).toBe(2);
+      expect(rejected.output).toContain("--concurrency must be an integer between 1 and 16");
+    }
+  });
+
   it("captures caller-selected intermediate widths in both schemes", async () => {
     const run = await shoot('<main style="padding:16px"><h1>Tablet</h1></main>', PAGE_FONT, ["--widths", "768,1366"]);
     expect(run.status, run.output).toBe(0);
