@@ -232,19 +232,7 @@ const RESTYLE = {
   contracts: [{ pattern: "^(Collapsible|CollapsibleContent)$", allow: ["layout", "spacing"] }],
 };
 
-/**
- * Runs `rule` with `options` unless the config passes its own.
- * @param {Rule} rule
- * @param {object} options
- * @returns {Rule}
- */
-function withOptions(rule, options) {
-  return {
-    ...rule,
-    create: (context) =>
-      rule.create(context.options?.length ? context : Object.create(context, { options: { value: [options] } })),
-  };
-}
+const noRestyle = shadcn.rules["no-restyle"];
 
 /** Rules for pages that use Siyahi. */
 const pageRules = {
@@ -254,7 +242,12 @@ const pageRules = {
   "no-chart-theme-map": scoped(noChartThemeMap),
   "no-raw-colors": scoped(shadcn.rules["no-raw-colors"]),
   "no-arbitrary-values": scoped(shadcn.rules["no-arbitrary-values"]),
-  "no-restyle": scoped(withOptions(shadcn.rules["no-restyle"], RESTYLE)),
+  // Runs shadcn's no-restyle with RESTYLE unless the config passes its own options.
+  "no-restyle": scoped({
+    ...noRestyle,
+    create: (context) =>
+      noRestyle.create(context.options?.length ? context : Object.create(context, { options: { value: [RESTYLE] } })),
+  }),
 };
 
 /** @type {{ meta: { name: string }, rules: Record<string, Rule> }} */
