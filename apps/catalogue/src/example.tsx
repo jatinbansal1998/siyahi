@@ -75,8 +75,7 @@ function Example({ name, caption }: ExampleSpec) {
           </CollapsibleTrigger>
         </div>
         <div data-open={open || undefined} className="grid min-w-0 items-start data-open:xl:grid-cols-2">
-          {/* The well is the page's canvas, so a card inside it sits raised in both schemes; a muted wash was lighter
-            than the card in dark, and the cards looked sunk into a tray. */}
+          {/* Preview sits on the page's own background so open cards match how they read in an app. */}
           <div data-slot="example-preview" className="flex min-w-0 flex-col gap-4 bg-background p-4 md:p-6">
             {preview}
           </div>
@@ -158,8 +157,8 @@ function PropsTable({ rows }: { rows: PropRow[] }) {
 }
 
 /**
- * A family's reference under its title and lead, fastest answer first: the line to copy, its props, its rules, then
- * live examples.
+ * A family's reference under its title and lead: the first live example, then the line to copy, its props, its rules,
+ * and any remaining examples.
  * `level` is the rank of its own headings: 2 when the family has the page to itself, 3 under a stacked page's h2.
  */
 function FamilyBody({ family, level }: { family: Family; level: 2 | 3 }) {

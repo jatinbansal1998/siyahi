@@ -6,8 +6,8 @@ import { defineConfig } from "vite-plus";
 // never formatted, linted or edited here.
 const SHADCN_CORE = ["packages/ui/src/components/ui/**", "packages/ui/src/hooks/use-mobile.ts"];
 // Registry add-ons stay as close to their upstream copy as our few edits
-// allow: not formatted, and linted only for colour rules, in a pass of their
-// own (`lint:registry`, config in .oxlintrc.registry.json).
+// allow: not formatted, and linted only for colour and optional-prop rules, in
+// a pass of their own (`lint:registry`, config in .oxlintrc.registry.json).
 const REGISTRY = "packages/ui/src/components/registry/**";
 const GENERATED = [
   "packages/ui/agents/**",

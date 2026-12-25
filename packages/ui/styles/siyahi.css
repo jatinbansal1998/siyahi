@@ -71,8 +71,8 @@
    */
   --max-width-prose: 43.1em;
   /*
-   * 11px, for labels over figures: a stat tile's label and footer lines and a
-   * table's column heads, set as `font-mono text-2xs tracking-wider uppercase`.
+   * 11px, for labels over figures: a MetricStrip's label and a table's column
+   * heads, set as `font-mono text-2xs tracking-wider uppercase`.
    */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
@@ -146,7 +146,7 @@
   --accent-foreground: oklch(0.205 0 0);
   /* Deeper than the loss red, so a destructive button's label reads on its own red tint, hovered too. */
   --destructive: oklch(0.49 0.19 27.325);
-  /* A step firmer than shadcn's 0.922 grey: with square, filled panels the hairlines carry the page's structure. */
+  /* A step firmer than shadcn's 0.922 grey: with open, borderless cards the hairlines carry the page's structure. */
   --border: oklch(0.145 0 0 / 18%);
   /* What dims the page behind a dialog or a sheet, in both schemes: enough that a dark page, too, visibly steps back. */
   --scrim: oklch(0 0 0 / 40%);
@@ -175,8 +175,8 @@
   --heat-4: 49.5%;
   --heat-5: 60%;
   /*
-   * An exception (a stat tile or a table row the page marks with a tone) takes this share of --negative or
-   * --warning over the card, and a tile an outline of the tone at --wash-edge.
+   * An exception (a MetricStrip item or a table row the page marks with a tone) takes this share of --negative or
+   * --warning over the card, and an item an outline of the tone at --wash-edge.
    */
   --wash: 7%;
   --wash-edge: 45%;

@@ -35,7 +35,7 @@ const work = path.join(homedir(), ".cache/siyahi-app-check");
 // A laptop and a tablet in light and a phone in dark: each layout once, and each scheme. The other pairs
 // would double the slowest part of a run to show the same blocks in the same colours.
 const MODES = ["1440-light", "768-light", "390-dark"];
-// Both apps draw their heading at once and their figures later, under a skeleton: a page is ready when none is left.
+// Every app draws its heading at once and its figures later, under a skeleton: a page is ready when none is left.
 const READY = 'body:not(:has([aria-busy="true"], [data-slot="skeleton"])) h1';
 /** @type {Side[]} */
 const SIDES = ["before", "after"];
@@ -306,7 +306,7 @@ async function check(app, packages) {
   const answers = new Map();
   const servers = await Promise.all(SIDES.map((side) => serve(app, side, answers)));
   try {
-    // One build at a time: siyahi-shots opens two pages at once, and both apps already run side by side. More than
+    // One build at a time: siyahi-shots opens two pages at once, and the apps already run side by side. More than
     // that on the four-core Dell slows a page past its own loading, and the pictures stop being comparable.
     /** @type {Shots[]} */
     const taken = [];

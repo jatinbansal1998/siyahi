@@ -24,7 +24,7 @@ import react from "@vitejs/plugin-react";
 import { build, createLogger } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
-// The catalogue's <main> (apps/catalogue/src/shell.tsx), centred.
+// The width of the catalogue's page container (apps/catalogue/src/shell.tsx), centred.
 const FRAME = "mx-auto flex w-full max-w-screen-2xl flex-col gap-6 px-4 py-8 md:px-8";
 
 // A host may wrap the page in a skeleton of its own whose body rules sit outside any cascade layer, as a Claude

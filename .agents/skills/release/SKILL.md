@@ -66,8 +66,8 @@ market-view's API are:
 pnpm install --frozen-lockfile && pnpm check:apps
 ```
 
-It builds The Book and market-view with the version each pins and with this
-checkout, and pictures every page of both. Open the report it names and look at
+It builds The Book, market-view and Dash with the version each pins and with this
+checkout, and pictures every page of each. Open the report it names and look at
 every changed page. Dispatch only when each change is one the batch meant; a new
 layout fault (exit 1) or an unmeant change is fixed first. A change that should
 have reached an app and is missing from the report is a fault too. Never attach
