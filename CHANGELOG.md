@@ -22,7 +22,7 @@ Published as `0.2.0-next.<n>` pre-releases.
   rect clamping, `StatusHeatmap` UTC off-by-one dates (`parseISO`), and `MetricStrip` block hitbox
   overlap.
 - Improved readability across light and dark modes: clearer light `--muted` / row hover / selected
-  row contrast, softened table body hairlines with roomier `8px × 10px` cells, `--bar-dim-tint` so
+  row contrast, roomier `8px × 10px` table cells, `--bar-dim-tint` so
   dimmed bars stay filled in dark mode, elevated `bg-popover` chart tooltips, `max-w-prose` on
   `CardDescription`/`PageHeader`/`PageIntro`, sharper heading ladder (`16px` `AppShell`, `17px`
   `CardTitle`, firmer `PageSection` rule and mono caps eyebrow), sans `TimeSeriesChart` legends,

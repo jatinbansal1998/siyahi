@@ -65,7 +65,7 @@ describe("fitColumns", () => {
     expect(fitted?.hidden.size).toBe(3);
   });
 
-  it("sheds excess key columns past two when a table marks too many compact columns for a narrow phone", () => {
+  it("sheds excess key columns past three when a table marks too many compact columns for a narrow phone", () => {
     const manyCompact: DataTableColumnDef<Row>[] = [
       { accessorKey: "symbol", size: 120, meta: { compact: true } },
       { accessorKey: "sector", size: 120, meta: { compact: true } },
@@ -74,6 +74,6 @@ describe("fitColumns", () => {
       { accessorKey: "change", size: 120, meta: { compact: true } },
     ];
     const fitted = fitColumns(manyCompact, order, {}, 358);
-    expect([...(fitted?.hidden ?? [])].toSorted()).toEqual(["change", "quantity", "value"]);
+    expect([...(fitted?.hidden ?? [])].toSorted()).toEqual(["change", "value"]);
   });
 });

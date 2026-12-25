@@ -101,11 +101,11 @@ export function fitColumns<TData extends RowData>(
     hidden.add(id);
     total -= column?.size ?? DEFAULT_SIZE;
   }
-  // If a page marked more than two columns as `meta.compact` and they still overflow a narrow phone, shed excess
-  // rightmost compact columns down to keeping the first two (primary + key metric) so numbers never clip mid-digit.
+  // If a page marked more than three columns as `meta.compact` and they still overflow a narrow phone, shed excess
+  // rightmost compact columns down to keeping the first three so numbers never clip mid-digit.
   const remainingCompact = shown.filter((id) => !hidden.has(id) && byId.get(id)?.meta?.compact);
-  if (total + (hidden.size ? detailsSize : 0) > width && remainingCompact.length > 2) {
-    for (const id of remainingCompact.slice(2).toReversed()) {
+  if (total + (hidden.size ? detailsSize : 0) > width && remainingCompact.length > 3) {
+    for (const id of remainingCompact.slice(3).toReversed()) {
       if (total + (hidden.size ? detailsSize : 0) <= width) break;
       hidden.add(id);
       total -= byId.get(id)?.size ?? DEFAULT_SIZE;

@@ -137,13 +137,13 @@
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.955 0 0);
+  --secondary: oklch(0.963 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   /* Slightly firmer than shadcn's 0.97 so tabs, range tracks, shaded chart periods and subtle washes read on #fafafa. */
-  --muted: oklch(0.955 0 0);
+  --muted: oklch(0.963 0 0);
   /* Below shadcn's 0.556, so muted text keeps 4.5:1 on the muted fill and on every Callout's tint. */
-  --muted-foreground: oklch(0.49 0 0);
-  --accent: oklch(0.955 0 0);
+  --muted-foreground: oklch(0.51 0 0);
+  --accent: oklch(0.963 0 0);
   --accent-foreground: oklch(0.205 0 0);
   /* Deeper than the loss red, so a destructive button's label reads on its own red tint, hovered too. */
   --destructive: oklch(0.49 0.19 27.325);
@@ -160,7 +160,7 @@
   /* Tailwind green-700 and red-600, with their chroma lowered to the sRGB edge, and a mustard yellow. */
   --positive: oklch(0.527 0.145 150.069);
   --positive-foreground: oklch(0.985 0 0);
-  --negative: oklch(0.555 0.224 27.325);
+  --negative: oklch(0.57 0.231 27.325);
   --negative-foreground: oklch(0.985 0 0);
   /* Yellow, not amber: amber is the accent, so caution takes its own hue. */
   --warning: oklch(0.53 0.1 95);
@@ -821,9 +821,6 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
     & tr > :is(th, td) {
       border-block: inherit;
     }
-    & > [data-slot="table-body"] > tr {
-      border-color: color-mix(in oklab, var(--border) 65%, transparent);
-    }
     & > [data-slot="table-footer"] > tr:first-child > :is(th, td) {
       border-top: 1px solid var(--border);
     }
@@ -1089,7 +1086,7 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
 /* Touch targets follow input capability, including touch laptops. */
 @media (pointer: coarse) {
   :is(
-    [class~="group/button"]:not([data-slot="table-head"] *),
+    [class~="group/button"],
     [data-slot="toggle"]:not([data-size="sm"]),
     [data-slot="toggle-group-item"]:not([data-size="sm"]),
     [data-slot="select-trigger"],
