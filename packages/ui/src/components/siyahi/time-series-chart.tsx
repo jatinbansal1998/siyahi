@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AreaSeries,
   BaselineSeries,
@@ -1069,15 +1069,10 @@ class Drawing {
               : (seriesData?.get(line) as StackedBarData | undefined);
           if (!point) return item.segments.map(() => "—");
           const vals = point.values;
-          if (Array.isArray(vals)) {
-            return item.segments.map((_, idx) => {
-              const v = vals[idx] as number | null | undefined;
-              return typeof v === "number" && Number.isFinite(v) ? write(v) : "—";
-            });
-          }
-          const rec = vals as Readonly<Record<string, number | null | undefined>>;
-          return item.segments.map(({ key }) => {
-            const v = rec[key];
+          return item.segments.map(({ key }, idx) => {
+            const v = Array.isArray(vals)
+              ? (vals[idx] as number | null | undefined)
+              : (vals as Readonly<Record<string, number | null | undefined>>)[key];
             return typeof v === "number" && Number.isFinite(v) ? write(v) : "—";
           });
         }
@@ -1139,20 +1134,6 @@ const latestOf = (series: TimeSeriesChartSeries): number | undefined => {
   }
   return undefined;
 };
-
-interface SideLegendRow {
-  key: string;
-  /** The series' label, which a toggle hides and shows it by; a stacked bar's segment has none. */
-  toggles?: string | undefined;
-  name: string;
-  dot: CSSProperties;
-  value: string | undefined;
-  change: string | null | undefined;
-  latest: number | undefined;
-  /** Drawn in the grey that marks a line the page is not about. */
-  quiet: boolean;
-  visible: boolean;
-}
 
 const sameGrid = <T,>(a: T[][], b: T[][]) =>
   a.length === b.length &&
@@ -1287,6 +1268,21 @@ export function TimeSeriesChart({
       const dot = visible ? swatch(series) : hollowSwatch(series);
       const value = visible ? values[p]?.[idx] : "—";
       const rangeChange = visible ? rangeChanges[p]?.[s] : null;
+      const struck = interactive && !visible;
+      const body = (
+        <>
+          <span className="size-2 shrink-0" style={dot} />
+          <span className={struck ? "text-muted-foreground line-through" : "text-muted-foreground"}>
+            {series.label}
+          </span>
+          <span className={struck ? "text-muted-foreground tabular-nums" : "tabular-nums"}>{value}</span>
+          {rangeChange && (
+            <span data-slot="time-series-chart-range-change" className="text-muted-foreground tabular-nums">
+              {rangeChange}
+            </span>
+          )}
+        </>
+      );
       return [
         <li key={series.label} className="flex h-4 items-center gap-1.5 whitespace-nowrap">
           {interactive ? (
@@ -1296,28 +1292,10 @@ export function TimeSeriesChart({
               onClick={() => toggle(series.label)}
               className="pointer-events-auto flex h-4 cursor-pointer items-center gap-1.5 text-left whitespace-nowrap"
             >
-              <span className="size-2 shrink-0" style={dot} />
-              <span className={visible ? "text-muted-foreground" : "text-muted-foreground line-through"}>
-                {series.label}
-              </span>
-              <span className={visible ? "tabular-nums" : "text-muted-foreground tabular-nums"}>{value}</span>
-              {rangeChange && (
-                <span data-slot="time-series-chart-range-change" className="text-muted-foreground tabular-nums">
-                  {rangeChange}
-                </span>
-              )}
+              {body}
             </button>
           ) : (
-            <>
-              <span className="size-2 shrink-0" style={dot} />
-              <span className="text-muted-foreground">{series.label}</span>
-              <span className="tabular-nums">{value}</span>
-              {rangeChange && (
-                <span data-slot="time-series-chart-range-change" className="text-muted-foreground tabular-nums">
-                  {rangeChange}
-                </span>
-              )}
-            </>
+            body
           )}
         </li>,
       ];
@@ -1379,8 +1357,8 @@ export function TimeSeriesChart({
     ];
   }, [side, firstPane]);
 
-  const sideRows = (): SideLegendRow[] =>
-    sideOrder.map((entry) => {
+  const sideLegend = (pane: TimeSeriesChartPane) => {
+    const rows = sideOrder.map((entry) => {
       const visible = !hiddenLabels.has(entry.series.label);
       return {
         key: entry.key,
@@ -1394,13 +1372,10 @@ export function TimeSeriesChart({
               : hollowSwatch(entry.series),
         value: visible ? values[0]?.[entry.valueIndex] : "—",
         change: entry.segmentColor !== undefined ? null : visible ? rangeChanges[0]?.[entry.seriesIndex] : null,
-        latest: entry.latest,
         quiet: entry.quiet,
         visible,
       };
     });
-  const sideLegend = (pane: TimeSeriesChartPane) => {
-    const rows = sideRows();
     const interactive = toggleSeries && pane.series.length > 1;
     const changes = rows.some(({ change }) => change);
     return (
