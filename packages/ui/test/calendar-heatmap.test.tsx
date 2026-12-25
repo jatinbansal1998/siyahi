@@ -65,11 +65,9 @@ describe("CalendarHeatmap signed", () => {
   });
 
   it("says in the legend where the deepest step sits, in the page's format", () => {
-    expect(render(days)).toContain("Deepest at ±₹9000. Round days lost, square days gained; grey days had no change");
-  });
-
-  it("says a grey day may have no figure, as a day the market was shut has none", () => {
-    expect(render(days)).toContain("grey days had no change or no figure.");
+    expect(render(days)).toContain(
+      "Deepest at ±₹9000. Round days lost, square days gained; grey days had no change or no figure.",
+    );
   });
 
   it("shows the loss steps deepest first, no change, then the gain steps in the legend", () => {

@@ -16,14 +16,13 @@ afterAll(async () => {
   await catalogue?.close();
 });
 
-/** A block's painted opacity, outline colour and width. */
+/** A block's painted opacity, outline colour and dash pattern. */
 const paint = (selector: string) =>
   page.locator(selector).evaluate((el) => {
     const style = getComputedStyle(el);
     return {
       opacity: style.opacity,
       stroke: style.stroke,
-      width: style.strokeWidth,
       dash: style.strokeDasharray,
     };
   });

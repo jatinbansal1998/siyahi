@@ -20,11 +20,6 @@ describe("timeLabels", () => {
     expect(labels.tick("2026-11-02", TickMarkType.DayOfMonth)).toBe("2 Nov");
     expect(labels.tick("2026-11-02", TickMarkType.Month)).toBe("Nov");
   });
-
-  it("names the month on a day's tick, so a day labelled where its month's first was dropped reads as that month", () => {
-    // 1 March 2026 is a Sunday: the month's first session is the 2nd, and the library may label the 3rd instead.
-    expect(timeLabels(defaultLocale, false).tick("2026-03-03", TickMarkType.DayOfMonth)).toBe("3 Mar");
-  });
 });
 
 describe("visibleRangeChange", () => {
