@@ -572,11 +572,6 @@ export function PointAnnotations<T extends object, K extends keyof T>({
     // Line segments per series: a box only collides when a stroke actually passes through it, leaving open pockets
     // between bars and a higher overlay line usable.
     const segments: [number, number, number, number][] = [];
-    const hasSplitMarks =
-      filledExtent !== undefined ||
-      rightFilledExtent !== undefined ||
-      lineValues !== undefined ||
-      rightLineValues !== undefined;
 
     const addFilled = (x: number, vals: number[], scale: NonNullable<ReturnType<typeof useYAxisScale>>) => {
       const ys = vals.map((v) => scale(v) ?? Number.NaN).filter(Number.isFinite);
@@ -606,15 +601,10 @@ export function PointAnnotations<T extends object, K extends keyof T>({
     for (const row of data) {
       const x = xScale(row[xKey], { position: "middle" }) ?? Number.NaN;
       if (!Number.isFinite(x)) continue;
-      if (hasSplitMarks) {
-        if (filledExtent) addFilled(x, filledExtent(row), yScale);
-        if (rightFilledExtent && rightYScale) addFilled(x, rightFilledExtent(row), rightYScale);
-        if (lineValues) addLines(x, lineValues(row), yScale, prevLeft);
-        if (rightLineValues && rightYScale) addLines(x, rightLineValues(row), rightYScale, prevRight);
-      } else {
-        addFilled(x, extent(row), yScale);
-        if (rightExtent && rightYScale) addFilled(x, rightExtent(row), rightYScale);
-      }
+      if (filledExtent) addFilled(x, filledExtent(row), yScale);
+      if (rightFilledExtent && rightYScale) addFilled(x, rightFilledExtent(row), rightYScale);
+      if (lineValues) addLines(x, lineValues(row), yScale, prevLeft);
+      if (rightLineValues && rightYScale) addLines(x, rightLineValues(row), rightYScale, prevRight);
     }
 
     const hits = (a: Box, b: Box) => boxesOverlap(a, b, NOTE_SPACE, NOTE_ROW);
