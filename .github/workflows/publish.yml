@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
+      # Checks whether CI already passed on GITHUB_SHA before re-running the full browser suite.
+      actions: read
       # Creates the release tags and uploads the tarballs.
       contents: write
       # npm trusted publishing: npmjs.com trusts publish.yml in this repo for
@@ -30,11 +32,32 @@ jobs:
         with:
           node-version-file: package.json
           cache: true
+      # CI runs the full sharded Chromium/WebKit suite on every push to main. When a green CI
+      # run already exists for this exact commit SHA, skip the ~46s Playwright install and ~4m22s
+      # unsharded browser test repeat and run check:static (lint, contrast, build, typecheck) only.
+      - name: Check whether CI already tested this commit
+        id: ci_check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&status=success" --jq '.total_count')"
+          if [ "$runs" -gt 0 ]; then
+            echo "CI already passed on ${GITHUB_SHA}; skipping repeat Playwright install and browser tests." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip_tests=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No green CI run on ${GITHUB_SHA}; running full check including Playwright tests."
+          fi
       # The tests render pages in Playwright's headless Chromium and in WebKit, Safari's engine.
       - name: Install Chromium and WebKit
+        if: steps.ci_check.outputs.skip_tests != 'true'
         run: pnpm --filter @siyahi/tools exec playwright install --with-deps --only-shell chromium webkit
       - name: Check, build and test
+        if: steps.ci_check.outputs.skip_tests != 'true'
         run: vp run check
+      - name: Static checks and build (CI already passed on this SHA)
+        if: steps.ci_check.outputs.skip_tests == 'true'
+        run: vp run check:static
       # N is one past the highest next.N on npm or among the v* release tags.
       - name: Version as <base>-next.<N>
         id: version
