@@ -27,8 +27,9 @@ jobs:
     name: Screenshots ${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # 10 balanced shards match the 4:1 Chromium:WebKit mode ratio (8 Chromium modes vs 2 WebKit
-    # modes per page), so every shard captures ~80 screenshots and finishes together.
+    # 11 balanced shards (8 Chromium at concurrency 4 + 3 WebKit at concurrency 2).
+    # WebKit software rendering in Docker starves heavy chart pages (TimeSeriesChart) at
+    # concurrency 4, so 3 shards x concurrency 2 finishes alongside Chromium with zero timeouts.
     strategy:
       fail-fast: false
       matrix:
@@ -36,42 +37,57 @@ jobs:
           - browser: chromium
             shard: 1
             total: 8
+            concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 2
             total: 8
+            concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 3
             total: 8
+            concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 4
             total: 8
+            concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 5
             total: 8
+            concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 6
             total: 8
+            concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 7
             total: 8
+            concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 8
             total: 8
+            concurrency: 4
             extra_args: ""
           - browser: webkit
             shard: 1
-            total: 2
+            total: 3
+            concurrency: 2
             extra_args: "--browser webkit --widths 1366-light,390-dark"
           - browser: webkit
             shard: 2
-            total: 2
+            total: 3
+            concurrency: 2
+            extra_args: "--browser webkit --widths 1366-light,390-dark"
+          - browser: webkit
+            shard: 3
+            total: 3
+            concurrency: 2
             extra_args: "--browser webkit --widths 1366-light,390-dark"
     # Same Playwright image as the CI test jobs; its tag must match the lockfile.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -134,18 +150,27 @@ jobs:
         run: vp run -r build
       - name: Shoot catalogue shard
         run: |
-          pnpm --filter @siyahi/catalogue preview --port 4173 --strictPort &
-          # Up to a minute for the preview server to answer.
-          for attempt in $(seq 60); do
-            node -e "fetch('http://localhost:4173/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))" && break
-            sleep 1
-          done
+          # Bind IPv4 explicitly: inside the Playwright container, `localhost` in Node fetch
+          # previously failed all 60 readiness attempts (burning 63s per shard!) against IPv6 ::1.
+          pnpm --filter @siyahi/catalogue preview --host 127.0.0.1 --port 4173 --strictPort &
+          node --input-type=module -e '
+            const deadline = Date.now() + 30_000;
+            while (Date.now() < deadline) {
+              try {
+                const response = await fetch("http://127.0.0.1:4173/");
+                if (response.ok) process.exit(0);
+              } catch {}
+              await new Promise((resolve) => setTimeout(resolve, 200));
+            }
+            console.error("catalogue preview server did not become ready at http://127.0.0.1:4173/");
+            process.exit(1);
+          '
           # Read the catalogue's exact route list from #/overview (~1s instead of loading every lazy
-          # example across all 8 category pages, which previously took ~67s per shard). Also keep any
-          # in-page #/overview/* section links rendered in main (such as #/overview/install).
+          # example across all 8 category pages). Also keep any in-page #/overview/* section links
+          # rendered in main (such as #/overview/install).
           (cd packages/tools && node --input-type=module -e '
             import { chromium } from "playwright";
-            const base = "http://localhost:4173/";
+            const base = "http://127.0.0.1:4173/";
             const browser = await chromium.launch();
             const page = await browser.newPage();
             await page.goto(`${base}#/overview`);
@@ -159,8 +184,8 @@ jobs:
             console.log(routes.map((route) => base + route).join("\n"));
           ') > routes.txt
           awk -v part=${{ matrix.shard }} -v total=${{ matrix.total }} 'NR % total == part - 1' routes.txt > part.txt
-          echo "Shooting $(wc -l < part.txt) of $(wc -l < routes.txt) pages (${{ matrix.browser }})"
-          pnpm shots --concurrency 4 --out shots ${{ matrix.extra_args }} $(cat part.txt)
+          echo "Shooting $(wc -l < part.txt) of $(wc -l < routes.txt) pages (${{ matrix.browser }}, concurrency=${{ matrix.concurrency }})"
+          pnpm shots --concurrency ${{ matrix.concurrency }} --out shots ${{ matrix.extra_args }} $(cat part.txt)
       - name: Attach this part's images
         if: always()
         uses: actions/upload-artifact@v7
