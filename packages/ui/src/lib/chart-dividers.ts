@@ -2,10 +2,10 @@ import type {
   IChartApiBase,
   IPanePrimitive,
   IPanePrimitivePaneView,
-  IPrimitivePaneRenderer,
   PaneAttachedParameter,
   Time,
 } from "lightweight-charts";
+import { mediaView, setupHaloText, type MediaScope } from "@siyahi/ui/lib/chart-primitive";
 
 /** A vertical rule at one point on the time axis, spanning every pane, optionally labelled in the first. */
 export interface ChartDivider {
@@ -14,8 +14,6 @@ export interface ChartDivider {
   color: string;
   stroke: "solid" | "dashed" | "dotted";
 }
-
-type Target = Parameters<IPrimitivePaneRenderer["draw"]>[0];
 
 interface Box {
   left: number;
@@ -42,14 +40,8 @@ export class ChartDividers implements IPanePrimitive<Time> {
   private top = 0;
   private showLabels = false;
   private readonly views: IPanePrimitivePaneView[] = [
-    {
-      zOrder: () => "bottom",
-      renderer: () => ({ draw: (target: Target) => target.useMediaCoordinateSpace((scope) => this.drawRules(scope)) }),
-    },
-    {
-      zOrder: () => "top",
-      renderer: () => ({ draw: (target: Target) => target.useMediaCoordinateSpace((scope) => this.drawLabels(scope)) }),
-    },
+    mediaView((scope) => this.drawRules(scope), "bottom"),
+    mediaView((scope) => this.drawLabels(scope), "top"),
   ];
 
   attached({ chart, requestUpdate }: PaneAttachedParameter<Time>) {
@@ -73,13 +65,7 @@ export class ChartDividers implements IPanePrimitive<Time> {
     return this.views;
   }
 
-  private drawRules({
-    context,
-    mediaSize,
-  }: {
-    context: CanvasRenderingContext2D;
-    mediaSize: { width: number; height: number };
-  }) {
+  private drawRules({ context, mediaSize }: MediaScope) {
     if (!this.chart || !this.dividers.length) return;
     const timeScale = this.chart.timeScale();
     context.save();
@@ -103,13 +89,7 @@ export class ChartDividers implements IPanePrimitive<Time> {
     context.restore();
   }
 
-  private drawLabels({
-    context,
-    mediaSize,
-  }: {
-    context: CanvasRenderingContext2D;
-    mediaSize: { width: number; height: number };
-  }) {
+  private drawLabels({ context, mediaSize }: MediaScope) {
     if (!this.chart || !this.showLabels || !this.dividers.length) return;
     const { fontSize, fontFamily } = this.chart.options().layout;
     const timeScale = this.chart.timeScale();
@@ -122,12 +102,7 @@ export class ChartDividers implements IPanePrimitive<Time> {
       .toSorted((a, b) => a.x - b.x);
     if (!visible.length) return;
     context.save();
-    context.font = `${fontSize}px ${fontFamily}`;
-    context.textAlign = "left";
-    context.textBaseline = "top";
-    context.lineJoin = "round";
-    context.lineWidth = 3;
-    context.strokeStyle = this.halo;
+    setupHaloText(context, this.halo, "left", "top", `${fontSize}px ${fontFamily}`);
     const written: Box[] = [];
     for (const { x, label, color } of visible) {
       const width = context.measureText(label).width;

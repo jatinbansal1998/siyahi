@@ -1,14 +1,5 @@
-import type {
-  AutoscaleInfo,
-  IChartApiBase,
-  IPrimitivePaneRenderer,
-  IPrimitivePaneView,
-  ISeriesApi,
-  ISeriesPrimitive,
-  SeriesAttachedParameter,
-  SeriesType,
-  Time,
-} from "lightweight-charts";
+import type { AutoscaleInfo, ISeriesApi, SeriesType, Time } from "lightweight-charts";
+import { mediaView, SeriesPrimitive, type MediaScope } from "@siyahi/ui/lib/chart-primitive";
 
 /** A note at one point of a series, such as a results day: its text, and the time and price it points at. */
 export interface ChartNote {
@@ -16,8 +7,6 @@ export interface ChartNote {
   price: number;
   text: string;
 }
-
-type Target = Parameters<IPrimitivePaneRenderer["draw"]>[0];
 
 interface Box {
   left: number;
@@ -93,32 +82,21 @@ function place(
  * already placed climbs over it; one left with no room keeps its arrow, and is handed to `onCrowded` for the page to
  * write out.
  */
-export class ChartNotes implements ISeriesPrimitive<Time> {
-  private chart: IChartApiBase<Time> | null = null;
-  private requestUpdate = () => {};
+export class ChartNotes extends SeriesPrimitive {
   private notes: ChartNote[] = [];
   private color = "";
   /** The legend's bottom: no text goes above it. */
   private top = 0;
   /** The crowded notes last handed on, so a redraw that crowds the same ones says nothing. */
   private crowded = "";
-  private readonly views: IPrimitivePaneView[] = [
-    { renderer: () => ({ draw: (target: Target) => target.useMediaCoordinateSpace((scope) => this.draw(scope)) }) },
-  ];
+  protected readonly views = [mediaView((scope) => this.draw(scope))];
 
   constructor(
     /** Every series in the pane: a note's text keeps clear of them all. */
     private readonly series: ISeriesApi<SeriesType>[],
     private readonly onCrowded: (notes: ChartNote[]) => void,
-  ) {}
-
-  attached({ chart, requestUpdate }: SeriesAttachedParameter<Time>) {
-    this.chart = chart;
-    this.requestUpdate = requestUpdate;
-  }
-
-  detached() {
-    this.chart = null;
+  ) {
+    super();
   }
 
   set(notes: ChartNote[], color: string, top: number) {
@@ -126,10 +104,6 @@ export class ChartNotes implements ISeriesPrimitive<Time> {
     this.color = color;
     this.top = top;
     this.requestUpdate();
-  }
-
-  paneViews() {
-    return this.views;
   }
 
   /**
@@ -142,7 +116,7 @@ export class ChartNotes implements ISeriesPrimitive<Time> {
     return { priceRange: null, margins: { above, below: 0 } };
   }
 
-  private draw({ context, mediaSize }: { context: CanvasRenderingContext2D; mediaSize: { width: number } }) {
+  private draw({ context, mediaSize }: MediaScope) {
     if (!this.chart || !this.notes.length) return;
     const { fontSize, fontFamily } = this.chart.options().layout;
     const timeScale = this.chart.timeScale();
