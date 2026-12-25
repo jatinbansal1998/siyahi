@@ -78,7 +78,7 @@ padding, so its content sits level with the page's text. Space, not a box or a
 rule, parts the blocks: 24px across and 32px down in a `PanelGrid`, and 24px
 between `MetricStrip` figures. Inside a card, `CardHeader` opens with a 1px
 `--border` hairline across its top (`12px` above the title, never under the
-text where a rule can read as a link) and sets `CardTitle` at 16px semibold
+text where a rule can read as a link) and sets `CardTitle` at 17px semibold
 with tight tracking in the foreground colour, 16px above the content, so each
 block's heading stands apart on the open page. A block's title and description
 always span the full card width so prose never competes with controls at any
@@ -215,7 +215,7 @@ page's column. No app draws a bar, a gutter or a sidebar of its own.
 ## Sizes
 
 Six steps carry a page, each plainly larger than the one below: 14px text and
-tables, 16px a block's title, 22px a section's, 24px a figure in a strip (20px on
+tables, 17px a block's title, 22px a section's, 24px a figure in a strip (20px on
 a phone), 40px the figure a page is about, with 12px for notes and 11px capitals
 for labels. Never set a size between two of them.
 
@@ -477,7 +477,7 @@ from the catalogue.
   fades at the edge with more behind it. Months are named at one even step back
   from the latest, and a line for a new financial year stands between two bars
   (`edge: "start"`), never through one.
-- Gridlines are solid hairlines a step fainter than a divider (`--grid`), the scatter chart's too. Lines draw in left to right over 1.3s on
+- Gridlines are solid hairlines a step fainter than a divider (`--grid`), the scatter chart's too. Lines draw in left to right over 0.35s on
   first draw, a stack's fills revealed with them; then the names fade in, and
   each end dot as its line finishes; bars fade in rather than grow. Reduced
   motion shows them at once.
@@ -520,7 +520,7 @@ from the catalogue.
   face with its value and its change, ordered by latest value as the lines end
   on the plot, so a grey line is found by its place and every name is written
   in full. It replaces the name strip and that pane's value tags, which pile
-  up on the axis and hide its ticks; under 640px of chart it drops below the
+  up on the axis and hide its ticks; under 860px of chart it drops below the
   plot. A strategy's profit and how far it sits
   below its best go in two panes of one chart, the fall from `drawdowns()`
   in points as a baseline from zero. Months, categories, bars,
@@ -543,7 +543,7 @@ from the catalogue.
 ## Tables
 
 Tables are roomy enough to read across: 14px text, 32px column heads and
-cells 6px by 8px, and column heads in small muted capitals.
+cells 8px by 10px, and column heads in small muted capitals.
 A number column is marked
 `data-numeric`, which right-aligns it, so figures line up by their units (the
 data table marks its number columns; a plain `TableCell` or `TableHead` takes

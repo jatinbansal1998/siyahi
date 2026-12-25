@@ -212,7 +212,7 @@ export function ChangeGrid({
   const allRows = [...(headerRows ?? []), ...rows, footer];
   const totals = allRows.some((row) => row?.total !== undefined);
   const hasStatus = allRows.some((row) => row?.status !== undefined);
-  const stickyClass = pinned ? "sticky left-0 bg-card" : undefined;
+  const stickyClass = pinned ? "sticky left-0 z-10 bg-card" : undefined;
 
   // A total or benchmark reference row sits on a different scale from the tinted cells, so it takes no tint.
   const untinted = (key: SortKey, value: number | null | undefined) => (

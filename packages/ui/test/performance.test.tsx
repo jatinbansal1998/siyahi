@@ -10,6 +10,7 @@ import { DataTable } from "../src/components/registry/niko-table/core/data-table
 import { DataTableSearchFilter } from "../src/components/registry/niko-table/components/data-table-search-filter";
 import type { DataTableColumnDef } from "../src/components/registry/niko-table/types";
 import { LocalTime } from "../src/components/siyahi/local-time";
+import { barFill } from "../src/lib/bar-fill";
 import { fitColumns, sameFittedColumns } from "../src/lib/compact-columns";
 import { fit, textWidth } from "../src/lib/fit-text";
 import { money, pct, signedParts } from "../src/lib/format";
@@ -216,5 +217,62 @@ describe("visibleRangeChange binary search", () => {
     const from = start + 1000 * 86400; // value = 1100
     const to = start + 1220 * 86400; // value = 1320
     expect(visibleRangeChange(data, from, to)).toBeCloseTo(220 / 1100, 10);
+  });
+});
+
+describe("DataTableRoot skips redundant re-renders on no-op resize ticks", () => {
+  it("does not re-render table children when width changes without altering fitted columns", async () => {
+    let fireResize: ((width: number) => void) | undefined;
+    class ControlledResizeObserver {
+      constructor(private readonly callback: ResizeObserverCallback) {
+        fireResize = (width: number) => {
+          this.callback(
+            [{ contentRect: { width, height: 320 } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          );
+        };
+      }
+      observe() {
+        fireResize?.(900);
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
+
+    let bodyRenders = 0;
+    function Spy() {
+      bodyRenders += 1;
+      return null;
+    }
+    const data = [{ a: "Alpha", b: "Beta" }];
+    const columns: DataTableColumnDef<{ a: string; b: string }>[] = [
+      { accessorKey: "a", header: "A", size: 120, meta: { compact: true } },
+      { accessorKey: "b", header: "B", size: 120 },
+    ];
+    await act(async () =>
+      root.render(
+        <DataTableRoot data={data} columns={columns}>
+          <Spy />
+          <DataTable>
+            <DataTableHeader />
+            <DataTableBody />
+          </DataTable>
+        </DataTableRoot>,
+      ),
+    );
+    const settled = bodyRenders;
+    await act(async () => fireResize?.(901));
+    await act(async () => fireResize?.(899));
+    expect(bodyRenders).toBe(settled);
+  });
+});
+
+describe("barFill", () => {
+  it("mixes with --bar-tint when active and --bar-dim-tint when dimmed", () => {
+    expect(barFill("var(--chart-1)", false)).toBe("color-mix(in oklab, var(--chart-1) var(--bar-tint), var(--card))");
+    expect(barFill("var(--chart-1)", true)).toBe(
+      "color-mix(in oklab, var(--chart-1) var(--bar-dim-tint), var(--card))",
+    );
   });
 });

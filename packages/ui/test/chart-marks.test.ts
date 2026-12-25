@@ -184,4 +184,10 @@ describe("placeNotes", () => {
     const { placed } = placeNotes([{ index: 0, x: 200, text: "killed" }], [200], [limit], plot, () => 110);
     expect(placed.map(({ top, bottom }) => ({ top, bottom }))).toEqual([{ top: 85, bottom: 97 }]);
   });
+
+  it("keeps a period-start note (edge: 'start') on the right of its rule when it fits, even if the left side sits lower", () => {
+    const { placed } = placeNotes([{ index: 0, x: 200, text: "FY26-27", edge: "start" }], [200], [], plot, slope);
+    expect(placed).toHaveLength(1);
+    expect(placed[0]!.left).toBeGreaterThan(200);
+  });
 });

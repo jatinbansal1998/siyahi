@@ -87,4 +87,9 @@ describe("StatusHeatmap", () => {
     expect(block).toMatch(/class="[^"]*\bstroke-input stroke-1\b/);
     expect(block).not.toContain("stroke-dasharray");
   });
+
+  it("formats calendar-date axis labels without UTC-midnight drift", () => {
+    const labels = [...html.matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map(([, text]) => text);
+    expect(labels).toEqual(["Oct 1", "Oct 3"]);
+  });
 });

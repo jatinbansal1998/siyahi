@@ -26,7 +26,7 @@ describe("DistributionBar", () => {
     // Equity is faded by the highlight, so its tint is fainter; both keep the full-colour edge.
     expect(styles).toEqual([
       expect.stringContaining(
-        "background-color:color-mix(in oklab, var(--chart-3) 10%, var(--card));box-shadow:inset 0 0 0 1px var(--chart-3)",
+        "background-color:color-mix(in oklab, var(--chart-3) var(--bar-dim-tint), var(--card));box-shadow:inset 0 0 0 1px var(--chart-3)",
       ),
       expect.stringContaining(
         "background-color:color-mix(in oklab, var(--chart-4) var(--bar-tint), var(--card));box-shadow:inset 0 0 0 1px var(--chart-4)",

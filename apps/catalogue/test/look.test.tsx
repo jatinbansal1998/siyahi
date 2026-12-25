@@ -49,7 +49,7 @@ describe("the look", { timeout: 60_000 }, () => {
     expect(contents.every((content) => content === "none")).toBe(true);
   });
 
-  it("anchors CardHeader with a top hairline and sets CardTitle 16px semibold in the foreground colour", async () => {
+  it("anchors CardHeader with a top hairline and sets CardTitle 17px semibold in the foreground colour", async () => {
     const header = example().locator('[data-slot="panel"] [data-slot="card-header"]').first();
     const title = header.locator('[data-slot="card-title"]');
     expect(await style(header, "border-top-width", "border-top-color", "padding-top", "border-bottom-width")).toEqual([
@@ -59,7 +59,7 @@ describe("the look", { timeout: 60_000 }, () => {
       "0px",
     ]);
     expect(await style(title, "font-size", "font-weight", "color")).toEqual([
-      "16px",
+      "17px",
       "600",
       await token("--foreground"),
     ]);

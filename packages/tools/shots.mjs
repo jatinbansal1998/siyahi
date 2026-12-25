@@ -60,7 +60,7 @@ import { parseArgs } from "node:util";
 import { chromium, errors, webkit } from "playwright";
 
 /** @typedef {{ name: string, width: number, height: number, dark: boolean, touch: boolean }} Mode */
-/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], crushed: string[], wobbly: string[], hiding: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, hasChart: boolean, h1: string | null }} Probe */
+/** @typedef {{ gutterLeft: number | null, gutterRight: number | null, overflow: number, overflowWithScrollbar: number, clipped: string[], crushed: string[], wobbly: string[], hiding: string[], stuckMasks: string[], blankCharts: string[], frozen: string[], overlaps: string[], font: string, fontLoaded: boolean, docHeight: number, hasChart: boolean, h1: string | null }} Probe */
 // How long --wait-for may take to appear before the mode fails.
 const WAIT_FOR_TIMEOUT = 15_000;
 // Tallest PNG written. Headless Chromium renders taller pages, but many image
@@ -280,8 +280,8 @@ const PROBE = `((chrome) => {
     const r = el.getBoundingClientRect();
     return shown(el) && !screenReaderOnly(el) && r.right > 0 && r.left < de.clientWidth && !scrollsSideways(el);
   });
-  // Badges, card titles and descriptions are spans and divs, which the tag list misses.
-  const clipped = [...document.querySelectorAll('h1,h2,h3,h4,p,li,td,th,a,button,input,select,textarea,label,[data-slot="badge"],[data-slot="card-title"],[data-slot="card-description"]')]
+  // Badges, card titles, metric values and descriptions are spans and divs, which the tag list misses.
+  const clipped = [...document.querySelectorAll('h1,h2,h3,h4,p,li,td,th,a,button,input,select,textarea,label,[data-slot="badge"],[data-slot="card-title"],[data-slot="card-description"],[data-slot="metric-strip-value"],[data-slot="page-facts"] > *')]
     .filter(shown)
     .map((el) => ({ el, cut: cutOff(el) }))
     .filter(({ cut }) => cut)
@@ -332,14 +332,32 @@ const PROBE = `((chrome) => {
   // A chart or table wider than its box, with nothing to say that the rest is a swipe away: a phone draws no scrollbar,
   // so a bar past the edge reads as a chart that ends there. A fade at the edge (a mask) is the sign.
   const hiding = [];
+  const stuckMasks = [];
   for (const el of document.querySelectorAll("body *")) {
     const style = getComputedStyle(el);
     const beyond = el.scrollWidth - el.clientWidth;
+    // Detect scroll-driven mask stuck at non-zero left fade while scrolled to 0 (e.g. unguarded animation-timeline in Safari < 26).
+    const fadeStart = parseFloat(style.getPropertyValue("--table-fade-start") || "0");
+    if (el.scrollLeft === 0 && fadeStart > 1 && style.maskImage !== "none" && shown(el)) {
+      const name = el.dataset.slot ? '[data-slot="' + el.dataset.slot + '"]' : el.tagName.toLowerCase();
+      stuckMasks.push(name + " has a stuck left edge fade (" + Math.round(fadeStart) + "px) while scrollLeft is 0");
+    }
     if (!["auto", "scroll"].includes(style.overflowX) || beyond < 8 || el.clientHeight < 60 || !shown(el)) continue;
     if (style.maskImage !== "none" || !el.querySelector("table, canvas, svg.recharts-surface")) continue;
     const block = el.closest('[data-slot="card"], section');
     const name = (block?.querySelector('[data-slot="card-title"], h2, h3') ?? el).textContent.trim().slice(0, 40);
     hiding.push(JSON.stringify(name) + " hides " + beyond + "px past its edge with no sign that it scrolls");
+  }
+  // A rendered chart container whose SVG/canvas collapsed to zero width or height.
+  const blankCharts = [];
+  for (const chart of document.querySelectorAll('[data-slot="chart"], [data-slot="time-series-chart"]')) {
+    if (!shown(chart) || chart.querySelector('[data-slot="chart-placeholder"]')) continue;
+    const drawables = [...chart.querySelectorAll("svg.recharts-surface, canvas")];
+    if (drawables.length > 0 && drawables.every((d) => d.getBoundingClientRect().width < 2 || d.getBoundingClientRect().height < 2)) {
+      const block = chart.closest('[data-slot="card"], section');
+      const name = (block?.querySelector('[data-slot="card-title"], h2, h3') ?? chart).textContent.trim().slice(0, 40);
+      blankCharts.push(JSON.stringify(name) + " rendered with zero-dimension SVG/canvas");
+    }
   }
   const lefts = visible.map((el) => el.getBoundingClientRect().left);
   const rights = visible.map((el) => de.clientWidth - el.getBoundingClientRect().right);
@@ -449,6 +467,8 @@ const PROBE = `((chrome) => {
     crushed,
     wobbly,
     hiding,
+    stuckMasks,
+    blankCharts,
     frozen,
     overlaps,
     font: first,
@@ -562,6 +582,8 @@ function problemsOf(p, ready, browserErrors) {
   for (const what of p.wobbly.slice(0, 5)) problems.push(what);
   if (p.wobbly.length > 5) problems.push(`and ${p.wobbly.length - 5} more rows that scroll both ways`);
   for (const what of p.hiding) problems.push(what);
+  for (const what of p.stuckMasks.slice(0, 5)) problems.push(what);
+  for (const what of p.blankCharts.slice(0, 5)) problems.push(what);
   problems.push(...p.frozen);
   for (const what of p.overlaps.slice(0, 5)) problems.push(`text ${what}`);
   if (p.overlaps.length > 5) problems.push(`and ${p.overlaps.length - 5} more overlaps`);

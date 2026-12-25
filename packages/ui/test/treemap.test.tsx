@@ -343,4 +343,18 @@ describe("TreemapLegend", () => {
     expect(swatch("up 24%–36%")).toBe(fill("RENT"));
     expect(swatch("down over 48%")).toBe(fill("WAGES"));
   });
+
+  it("clamps a selected tiny tile's highlight rect dimensions to at least 0", async () => {
+    const items = [
+      { name: "GIANT", weight: 10000, change: 0.05 },
+      { name: "TINY", weight: 0.0001, change: -0.05 },
+    ];
+    await mount(<Treemap items={items} height={120} selected={items[1]} />);
+    const ring = tiles()
+      .map((t) => t.querySelectorAll<SVGRectElement>("rect")[1])
+      .find(Boolean);
+    expect(ring).toBeTruthy();
+    expect(Number(ring?.getAttribute("width"))).toBeGreaterThanOrEqual(0);
+    expect(Number(ring?.getAttribute("height"))).toBeGreaterThanOrEqual(0);
+  });
 });

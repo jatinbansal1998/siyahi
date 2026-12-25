@@ -31,8 +31,9 @@
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
 // Siyahi edit: bars and legend swatches are square (blockRadius 0, was 2), as every box is.
 // Siyahi edit: hoist default statusValues and disable ResizeObserver when blockAspectRatio is fixed.
+// Siyahi edit: parse YYYY-MM-DD dates with date-fns parseISO instead of new Date(date) so labels never shift off-by-one west of UTC.
 import type { Locale } from "date-fns";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { createContext, Fragment, use, useId, useMemo } from "react";
 import { cn } from "@siyahi/ui/lib/utils";
@@ -590,7 +591,7 @@ export const StatusHeatmapBody = ({
                   textAnchor={anchor}
                   style={{ fontSize: `${labelFontSize}px` }}
                 >
-                  {format(new Date(date), dateFormat, { locale })}
+                  {format(parseISO(date), dateFormat, { locale })}
                 </text>
               );
             })}

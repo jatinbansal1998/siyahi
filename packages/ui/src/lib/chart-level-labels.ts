@@ -56,7 +56,25 @@ export class ChartLevelLabels extends SeriesPrimitive {
       for (let i = start; i <= end; i += 1) {
         const item = all[i]!;
         const [high, low] =
-          "high" in item ? [item.high, item.low] : "value" in item ? [item.value, item.value] : [undefined, undefined];
+          "high" in item
+            ? [item.high, item.low]
+            : "value" in item
+              ? [item.value, item.value]
+              : "values" in item && Array.isArray((item as { values?: unknown }).values)
+                ? (() => {
+                    const vals = (item as { values: (number | null | undefined)[] }).values.filter(
+                      (v): v is number => typeof v === "number" && Number.isFinite(v),
+                    );
+                    if (!vals.length) return [undefined, undefined] as const;
+                    let pos = 0;
+                    let neg = 0;
+                    for (const v of vals) {
+                      if (v >= 0) pos += v;
+                      else neg += v;
+                    }
+                    return [pos, neg] as const;
+                  })()
+                : [undefined, undefined];
         const x = high === undefined ? null : timeScale.timeToCoordinate(item.time);
         if (high === undefined || low === undefined || x === null) {
           last = undefined;
@@ -87,12 +105,14 @@ export class ChartLevelLabels extends SeriesPrimitive {
       const width = widths[index] ?? 0;
       const y = series.priceToCoordinate(value);
       if (y === null || y < 0 || y > mediaSize.height) return;
-      const room = mediaSize.width - 2 * GAP - width;
+      const room = Math.max(0, mediaSize.width - 2 * GAP - width);
       const places = PLACES.map((share) => GAP + share * room).flatMap((left) =>
         [y - GAP - fontSize, y + GAP].map((top) => ({ left, right: left + width, top, bottom: top + fontSize })),
       );
       const fits = places.filter(
         (box) =>
+          box.left >= 0 &&
+          box.right <= mediaSize.width &&
           box.top >= this.top &&
           box.bottom <= mediaSize.height &&
           !written.some((other) => boxesOverlap(other, box, GAP)),

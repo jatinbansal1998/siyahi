@@ -141,11 +141,23 @@ export function createThemedChart(
   };
 }
 
+const TIME_PARSE_CACHE_MAX = 8192;
+const timeParseCache = new Map<string, number>();
+
 /** A chart time as seconds since 1970: a day ("2026-11-02", or the library's { year, month, day }) at its UTC midnight. */
 export function timeSeconds(time: Time): number {
   if (typeof time === "number") return time;
   if (isBusinessDay(time)) return Date.UTC(time.year, time.month - 1, time.day) / 1000;
-  return Date.parse(time) / 1000;
+  let cached = timeParseCache.get(time);
+  if (cached === undefined) {
+    cached = Date.parse(time) / 1000;
+    if (timeParseCache.size >= TIME_PARSE_CACHE_MAX) {
+      const oldest = timeParseCache.keys().next().value;
+      if (oldest !== undefined) timeParseCache.delete(oldest);
+    }
+    timeParseCache.set(time, cached);
+  }
+  return cached;
 }
 
 export interface TimedValue {

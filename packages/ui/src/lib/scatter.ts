@@ -99,6 +99,7 @@ export function placeLabels(
     ];
     let spot: Box | undefined;
     let fallback: Box | undefined;
+    let fallbackCrossings = Number.POSITIVE_INFINITY;
     for (const box of spots) {
       if (
         box.x < plot.x ||
@@ -110,11 +111,18 @@ export function placeLabels(
       ) {
         continue;
       }
-      if (!fallback) fallback = box;
       const bounds = { left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height };
-      if (!lines.some(([x0, y0, x1, y1]) => segmentHitsBox(x0, y0, x1, y1, bounds, 0, 0))) {
+      let crossings = 0;
+      for (const [x0, y0, x1, y1] of lines) {
+        if (segmentHitsBox(x0, y0, x1, y1, bounds, 0, 0)) crossings += 1;
+      }
+      if (crossings === 0) {
         spot = box;
         break;
+      }
+      if (crossings < fallbackCrossings) {
+        fallbackCrossings = crossings;
+        fallback = box;
       }
     }
     spot ??= fallback;

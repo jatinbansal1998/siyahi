@@ -3,7 +3,7 @@ import { cn } from "cn";
 import { fit, textWidth, textXs } from "@siyahi/ui/lib/fit-text";
 import { useFormat } from "@siyahi/ui/lib/format";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
-import { fontLoads } from "@siyahi/ui/lib/use-render-when-fonts-load";
+import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 
 export interface SlopeItem {
   name: string;
@@ -71,6 +71,7 @@ export function SlopeChart({
 }: SlopeChartProps) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const { pct } = useFormat();
+  useRenderWhenFontsLoad(() => `${textXs()}:${Math.round(textWidth("Nifty 50"))}`);
   const fontVersion = `${fontLoads()}:${textXs()}`;
   const { items, height, y, fromTexts, toTexts, column, left, right, lefts, rights } = useMemo(() => {
     const format = valueFormatter ?? ((value: number) => pct(value));

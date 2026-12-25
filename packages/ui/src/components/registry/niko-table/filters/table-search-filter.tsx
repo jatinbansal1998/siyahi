@@ -7,6 +7,7 @@
 // Siyahi edit: constrain the search field to its card on narrow screens.
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
+// Siyahi edit: wrap immediate client-side search filter updates in React.startTransition so typing stays responsive on large tables without breaking synchronous tests.
 import * as React from "react"
 import { Input } from "@siyahi/ui/components/ui/input"
 import { Button } from "@siyahi/ui/components/ui/button"
@@ -123,8 +124,10 @@ export function TableSearchFilter<TData extends RowData>({
       const newValue = event.target.value
 
       if (!debounceEnabled) {
-        table.setGlobalFilter(newValue)
-        onChange?.(newValue)
+        React.startTransition(() => {
+          table.setGlobalFilter(newValue)
+          onChange?.(newValue)
+        })
         return
       }
 

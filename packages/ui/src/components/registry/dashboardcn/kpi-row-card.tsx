@@ -52,6 +52,8 @@
 // currency and its number (`keepAmounts`).
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`.
+// Siyahi edit: tighten label-to-value Gestalt grouping, keep blocks picker hitboxes inside each block (inset-0),
+// and let lead variant supporting figures wrap cleanly on narrow phone widths.
 import * as React from "react"
 
 import { keepAmounts } from "@siyahi/ui/lib/keep-amounts"
@@ -201,12 +203,15 @@ function MetricStrip({
           aria-pressed={item.label === selected}
           disabled={item.disabled}
           onClick={() => onSelect(item.label)}
-          className="absolute -inset-2 z-10 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            "absolute z-10 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            role === "blocks" ? "inset-0" : "-inset-2",
+          )}
         />
       )}
       <div
         data-slot="metric-strip-label"
-        className="font-mono text-2xs tracking-wider break-words text-muted-foreground uppercase"
+        className="-mb-1 font-mono text-2xs tracking-wider break-words text-muted-foreground uppercase"
       >
         {item.label}
       </div>
@@ -258,8 +263,12 @@ function MetricStrip({
                 </div>
               )}
               {rest.length > 0 && (
-                <div className="grid min-w-0 auto-cols-fr grid-flow-col gap-x-8">
-                  {rest.map((item) => figure(item, "supporting"))}
+                <div className="flex min-w-0 flex-wrap gap-x-8 gap-y-4">
+                  {rest.map((item) => (
+                    <div key={item.label} className="grid min-w-0">
+                      {figure(item, "supporting")}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
