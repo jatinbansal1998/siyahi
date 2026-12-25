@@ -2,7 +2,7 @@
 // Oxlint (and ESLint) plugin `siyahi`. Every rule runs only in files that
 // import `@siyahi/ui`, so pages written before Siyahi stay outside the rules
 // without any configuration. Three rules come from @shadcn/lint; the other
-// four cover what it does not check. One more, optional-accepts-undefined, is
+// five cover what it does not check. One more, optional-accepts-undefined, is
 // for a component library's own types: unscoped, and not in `recommended`.
 import { plugin as shadcn } from "@shadcn/lint";
 
@@ -112,6 +112,29 @@ const noNumericFontSize = {
       },
     };
   },
+};
+
+const ACCENT_BORDER = /(?:^|[\s:])(!?border-[lrse]-(?:[2-9]\d*|1\d+|\[[^\s\]]+\])!?)(?=$|\s)/;
+
+/** @type {Rule} */
+const noAccentBorder = {
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Disallow thick one-sided accent borders (border-l-2/4/8, border-r-*, border-s-*, border-e-*); shade the full container instead.",
+    },
+  },
+  create: (/** @type {Context} */ context) =>
+    eachString((node, text) => {
+      const m = ACCENT_BORDER.exec(text);
+      if (m) {
+        context.report({
+          node,
+          message: `"${m[1]}" one-sided accent border. Shade the full container with a surface token (such as bg-muted, Callout or StatusAlert) instead of a one-sided accent stripe; 1px dividers (border-l, border-r) are allowed for separators.`,
+        });
+      }
+    }),
 };
 
 /** @type {Rule} */
@@ -239,6 +262,7 @@ const pageRules = {
   "no-color-literal": scoped(noColorLiteral),
   "no-scheme-variant": scoped(noSchemeVariant),
   "no-numeric-font-size": scoped(noNumericFontSize),
+  "no-accent-border": scoped(noAccentBorder),
   "no-chart-theme-map": scoped(noChartThemeMap),
   "no-raw-colors": scoped(shadcn.rules["no-raw-colors"]),
   "no-arbitrary-values": scoped(shadcn.rules["no-arbitrary-values"]),
@@ -262,5 +286,232 @@ const plugin = {
  * @type {Record<string, "error">}
  */
 export const recommended = Object.fromEntries(Object.keys(pageRules).map((name) => [`siyahi/${name}`, "error"]));
+
+/** @typedef {{ name: string, importNames?: string[], message: string }} RestrictedImportPath */
+/** @typedef {{ group: string[], message: string }} RestrictedImportPattern */
+/** @typedef {{ name: string, message: string }} RestrictedGlobal */
+/** @typedef {{ object: string, property: string, message: string }} RestrictedProperty */
+/** @typedef {{ paths: RestrictedImportPath[], patterns: RestrictedImportPattern[] }} RestrictedImportsOptions */
+/** @typedef {{ "no-restricted-imports": ["error", RestrictedImportsOptions], "no-restricted-globals": ["error", ...RestrictedGlobal[]], "no-restricted-properties": ["error", ...RestrictedProperty[]], "typescript/no-explicit-any": "error" }} NoMockingRules */
+
+/**
+ * Plain Oxlint/ESLint rules object that bans mocking libraries, focused/skipped
+ * test hooks and explicit `any`, for a Vite+, Oxlint or ESLint config to spread.
+ * @type {NoMockingRules}
+ */
+export const noMocking = {
+  "no-restricted-imports": [
+    "error",
+    {
+      paths: [
+        {
+          name: "node:test",
+          importNames: ["mock"],
+          message: "Do not use node:test mock; test against the real program or an external I/O fake.",
+        },
+        {
+          name: "vitest",
+          importNames: ["vi"],
+          message: "Do not use vitest's vi mocks; test against the real program or an external I/O fake.",
+        },
+        {
+          name: "vite-plus/test",
+          importNames: ["vi"],
+          message: "Do not use vitest's vi mocks; test against the real program or an external I/O fake.",
+        },
+        {
+          name: "sinon",
+          message: "Do not use sinon mocks/stubs/spies; test against the real program or an external I/O fake.",
+        },
+        {
+          name: "testdouble",
+          message: "Do not use testdouble mocks; test against the real program or an external I/O fake.",
+        },
+        {
+          name: "nock",
+          message: "Do not intercept HTTP with nock; use a local HTTP fake server or Playwright route stubs.",
+        },
+        {
+          name: "msw",
+          message: "Do not intercept HTTP with msw; use a local HTTP fake server or Playwright route stubs.",
+        },
+        {
+          name: "bun:test",
+          importNames: ["mock", "spyOn"],
+          message: "Do not mock modules or functions; test against the real program or an external I/O fake.",
+        },
+        {
+          name: "@jest/globals",
+          importNames: ["jest"],
+          message: "Do not use jest mocks; test against the real program or an external I/O fake.",
+        },
+        {
+          name: "jest-mock",
+          message: "Do not use jest-mock; test against the real program or an external I/O fake.",
+        },
+      ],
+      patterns: [
+        {
+          group: ["sinon/*", "msw/*", "jest-mock/*", "testdouble/*"],
+          message: "Do not import mocking libraries.",
+        },
+      ],
+    },
+  ],
+  "no-restricted-globals": [
+    "error",
+    {
+      name: "vi",
+      message: "Do not use vitest's vi mocks; test against the real program or an external I/O fake.",
+    },
+    {
+      name: "jest",
+      message: "Do not use jest mocks; test against the real program or an external I/O fake.",
+    },
+    {
+      name: "sinon",
+      message: "Do not use sinon mocks; test against the real program or an external I/O fake.",
+    },
+  ],
+  "no-restricted-properties": [
+    "error",
+    {
+      object: "vi",
+      property: "mock",
+      message: "Module mocking is banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "vi",
+      property: "doMock",
+      message: "Module mocking is banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "vi",
+      property: "spyOn",
+      message: "Spying on internal methods is banned; assert observable behaviour instead.",
+    },
+    {
+      object: "vi",
+      property: "fn",
+      message: "Mock functions are banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "vi",
+      property: "stubGlobal",
+      message: "Global stubbing is banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "vi",
+      property: "stubEnv",
+      message: "Use real process/env setup rather than vi.stubEnv.",
+    },
+    {
+      object: "jest",
+      property: "mock",
+      message: "Module mocking is banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "jest",
+      property: "doMock",
+      message: "Module mocking is banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "jest",
+      property: "spyOn",
+      message: "Spying on internal methods is banned; assert observable behaviour instead.",
+    },
+    {
+      object: "jest",
+      property: "fn",
+      message: "Mock functions are banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "mock",
+      property: "module",
+      message: "Module mocking is banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "mock",
+      property: "method",
+      message: "Method mocking is banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "mock",
+      property: "fn",
+      message: "Mock functions are banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "mock",
+      property: "getter",
+      message: "Property mocking is banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "mock",
+      property: "property",
+      message: "Property mocking is banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "mock",
+      property: "timers",
+      message: "Timer mocking is banned; test real behaviour.",
+    },
+    {
+      object: "t",
+      property: "mock",
+      message: "Node test-context mocking (t.mock) is banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "sinon",
+      property: "stub",
+      message: "Sinon stubs are banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "sinon",
+      property: "spy",
+      message: "Sinon spies are banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "sinon",
+      property: "mock",
+      message: "Sinon mocks are banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "sinon",
+      property: "fake",
+      message: "Sinon fakes are banned; test against the real program or an external I/O fake.",
+    },
+    {
+      object: "test",
+      property: "only",
+      message: "Remove .only before committing so the full test suite runs.",
+    },
+    {
+      object: "it",
+      property: "only",
+      message: "Remove .only before committing so the full test suite runs.",
+    },
+    {
+      object: "describe",
+      property: "only",
+      message: "Remove .only before committing so the full test suite runs.",
+    },
+    {
+      object: "test",
+      property: "skip",
+      message: "Do not commit skipped tests; fix or delete them.",
+    },
+    {
+      object: "it",
+      property: "skip",
+      message: "Do not commit skipped tests; fix or delete them.",
+    },
+    {
+      object: "describe",
+      property: "skip",
+      message: "Do not commit skipped tests; fix or delete them.",
+    },
+  ],
+  "typescript/no-explicit-any": "error",
+};
 
 export default plugin;

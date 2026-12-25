@@ -96,9 +96,11 @@ jobs:
       - name: Resolve toolchain versions
         id: vp
         run: |
-          echo "version=$(sed -nE 's/^  vite-plus: ([0-9][^ ]*)$/\1/p' pnpm-workspace.yaml)" >> "$GITHUB_OUTPUT"
-          echo "node=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json","utf8")).engines?.node ?? "")')" >> "$GITHUB_OUTPUT"
-          echo "pnpm=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json","utf8")).packageManager ?? "")')" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$(sed -nE 's/^  vite-plus: ([0-9][^ ]*)$/\1/p' pnpm-workspace.yaml)"
+            echo "node=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json","utf8")).engines?.node ?? "")')"
+            echo "pnpm=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json","utf8")).packageManager ?? "")')"
+          } >> "$GITHUB_OUTPUT"
       - name: Restore Vite+ toolchain
         id: vp_cache
         if: steps.vp.outputs.version != ''
@@ -149,6 +151,7 @@ jobs:
       - name: Build
         run: vp run -r build
       - name: Shoot catalogue shard
+        shell: bash
         run: |
           # Bind IPv4 explicitly: inside the Playwright container, `localhost` in Node fetch
           # previously failed all 60 readiness attempts (burning 63s per shard!) against IPv6 ::1.
@@ -173,7 +176,7 @@ jobs:
             const base = "http://127.0.0.1:4173/";
             const browser = await chromium.launch();
             const page = await browser.newPage();
-            await page.goto(`${base}#/overview`);
+            await page.goto(base + "#/overview");
             await page.waitForFunction(() => Boolean(document.documentElement.dataset.catalogueRoutes));
             const routes = JSON.parse(await page.evaluate(() => document.documentElement.dataset.catalogueRoutes));
             const extra = await page.locator("main a[href^=\"#/overview/\"]").evaluateAll((all) =>
@@ -184,8 +187,9 @@ jobs:
             console.log(routes.map((route) => base + route).join("\n"));
           ') > routes.txt
           awk -v part=${{ matrix.shard }} -v total=${{ matrix.total }} 'NR % total == part - 1' routes.txt > part.txt
-          echo "Shooting $(wc -l < part.txt) of $(wc -l < routes.txt) pages (${{ matrix.browser }}, concurrency=${{ matrix.concurrency }})"
-          pnpm shots --concurrency ${{ matrix.concurrency }} --out shots ${{ matrix.extra_args }} $(cat part.txt)
+          mapfile -t part_routes < part.txt
+          echo "Shooting ${#part_routes[@]} of $(wc -l < routes.txt) pages (${{ matrix.browser }}, concurrency=${{ matrix.concurrency }})"
+          pnpm shots --concurrency ${{ matrix.concurrency }} --out shots ${{ matrix.extra_args }} "${part_routes[@]}"
       - name: Attach this part's images
         if: always()
         uses: actions/upload-artifact@v7

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
-import { recommended } from "../lint/index.mjs";
+import { noMocking, recommended } from "../lint/index.mjs";
 
 const tools = fileURLToPath(new URL("..", import.meta.url));
 const oxlint = path.join(tools, "node_modules/.bin/oxlint");
@@ -45,6 +45,34 @@ function lint(
     .filter((d) => d.code.startsWith("siyahi("))
     .map((d) => d.code.replace(/^siyahi\((.*)\)$/, "$1"))
     .toSorted();
+}
+
+/**
+ * Lints one file with a full oxlint config and returns the rule codes that fired.
+ * @param {string} source
+ * @param {object} config
+ * @returns {{ code: string, message: string }[]}
+ */
+function lintDiagnostics(source, config) {
+  const dir = mkdtempSync(path.join(tmpdir(), "siyahi-lint-"));
+  try {
+    writeFileSync(path.join(dir, "page.tsx"), source);
+    writeFileSync(path.join(dir, "oxlintrc.json"), JSON.stringify(config));
+    let output = "";
+    try {
+      output = execFileSync(oxlint, ["-c", "oxlintrc.json", "--format", "json", "page.tsx"], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+    } catch (error) {
+      output = /** @type {{ stdout: string }} */ (error).stdout;
+    }
+    /** @type {{ diagnostics: { code: string, message: string }[] }} */
+    const report = JSON.parse(output);
+    return report.diagnostics;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 const IMPORT = `import { Card } from "@siyahi/ui";\n`;
@@ -133,9 +161,125 @@ describe("siyahi lint rules", () => {
     expect(lint(`${IMPORT}export const A = () => <Card className="mt-4 w-full md:col-span-2" />;`, shadcn)).toEqual([]);
   });
 
+  it("reports thick one-sided accent borders across left, right, start and end sides", () => {
+    const classes = [
+      "border-l-2",
+      "border-l-4",
+      "border-l-8",
+      "border-r-2",
+      "border-r-4",
+      "border-r-8",
+      "border-s-2",
+      "border-s-4",
+      "border-s-8",
+      "border-e-2",
+      "border-e-4",
+      "border-e-8",
+      "border-l-[3px]",
+      "border-r-[4px]",
+      "border-s-[0.25rem]",
+      "border-e-[2px]",
+      "md:border-l-4",
+      "hover:border-s-2",
+      "!border-l-4",
+      "border-l-4!",
+    ];
+    const source = [
+      IMPORT,
+      ...classes.map((cls, index) => `export const E${index} = () => <div className="p-3 ${cls}" />;`),
+    ].join("\n");
+    const diagnostics = lintDiagnostics(source, {
+      categories: { correctness: "off" },
+      jsPlugins: [path.join(tools, "lint/index.mjs")],
+      rules: { "siyahi/no-accent-border": "error" },
+    });
+    expect(diagnostics.map((d) => d.code)).toEqual(classes.map(() => "siyahi(no-accent-border)"));
+    expect(diagnostics[0]?.message).toMatch(/surface token|full container/i);
+    expect(recommended["siyahi/no-accent-border"]).toBe("error");
+  });
+
+  it("allows 1px and zero one-sided dividers and non-side borders", () => {
+    const ruleOnly = { "siyahi/no-accent-border": "error" };
+    expect(
+      lint(
+        `${IMPORT}export const A = () => <div className="border-l border-r border-s border-e border-l-0 border-r-0 border-s-0 border-e-0 border-l-1 border-r-1 border-s-1 border-e-1 border-l-border xl:border-l border-t-2 border-b-2 border-2" />;`,
+        {},
+        ruleOnly,
+      ),
+    ).toEqual([]);
+  });
+
   it("leaves files that do not import @siyahi/ui alone", () => {
     expect(
-      lint(`export const c = "#1a2b3c";\nexport const A = () => <div className="dark:bg-black text-[13px]" />;`),
+      lint(
+        `export const c = "#1a2b3c";\nexport const A = () => <div className="dark:bg-black text-[13px] border-l-4" />;`,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("noMocking shared rules", () => {
+  const config = {
+    categories: { correctness: "off" },
+    plugins: ["eslint", "typescript"],
+    rules: noMocking,
+  };
+  const codes = (/** @type {string} */ source) =>
+    lintDiagnostics(source, config)
+      .map((d) => d.code)
+      .toSorted();
+
+  it("exports restricted imports, globals, properties and no-explicit-any", () => {
+    expect(Object.keys(noMocking).toSorted()).toEqual([
+      "no-restricted-globals",
+      "no-restricted-imports",
+      "no-restricted-properties",
+      "typescript/no-explicit-any",
+    ]);
+    expect(noMocking["typescript/no-explicit-any"]).toBe("error");
+  });
+
+  it("rejects mocking library imports and explicit any", () => {
+    const source = [
+      `import { vi as vi1 } from "vitest";`,
+      `import { vi as vi2 } from "vite-plus/test";`,
+      `import { mock as nodeMock } from "node:test";`,
+      `import { mock as bunMock, spyOn as bunSpy } from "bun:test";`,
+      `import { jest as jestGlobal } from "@jest/globals";`,
+      `import sinon from "sinon";`,
+      `import nock from "nock";`,
+      `import { http } from "msw";`,
+      `import { setupServer } from "msw/node";`,
+      `import td from "testdouble";`,
+      `import { fn } from "jest-mock";`,
+      `export const used = [vi1, vi2, nodeMock, bunMock, bunSpy, jestGlobal, sinon, nock, http, setupServer, td, fn];`,
+      `export const value: any = 1;`,
+    ].join("\n");
+    const found = codes(source);
+    // 12 restricted imports (bun:test reports both `mock` and `spyOn`) plus 1 explicit `any`.
+    expect(found.filter((code) => code === "eslint(no-restricted-imports)")).toHaveLength(12);
+    expect(found.filter((code) => code === "typescript(no-explicit-any)")).toHaveLength(1);
+  });
+
+  it("rejects mocking globals, mocking properties, and focused or skipped tests", () => {
+    const source = [
+      `export const a = vi.fn();`,
+      `export const b = jest.mock("a");`,
+      `export const c = sinon.stub();`,
+      `export function d(t: { mock: unknown }) { return t.mock; }`,
+      `export function e(mock: { module: () => void }) { mock.module(); }`,
+      `export function f(it: { only: () => void; skip: () => void }) { it.only(); it.skip(); }`,
+    ].join("\n");
+    const found = codes(source);
+    expect(found.filter((code) => code === "eslint(no-restricted-globals)")).toHaveLength(3);
+    expect(found.filter((code) => code === "eslint(no-restricted-properties)")).toHaveLength(7);
+  });
+
+  it("allows real test runner imports and typed code", () => {
+    expect(
+      codes(
+        `import { describe, expect, it } from "vitest";\nimport { test } from "node:test";\nexport const ok = (x: number): number => x + 1;\nexport { describe, expect, it, test };`,
+      ),
     ).toEqual([]);
   });
 });
