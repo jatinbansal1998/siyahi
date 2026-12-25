@@ -97,6 +97,7 @@ export default defineConfig({
           "packages/ui/test/flow-chart.test.tsx",
           "packages/ui/test/format.test.ts",
           "packages/ui/test/legend-figure.test.tsx",
+          "packages/ui/test/lightweight-chart.test.ts",
           "packages/ui/test/metric-strip.test.tsx",
           "packages/ui/test/performance.test.tsx",
           "packages/ui/test/period-stepper.test.tsx",
