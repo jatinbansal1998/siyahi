@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "cn";
-import { barFill } from "@siyahi/ui/lib/chart-frame";
+import { barFill } from "@siyahi/ui/lib/bar-fill";
 
 export interface DataBarProps {
   value: number;

@@ -35,12 +35,15 @@
 // Siyahi edit: memoize the default Intl.NumberFormat and segment label layout (keyed
 // on font load generation) so hover highlight changes do not recreate formatters or
 // re-measure labels, and transition colors only instead of animating layout geometry.
+// Siyahi edit: import barFill from zero-dep lib/bar-fill instead of lib/chart-frame so
+// DistributionBar does not pull Recharts into non-chart pages, and fall back to the slim bar
+// with full list when like-coloured parts would leave more than half the bar as empty boxes.
 import * as React from "react"
 
 import { cn } from "@siyahi/ui/lib/utils"
 import { useLocale } from "@siyahi/ui/components/siyahi/siyahi-provider"
 import type { ChartColor } from "@siyahi/ui/lib/chart-series"
-import { barFill } from "@siyahi/ui/lib/chart-frame"
+import { barFill } from "@siyahi/ui/lib/bar-fill"
 import { textWidth, textXs, wrap } from "@siyahi/ui/lib/fit-text"
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width"
 import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load"
@@ -210,10 +213,16 @@ function DistributionBar({
       const crossed = nextShown.some((marker) => px(marker.pos) > start + 2 && px(marker.pos) < end)
       return { ...segment, lines: crossed ? undefined : lines }
     })
-    // One name on a bar of eight says less than eight in the list: names go on the bar once they cover half of it.
+    // One name on a bar of eight says less than eight in the list: names go on the bar once they cover half of it,
+    // and when unlisted parts share a colour, only if at least half the parts themselves fit (avoiding 3 labelled
+    // boxes beside 5 identical blank boxes).
     const covered = fitted.reduce((sum, part) => sum + (part.lines ? part.width : 0), 0)
     const filled = fitted.reduce((sum, part) => sum + part.width, 0)
-    const nextNamed = covered > 0 && covered >= filled / 2
+    const fittedCount = fitted.filter((part) => Boolean(part.lines)).length
+    const unlistedCandidate = fitted.filter((part) => !part.lines)
+    const unlistedAlike = new Set(unlistedCandidate.map((part) => part.color)).size < unlistedCandidate.length
+    const nextNamed =
+      covered > 0 && covered >= filled / 2 && (!unlistedAlike || fittedCount >= Math.ceil(fitted.length / 2))
     const nextParts = nextNamed ? fitted : fitted.map((part) => ({ ...part, lines: undefined }))
     const nextListed = nextParts.filter((part) => !part.lines)
     // Where the listed parts share colours, a swatch would not tell them apart: each stands over its own length instead.

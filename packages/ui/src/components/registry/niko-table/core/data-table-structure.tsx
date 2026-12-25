@@ -25,6 +25,7 @@
 // adds a DataTableEmptyBody when the page nests none, and an empty body given no
 // children shows a BlockState: "No row matches the search" with Reset filters,
 // or "No rows to show" when the table has no data. A page's own content wins.
+// Siyahi edit: apply sticky background and bottom border to each header cell too so Safari/WebKit renders sticky headers identically to Chrome.
 import { flexRender } from "@tanstack/react-table"
 import { Skeleton } from "@siyahi/ui/components/ui/skeleton"
 import {
@@ -132,7 +133,8 @@ export const DataTableHeader = React.memo(function DataTableHeader({
                 data-numeric={header.column.columnDef.meta?.variant === "number" || undefined}
                 style={headerStyle}
                 className={cn(
-                  !isCompact && header.column.getIsPinned() && "bg-background",
+                  sticky && "sticky top-0 z-20 bg-(--table-fill) border-b border-border",
+                  !isCompact && header.column.getIsPinned() && "z-30 bg-(--table-fill)",
                   // Anchor the absolute resize handle to the cell's right edge.
                   resizing && "relative overflow-hidden",
                 )}

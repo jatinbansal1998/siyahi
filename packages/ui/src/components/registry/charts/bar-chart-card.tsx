@@ -54,6 +54,7 @@
 // Siyahi edit: `benchmark` names the yardstick the other bars are read
 // against: a row, whose bar turns grey and whose value a dashed rule carries
 // across the plot, or a figure of the page's own with its label.
+// Siyahi edit: pass `drawn` from `useDrawIn()` to `ChartFrame` so bar-chart line end dots do not re-fade on redraws.
 "use client"
 
 import { Fragment, useMemo } from "react"
@@ -119,7 +120,7 @@ export function BarChartCard<T extends object, K extends keyof T>({
   benchmark,
   ...props
 }: BarChartCardProps<T, K>) {
-  const { motion } = useDrawIn()
+  const { drawn, motion } = useDrawIn()
   const { number, pct } = useFormat()
   const isStacked = stacked !== false
   const compactRows = Boolean(props.horizontal)
@@ -196,6 +197,7 @@ export function BarChartCard<T extends object, K extends keyof T>({
       chart={BarChart}
       lines={lines}
       curve={curve}
+      drawn={drawn}
       {...props}
       data={rows}
       yDomain={props.yDomain ?? (percent ? [percent.hasNegative ? -1 : 0, 1] : undefined)}

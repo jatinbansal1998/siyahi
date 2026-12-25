@@ -22,7 +22,7 @@ export function PageIntro({ lead, detail, terms }: PageIntroProps) {
   return (
     <Collapsible data-slot="page-intro" className="text-sm text-muted-foreground [@media(max-height:32rem)]:order-last">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="text-pretty">{lead}</p>
+        <p className="max-w-prose text-pretty">{lead}</p>
         {guide && (
           <CollapsibleTrigger render={<Button variant="link" size="sm" className="group/guide h-auto p-0" />}>
             How to read this page

@@ -61,10 +61,10 @@ export function PageToc({ items, label = "On this page", placement = "top", clas
           stays on the page. The label is set as a small-caps eyebrow with a chevron, so it reads as the heading of
           the links after it; in link type it looked like one more link and drew taps. */}
       {/* The right edge fades, so a link cut off at a phone's edge reads as more to scroll, not as broken. */}
-      <div ref={strip} className="flex items-baseline gap-x-4 overflow-x-auto py-2.5 mask-r-from-90% sm:mask-none">
+      <div ref={strip} className="flex items-baseline gap-x-4 overflow-x-auto py-2.5">
         <span
           aria-hidden
-          className="flex shrink-0 cursor-default items-center gap-1 self-center text-2xs font-medium tracking-wider text-muted-foreground uppercase select-none"
+          className="flex shrink-0 cursor-default items-center gap-1 self-center font-mono text-2xs font-medium tracking-wider text-muted-foreground uppercase select-none"
         >
           {label}
           <ChevronRightIcon className="size-3.5" />

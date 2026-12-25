@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   AreaSeries,
   BaselineSeries,
@@ -324,7 +324,7 @@ const NARROW = 480;
 /** A side legend's width, the room between it and the plot, and the chart width from which it sits beside the plot. */
 const SIDE_LEGEND = 264;
 const SIDE_LEGEND_GAP = 16;
-const SIDE_LEGEND_FROM = 640;
+const SIDE_LEGEND_FROM = 860;
 
 const SERIES = {
   line: LineSeries,
@@ -350,11 +350,33 @@ type Events = TimeSeriesChartProps["events"];
 type Dividers = TimeSeriesChartProps["dividers"];
 
 // Pane 0's legend sits above the plot canvas in document flow, so it needs only a tiny top inset inside the canvas.
-// Lower panes keep a compact horizontal wrapping legend inside their top margin (1 row wide, wrapping on phones).
-function paneLegendReserve(p: number, series: TimeSeriesChartSeries[], width: number): number {
+// Lower panes keep a compact horizontal wrapping legend inside their top margin; measure each item's label + sample
+// value width so wrapped 2–4 line legends on tablets and phones never paint over curves or histogram bars.
+function paneLegendReserve(
+  p: number,
+  series: TimeSeriesChartSeries[],
+  width: number,
+  leftInset = 4,
+  rightInset = 64,
+): number {
   if (p === 0) return FIRST_PANE_TOP;
-  const rows = width > 0 && width < NARROW ? series.length : Math.ceil(series.length / 4);
-  return 2 * LEGEND_GAP + rows * LEGEND_ROW;
+  const available = Math.max(120, (width > 0 ? width : 640) - leftInset - rightInset);
+  let rows = 1;
+  let line = 0;
+  for (const item of series) {
+    const labels = item.type === "stacked-bars" ? item.segments.map((s) => s.label) : [item.label];
+    for (const label of labels) {
+      // Swatch (8) + gap (6) + label + gap (6) + value (~54) + rangeChange (~42) + row gap (16)
+      const itemWidth = Math.ceil(textWidth(label)) + 86;
+      if (line > 0 && line + itemWidth > available) {
+        rows += 1;
+        line = itemWidth;
+      } else {
+        line += itemWidth + 16;
+      }
+    }
+  }
+  return 2 * LEGEND_GAP + rows * (LEGEND_ROW + 2);
 }
 
 const paneHeights = (panes: TimeSeriesChartPane[], width: number) =>
@@ -619,6 +641,16 @@ class Drawing {
   private held = false;
   /** The first point's time; data from another start is another series, and is framed afresh. */
   private start: number | undefined;
+  /** Last uploaded `series.data` reference per `(pane, series)` so unchanged arrays skip redundant `setData()`. */
+  private lastData: (readonly unknown[] | undefined)[][] = [];
+  /** Whether each level rule currently renders its own right/left axis label pill. */
+  private levelAxisTags: number[][][] = [];
+  private scrubFrame = 0;
+  private pendingCrosshair: Partial<MouseEventParams> | undefined;
+  private rangeFrame = 0;
+  private axisFrame = 0;
+  private axisLeft = 0;
+  private axisRight = 0;
   /** Removed for a new chart, which the effects that fill it reach on the next render. */
   private removed = false;
 
@@ -630,6 +662,7 @@ class Drawing {
     private readonly onRangeChanges: (changes: (string | null)[][]) => void,
     onZoom: () => void,
     onCrowded: (notes: ChartNote[]) => void,
+    private readonly onAxisWidths: (widths: { left: number; right: number }) => void,
   ) {
     this.themed = createThemedChart(element, credit, (color) => this.paint(color));
     const { chart } = this.themed;
@@ -697,10 +730,22 @@ class Drawing {
       return pane;
     });
     chart.subscribeCrosshairMove((param) => {
-      onValues(this.read(param));
-      this.writeMarks(param.time);
+      this.pendingCrosshair = param;
+      if (!this.scrubFrame) {
+        this.scrubFrame = requestAnimationFrame(() => {
+          this.scrubFrame = 0;
+          if (this.removed) return;
+          const latest = this.pendingCrosshair;
+          this.pendingCrosshair = undefined;
+          onValues(this.read(latest));
+          this.writeMarks(latest?.time);
+        });
+      }
     });
-    chart.timeScale().subscribeSizeChange(() => this.writeMarks());
+    chart.timeScale().subscribeSizeChange(() => {
+      this.writeMarks();
+      this.measureAxes();
+    });
     // The view also changes when the chart frames a range, takes new data or resizes; only a change the reader's
     // own hand is behind makes it theirs.
     const touch = (event: Event) => {
@@ -710,8 +755,14 @@ class Drawing {
     gestures.forEach((gesture) => element.addEventListener(gesture, touch, { passive: true }));
     this.stopListening = () => gestures.forEach((gesture) => element.removeEventListener(gesture, touch));
     chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
-      this.writeMarks();
-      this.onRangeChanges(this.readRangeChanges());
+      if (!this.rangeFrame) {
+        this.rangeFrame = requestAnimationFrame(() => {
+          this.rangeFrame = 0;
+          if (this.removed) return;
+          this.writeMarks();
+          this.onRangeChanges(this.readRangeChanges());
+        });
+      }
       if (this.held || performance.now() - this.touched > GESTURE_MS) return;
       this.held = true;
       onZoom();
@@ -746,8 +797,58 @@ class Drawing {
 
   remove() {
     this.removed = true;
+    if (this.scrubFrame) cancelAnimationFrame(this.scrubFrame);
+    if (this.rangeFrame) cancelAnimationFrame(this.rangeFrame);
+    if (this.axisFrame) cancelAnimationFrame(this.axisFrame);
     this.stopListening();
     this.themed.remove();
+  }
+
+  private scheduleMeasureAxes() {
+    if (this.removed || this.axisFrame) return;
+    this.axisFrame = requestAnimationFrame(() => {
+      this.axisFrame = 0;
+      this.measureAxes();
+    });
+  }
+
+  private legendInsets() {
+    const anyLeft = this.sides.some((pane) => pane.includes("left"));
+    const anyRight = this.sides.some((pane) => pane.includes("right"));
+    return {
+      left: anyLeft ? Math.max(56, this.axisLeft + 8) : 4,
+      right: anyRight ? Math.max(64, this.axisRight + 8) : 4,
+    };
+  }
+
+  private measureAxes() {
+    if (this.removed) return;
+    const chartPanes = this.themed.chart.panes();
+    const right = Math.ceil(Math.max(0, ...chartPanes.map((pane) => pane.priceScale("right").width())));
+    const left = Math.ceil(Math.max(0, ...chartPanes.map((pane) => pane.priceScale("left").width())));
+    if (right === this.axisRight && left === this.axisLeft) return;
+    this.axisRight = right;
+    this.axisLeft = left;
+    this.onAxisWidths({ left, right });
+    if (this.panes.length > 1 && this.width > 0) {
+      const heights = paneHeights(this.panes, this.width);
+      const insets = this.legendInsets();
+      chartPanes.forEach((pane, p) => {
+        if (p === 0) return;
+        const height = heights[p];
+        const series = this.panes[p]?.series;
+        if (!height || !series) return;
+        const rightBars = series.some(
+          ({ type, yAxis }) => yAxis !== "left" && (type === "histogram" || type === "stacked-bars"),
+        );
+        const leftBars = series.some(
+          ({ type, yAxis }) => yAxis === "left" && (type === "histogram" || type === "stacked-bars"),
+        );
+        const top = Math.min(0.45, paneLegendReserve(p, series, this.width, insets.left, insets.right) / height);
+        pane.priceScale("right").applyOptions({ scaleMargins: { top, bottom: rightBars ? 0 : 0.1 } });
+        pane.priceScale("left").applyOptions({ scaleMargins: { top, bottom: leftBars ? 0 : 0.1 } });
+      });
+    }
   }
 
   /** A range the page or the reader picks takes the view back from the reader's own panning. */
@@ -802,7 +903,11 @@ class Drawing {
             lineWidth: item.weight ? WEIGHTS[item.weight] : 2,
           }),
         });
-        line?.setData(points(item) as Parameters<ISeriesApi<SeriesType>["setData"]>[0]);
+        const prevPaneData = (this.lastData[p] ??= []);
+        if (prevPaneData[s] !== item.data) {
+          prevPaneData[s] = item.data;
+          line?.setData(points(item) as Parameters<ISeriesApi<SeriesType>["setData"]>[0]);
+        }
       });
     });
     const start = panes[0]?.series[0]?.data[0]?.time;
@@ -826,6 +931,7 @@ class Drawing {
     else if (view) timeScale.setVisibleLogicalRange(view);
     this.onValues(this.read());
     this.onRangeChanges(this.readRangeChanges());
+    this.scheduleMeasureAxes();
   }
 
   layout(panes: TimeSeriesChartPane[], width: number, scale: AxisScale, valueTags = true) {
@@ -870,7 +976,9 @@ class Drawing {
         ({ type, yAxis }) => yAxis === "left" && (type === "histogram" || type === "stacked-bars"),
       );
       // Pane 0's legend sits above the canvas so its series keep a light 8% top margin instead of losing height to labels.
-      const top = p === 0 ? 0.08 : paneLegendReserve(p, series, width) / height;
+      const insets = this.legendInsets();
+      const top =
+        p === 0 ? 0.08 : Math.min(0.45, paneLegendReserve(p, series, width, insets.left, insets.right) / height);
       pane.priceScale("right").applyOptions({
         visible: anyRight,
         scaleMargins: { top, bottom: rightBars ? 0 : 0.1 },
@@ -884,6 +992,8 @@ class Drawing {
         mode: PriceScaleMode.Normal,
       });
     });
+    if (!this.held && this.panes.length > 0 && width > 0) this.frame();
+    this.scheduleMeasureAxes();
   }
 
   setHidden(hidden: ReadonlySet<string>) {
@@ -907,7 +1017,8 @@ class Drawing {
         this.lines[p]?.[s]?.applyOptions(seriesColors(item, color));
       });
       this.marked[p] = series.map((item) => (this.hidden.has(item.label) ? [] : marks(item, color)));
-      const reserve = paneLegendReserve(p, series, this.width);
+      const insets = this.legendInsets();
+      const reserve = paneLegendReserve(p, series, this.width, insets.left, insets.right);
       this.notes[p]?.set(notes(this.panes, this.events, p), muted, reserve);
       this.trendLines[p]?.set(
         trendLines.map(({ from, to, extend = false }) => ({
@@ -930,12 +1041,33 @@ class Drawing {
       const hostFor = (side: "left" | "right") =>
         this.lines[p]?.find((line, s) => this.sides[p]?.[s] === side && line.options().visible !== false);
       const names: ChartLevelLabel[] = [];
+      const shownLevelValues: number[][] = [[], []]; // 0 = right, 1 = left
+      const seriesLastValues = (side: "left" | "right") =>
+        (this.lines[p] ?? []).flatMap((line, s) => {
+          if (this.sides[p]?.[s] !== side) return [];
+          const opts = line.options();
+          if (opts.visible === false || opts.lastValueVisible === false) return [];
+          const last = line.lastValueData(false);
+          if (last.noData) return [];
+          return [
+            {
+              price: last.price,
+              text: line.priceFormatter().format(last.price),
+            },
+          ];
+        });
       this.rules[p] = levels.flatMap(({ value, label, tone, stroke = "dashed", yAxis = "right" }) => {
         const host = hostFor(yAxis);
         if (!host) return [];
         const ink = tone ? color(`--${tone}`) : muted;
-        if (label && !repeatsValue(label, value, host.priceFormatter().format(value)))
+        const formattedLevel = host.priceFormatter().format(value);
+        if (label && !repeatsValue(label, value, formattedLevel))
           names.push({ series: host, value, text: label, color: ink });
+        const repeatsSeriesTag = seriesLastValues(yAxis).some(
+          (tag) => tag.text === formattedLevel || tag.price === value,
+        );
+        const axisLabelVisible = !repeatsSeriesTag;
+        if (axisLabelVisible) shownLevelValues[yAxis === "left" ? 1 : 0]?.push(value);
         const pair: [ISeriesApi<SeriesType>, IPriceLine] = [
           host,
           host.createPriceLine({
@@ -943,10 +1075,12 @@ class Drawing {
             color: ink,
             lineStyle: STROKES[stroke],
             lineWidth: 1,
+            axisLabelVisible,
           }),
         ];
         return [pair];
       });
+      this.levelAxisTags[p] = shownLevelValues;
       this.levelLabels[p]?.set(names, halo, reserve);
     });
     this.writeMarks(undefined, true);
@@ -997,8 +1131,10 @@ class Drawing {
     const lines = (this.lines[p] ?? []).filter((_, s) => this.sides[p]?.[s] === side);
     const active = lines.find((line) => line.options().visible !== false) ?? lines[0];
     const fontSize = this.themed.chart.options().layout.fontSize;
-    // A tag is the font's height and the library's 2.5px above and below per 12px of font; a tick, the font's height.
-    const reach = (fontSize + (fontSize * 17) / 12) / 2;
+    // A tag is the font's height and the library's 2.5px above and below per 12px of font; add 2px breathing room so
+    // adjacent ticks never graze a value pill's edge.
+    const reach = (fontSize + (fontSize * 17) / 12) / 2 + 2;
+    const levelTags = this.levelAxisTags[p]?.[side === "left" ? 1 : 0] ?? [];
     const tags = [
       ...lines.flatMap((line) => {
         const opts = line.options();
@@ -1006,7 +1142,7 @@ class Drawing {
         const last = line.lastValueData(false);
         return last.noData ? [] : [last.price];
       }),
-      ...(this.panes[p]?.levels ?? []).filter((level) => (level.yAxis ?? "right") === side).map(({ value }) => value),
+      ...levelTags,
     ].flatMap((price) => active?.priceToCoordinate(price) ?? []);
     return prices.map((price) => {
       const y = active?.priceToCoordinate(price) ?? null;
@@ -1034,7 +1170,13 @@ class Drawing {
       }
     }
     const first = from === undefined ? 0 : data.findIndex(({ time }) => timeSeconds(chartTime(time)) >= from);
-    timeScale.setVisibleLogicalRange({ from: Math.max(first, 0), to: data.length - 1 + this.spaceAfter });
+    const startIdx = Math.max(first, 0);
+    const visibleBars = Math.max(1, data.length - startIdx + this.spaceAfter);
+    // Lightweight Charts defaults `minBarSpacing` to 0.5px, which silently clips long multi-year "All" series on
+    // phones and tablets (e.g. 1,280 daily bars need ~0.22px/bar on a 390px phone). Lower it to fit the requested span.
+    const availableWidth = Math.max(120, (this.width > 0 ? this.width : 320) - 72);
+    timeScale.applyOptions({ minBarSpacing: Math.min(0.5, Math.max(0.05, availableWidth / visibleBars)) });
+    timeScale.setVisibleLogicalRange({ from: startIdx, to: data.length - 1 + this.spaceAfter });
   }
 
   /** Each legend's visible-range % change, formatted with signed(), for panes with showRangeChange enabled. */
@@ -1140,6 +1282,96 @@ const sameGrid = <T,>(a: T[][], b: T[][]) =>
   a.every((row, i) => row.length === b[i]?.length && row.every((cell, j) => cell === b[i]?.[j]));
 
 /**
+ * Lightweight external store for live crosshair values and visible-range % changes so scrubbing or zooming at 120 FPS
+ * updates only the leaf text spans instead of re-rendering the entire `TimeSeriesChart` tree on every frame.
+ */
+class ReadoutStore {
+  private values: string[][] = [];
+  private changes: (string | null)[][] = [];
+  private readonly listeners = new Set<() => void>();
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  setValues(next: string[][]) {
+    if (sameGrid(this.values, next)) return;
+    this.values = next;
+    for (const listener of this.listeners) listener();
+  }
+
+  setChanges(next: (string | null)[][]) {
+    if (sameGrid(this.changes, next)) return;
+    this.changes = next;
+    for (const listener of this.listeners) listener();
+  }
+
+  getValue(pane: number, index: number): string | undefined {
+    return this.values[pane]?.[index];
+  }
+
+  getChange(pane: number, index: number): string | null {
+    return this.changes[pane]?.[index] ?? null;
+  }
+
+  hasAnyChange(pane: number): boolean {
+    return this.changes[pane]?.some((change) => Boolean(change)) ?? false;
+  }
+}
+
+function ReadoutValue({
+  store,
+  pane,
+  index,
+  visible,
+  className,
+}: {
+  store: ReadoutStore;
+  pane: number;
+  index: number;
+  visible: boolean;
+  className?: string | undefined;
+}) {
+  const value = useSyncExternalStore(
+    store.subscribe,
+    () => (visible ? store.getValue(pane, index) : "—"),
+    () => (visible ? store.getValue(pane, index) : "—"),
+  );
+  return <span className={className}>{value}</span>;
+}
+
+function ReadoutChange({
+  store,
+  pane,
+  index,
+  visible,
+  className,
+  alwaysSpan = false,
+}: {
+  store: ReadoutStore;
+  pane: number;
+  index: number;
+  visible: boolean;
+  className?: string | undefined;
+  alwaysSpan?: boolean | undefined;
+}) {
+  const change = useSyncExternalStore(
+    store.subscribe,
+    () => (visible ? store.getChange(pane, index) : null),
+    () => (visible ? store.getChange(pane, index) : null),
+  );
+  if (!change && !alwaysSpan) return null;
+  return (
+    <span data-slot="time-series-chart-range-change" className={className}>
+      {change}
+    </span>
+  );
+}
+
+/**
  * Series over time in panes on one time axis, TradingView style: lines, areas, volume bars, a gain and loss
  * baseline or candlesticks. Dragging pans, a pinch or the wheel (after a click into the chart) zooms, and the
  * crosshair moves every pane together; each pane's legend gives every series' value at the crosshair's time, or
@@ -1166,9 +1398,9 @@ export function TimeSeriesChart({
   // State, not a ref: the plot is absent while a placeholder stands in for it, and the chart is made when it arrives.
   const [plot, setPlot] = useState<HTMLDivElement | null>(null);
   const [drawing, setDrawing] = useState<Drawing | null>(null);
-  const [values, setValues] = useState<string[][]>([]);
-  const [rangeChanges, setRangeChanges] = useState<(string | null)[][]>([]);
+  const [readoutStore] = useState(() => new ReadoutStore());
   const [crowded, setCrowded] = useState<ChartNote[]>([]);
+  const [axisWidths, setAxisWidths] = useState<{ left: number; right: number }>({ left: 0, right: 0 });
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const hiddenLabels = toggleSeries ? hidden : EMPTY_HIDDEN;
   const toggle = (name: string) =>
@@ -1205,10 +1437,11 @@ export function TimeSeriesChart({
       plot,
       credit,
       structure,
-      (next) => setValues((previous) => (sameGrid(previous, next) ? previous : next)),
-      (next) => setRangeChanges((previous) => (sameGrid(previous, next) ? previous : next)),
+      (next) => readoutStore.setValues(next),
+      (next) => readoutStore.setChanges(next),
       () => zoomed.current?.(),
       setCrowded,
+      setAxisWidths,
     );
     setDrawing(made);
     const cleanup = readyRef.current?.(made.context(plot));
@@ -1216,7 +1449,7 @@ export function TimeSeriesChart({
       cleanup?.();
       made.remove();
     };
-  }, [plot, credit, structure]);
+  }, [plot, credit, structure, readoutStore]);
 
   // A view from a time is a new object on every render; it frames the chart again only when its time changes.
   const named = typeof range === "object" ? undefined : range;
@@ -1244,6 +1477,11 @@ export function TimeSeriesChart({
   const height = heights.reduce((sum, paneHeight) => sum + paneHeight + DIVIDER, -DIVIDER) + TIME_AXIS;
   const intraday = typeof panes[0]?.series[0]?.data[0]?.time === "number";
   const dates = useMemo(() => timeLabels(locale, intraday), [locale, intraday]);
+  const sideHasChanges = useSyncExternalStore(
+    readoutStore.subscribe,
+    () => (side ? readoutStore.hasAnyChange(0) : false),
+    () => false,
+  );
   const legendItems = (pane: TimeSeriesChartPane, p: number) => {
     const interactive = toggleSeries && pane.series.length > 1;
     let valueIndex = 0;
@@ -1251,13 +1489,19 @@ export function TimeSeriesChart({
       if (series.type === "stacked-bars") {
         const visible = !hiddenLabels.has(series.label);
         return series.segments.map((segment) => {
-          const val = visible ? values[p]?.[valueIndex] : "—";
+          const idx = valueIndex;
           valueIndex += 1;
           return (
             <li key={`${series.label}:${segment.key}`} className="flex h-4 items-center gap-1.5 whitespace-nowrap">
               <span className="size-2 shrink-0" style={{ backgroundColor: segment.color }} />
               <span className="text-muted-foreground">{segment.label}</span>
-              <span className="tabular-nums">{val}</span>
+              <ReadoutValue
+                store={readoutStore}
+                pane={p}
+                index={idx}
+                visible={visible}
+                className="font-medium text-foreground tabular-nums"
+              />
             </li>
           );
         });
@@ -1266,8 +1510,6 @@ export function TimeSeriesChart({
       valueIndex += 1;
       const visible = !hiddenLabels.has(series.label);
       const dot = visible ? swatch(series) : hollowSwatch(series);
-      const value = visible ? values[p]?.[idx] : "—";
-      const rangeChange = visible ? rangeChanges[p]?.[s] : null;
       const struck = interactive && !visible;
       const body = (
         <>
@@ -1275,12 +1517,20 @@ export function TimeSeriesChart({
           <span className={struck ? "text-muted-foreground line-through" : "text-muted-foreground"}>
             {series.label}
           </span>
-          <span className={struck ? "text-muted-foreground tabular-nums" : "tabular-nums"}>{value}</span>
-          {rangeChange && (
-            <span data-slot="time-series-chart-range-change" className="text-muted-foreground tabular-nums">
-              {rangeChange}
-            </span>
-          )}
+          <ReadoutValue
+            store={readoutStore}
+            pane={p}
+            index={idx}
+            visible={visible}
+            className={struck ? "text-muted-foreground tabular-nums" : "font-medium text-foreground tabular-nums"}
+          />
+          <ReadoutChange
+            store={readoutStore}
+            pane={p}
+            index={s}
+            visible={visible}
+            className="text-muted-foreground tabular-nums"
+          />
         </>
       );
       return [
@@ -1358,26 +1608,7 @@ export function TimeSeriesChart({
   }, [side, firstPane]);
 
   const sideLegend = (pane: TimeSeriesChartPane) => {
-    const rows = sideOrder.map((entry) => {
-      const visible = !hiddenLabels.has(entry.series.label);
-      return {
-        key: entry.key,
-        toggles: entry.toggles,
-        name: entry.name,
-        dot:
-          entry.segmentColor !== undefined
-            ? { backgroundColor: entry.segmentColor }
-            : visible
-              ? swatch(entry.series)
-              : hollowSwatch(entry.series),
-        value: visible ? values[0]?.[entry.valueIndex] : "—",
-        change: entry.segmentColor !== undefined ? null : visible ? rangeChanges[0]?.[entry.seriesIndex] : null,
-        quiet: entry.quiet,
-        visible,
-      };
-    });
     const interactive = toggleSeries && pane.series.length > 1;
-    const changes = rows.some(({ change }) => change);
     return (
       <ul
         data-slot="time-series-chart-legend"
@@ -1385,36 +1616,45 @@ export function TimeSeriesChart({
         className="shrink-0 border-t font-sans"
         style={beside ? { width: SIDE_LEGEND } : undefined}
       >
-        {rows.map((row) => {
+        {sideOrder.map((entry) => {
+          const visible = !hiddenLabels.has(entry.series.label);
+          const dot =
+            entry.segmentColor !== undefined
+              ? { backgroundColor: entry.segmentColor }
+              : visible
+                ? swatch(entry.series)
+                : hollowSwatch(entry.series);
           const name = (
             <>
-              <span className="size-2 shrink-0" style={row.dot} />
+              <span className="size-2 shrink-0" style={dot} />
               <span
                 className={cn(
                   "min-w-0",
-                  (row.quiet || !row.visible) && "text-muted-foreground",
-                  !row.visible && "line-through",
+                  (entry.quiet || !visible) && "text-muted-foreground",
+                  !visible && "line-through",
                 )}
               >
-                {row.name}
+                {entry.name}
               </span>
             </>
           );
           return (
             <li
-              key={row.key}
+              key={entry.key}
               className="grid items-center gap-x-2 border-b py-1"
               // The name takes what the figures leave; a change's column is one width, so the values before it end
               // in line down the list.
               style={{
-                gridTemplateColumns: changes ? "minmax(0, 1fr) auto calc(var(--spacing) * 15)" : "minmax(0, 1fr) auto",
+                gridTemplateColumns: sideHasChanges
+                  ? "minmax(0, 1fr) auto calc(var(--spacing) * 15)"
+                  : "minmax(0, 1fr) auto",
               }}
             >
-              {interactive && row.toggles !== undefined ? (
+              {interactive && entry.toggles !== undefined ? (
                 <button
                   type="button"
-                  aria-pressed={row.visible}
-                  onClick={() => toggle(row.toggles ?? "")}
+                  aria-pressed={visible}
+                  onClick={() => toggle(entry.toggles ?? "")}
                   className="flex min-w-0 cursor-pointer items-center gap-2 text-left"
                 >
                   {name}
@@ -1422,16 +1662,22 @@ export function TimeSeriesChart({
               ) : (
                 <span className="flex min-w-0 items-center gap-2">{name}</span>
               )}
-              <span className={cn("text-right tabular-nums", !row.visible && "text-muted-foreground")}>
-                {row.value}
-              </span>
-              {changes && (
-                <span
-                  data-slot="time-series-chart-range-change"
+              <ReadoutValue
+                store={readoutStore}
+                pane={0}
+                index={entry.valueIndex}
+                visible={visible}
+                className={cn("text-right tabular-nums", !visible && "text-muted-foreground")}
+              />
+              {sideHasChanges && (
+                <ReadoutChange
+                  store={readoutStore}
+                  pane={0}
+                  index={entry.seriesIndex}
+                  visible={visible && entry.segmentColor === undefined}
+                  alwaysSpan
                   className="text-right text-muted-foreground tabular-nums"
-                >
-                  {row.change}
-                </span>
+                />
               )}
             </li>
           );
@@ -1464,7 +1710,10 @@ export function TimeSeriesChart({
             style={{ gap: side ? SIDE_LEGEND_GAP : undefined }}
           >
             {panes[0] && !side && (
-              <ul data-slot="time-series-chart-legend" className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <ul
+                data-slot="time-series-chart-legend"
+                className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 font-sans"
+              >
                 {legendItems(panes[0], 0)}
               </ul>
             )}
@@ -1473,13 +1722,16 @@ export function TimeSeriesChart({
               {panes.slice(1).map((pane, offset) => {
                 const p = offset + 1;
                 const anyLeft = panes.some(({ series }) => series.some(({ yAxis }) => yAxis === "left"));
+                const anyRight = panes.some(({ series }) => series.some(({ yAxis }) => yAxis !== "left"));
+                const leftInset = anyLeft ? Math.max(56, axisWidths.left + 8) : 4;
+                const rightInset = anyRight ? Math.max(64, axisWidths.right + 8) : 4;
                 return (
                   <ul
                     // Panes are told apart by place: two may hold series of the same names.
                     key={p}
                     data-slot="time-series-chart-legend"
-                    className={`pointer-events-none absolute right-16 ${anyLeft ? "left-14" : "left-1"} z-10 flex flex-wrap items-center gap-x-4 gap-y-0.5`}
-                    style={{ top: (tops[p] ?? 0) + LEGEND_GAP }}
+                    className="pointer-events-none absolute z-10 flex flex-wrap items-center gap-x-4 gap-y-0.5 font-sans"
+                    style={{ top: (tops[p] ?? 0) + LEGEND_GAP, left: leftInset, right: rightInset }}
                   >
                     {legendItems(pane, p)}
                   </ul>

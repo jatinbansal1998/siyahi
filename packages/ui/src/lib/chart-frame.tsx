@@ -13,8 +13,9 @@ import {
   type ReactNode,
   type SVGProps,
 } from "react";
-import { textWidth, valueAxisWidth, wrap } from "@siyahi/ui/lib/fit-text";
+import { fit, textWidth, valueAxisWidth, wrap } from "@siyahi/ui/lib/fit-text";
 import { keepAmounts } from "@siyahi/ui/lib/keep-amounts";
+import { barFill } from "@siyahi/ui/lib/bar-fill";
 import { cn } from "@siyahi/ui/lib/utils";
 import {
   AreaChart,
@@ -23,7 +24,6 @@ import {
   Line,
   LineChart,
   ReferenceLine,
-  Text,
   XAxis,
   YAxis,
   type TooltipContentProps,
@@ -250,13 +250,7 @@ function SeriesLegend<T>({
   return <ChartLegendContent className="flex-wrap gap-y-1" {...props} payload={expanded} />;
 }
 
-/**
- * A bar's fill: the theme's --bar-tint of its colour, inside a 1px edge of the full colour the bar is drawn with. A
- * selection dims the bars it leaves out to a fainter tint; their edges stay, so they keep 3:1 against the card.
- */
-export function barFill(color: string, dim = false): string {
-  return `color-mix(in oklab, ${color} ${dim ? "10%" : "var(--bar-tint)"}, var(--card))`;
-}
+export { barFill };
 
 /** A line's key in the legend and tooltip: a short stroke of its colour, where a bar's is a square. */
 function LineSwatch({ color }: { color: string | undefined }) {
@@ -516,7 +510,7 @@ interface DrawIn {
   motion: Pick<LineProps, "animationDuration" | "isAnimationActive" | "onAnimationStart" | "onAnimationEnd">;
 }
 
-const DRAW_IN_MS = 1300;
+const DRAW_IN_MS = 350;
 
 /**
  * The pen-stroke draw-in, on a card's first draw only. Recharts plays it again on every redraw, such as a resize or
@@ -527,14 +521,16 @@ export function useDrawIn(): DrawIn {
   const [drawn, setDrawn] = useState(false);
   const start = useRef<number | undefined>(undefined);
   // Recharts restarts a running draw when these callbacks change, so each keeps one identity.
+  // Resetting start on each start ensures a layout-interrupted restart gets its own full elapsed window instead of
+  // inheriting an earlier mount timestamp and marking the draw finished before the line animates.
   const onAnimationStart = useCallback(() => {
-    start.current ??= performance.now();
+    start.current = performance.now();
   }, []);
   // Recharts also ends a draw that a redraw interrupts, as when the chart first lays itself out and restarts it from
-  // where it got to: those end within a tenth of a second. A whole draw can measure under its full time, since a busy
-  // page hears of the start late (1,140ms of 1,300), so half of it tells the two apart.
+  // where it got to: those end within a tenth of a second. Requiring 70% of DRAW_IN_MS tells a real completion apart
+  // from an early layout abort even on a busy page.
   const onAnimationEnd = useCallback(() => {
-    if (start.current !== undefined && performance.now() - start.current >= DRAW_IN_MS / 2) setDrawn(true);
+    if (start.current !== undefined && performance.now() - start.current >= DRAW_IN_MS * 0.7) setDrawn(true);
   }, []);
   return {
     drawn,
@@ -647,7 +643,16 @@ const valueTickText =
   (value: number, ticks: readonly number[]): string =>
     formatter(value, ownUnit ? Math.abs(value) : Math.max(Math.abs(value), ...ticks.map((tick) => Math.abs(tick))));
 
-interface ValueTickProps extends Omit<ComponentProps<typeof Text>, "children"> {
+interface ValueTickProps {
+  x?: number | string | undefined;
+  y?: number | string | undefined;
+  dx?: number | string | undefined;
+  dy?: number | string | undefined;
+  textAnchor?: "start" | "middle" | "end" | "inherit" | undefined;
+  verticalAnchor?: "start" | "middle" | "end" | undefined;
+  fill?: string | undefined;
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
   payload?: { value?: unknown } | undefined;
   /** The axis that carries the values: y, or x when the bars run sideways. */
   axis: "x" | "y";
@@ -657,18 +662,100 @@ interface ValueTickProps extends Omit<ComponentProps<typeof Text>, "children"> {
 }
 
 /**
- * A value-axis tick written by `text` with the axis' ticks: Recharts' tickFormatter sees one value at a time; the
- * axis' ticks come from its hooks. The rest of Recharts' tick props pass on as its own tick does, including the class
- * it measures an auto width by, but for the width it would wrap to (TICK).
+ * Plain SVG axis tick replacing Recharts' default `<Text>` (which measures via a body-level
+ * `recharts_measurement_span` and forces synchronous full-document reflows on every tick).
  */
-function ValueTick({ payload, axis, yAxisId, text, ...tick }: ValueTickProps) {
+function PlainTick({
+  x,
+  y,
+  dx,
+  dy,
+  textAnchor,
+  verticalAnchor,
+  fill = "var(--muted-foreground)",
+  className,
+  style,
+  payload,
+  tickFormatter,
+  index,
+}: {
+  x?: number | string | undefined;
+  y?: number | string | undefined;
+  dx?: number | string | undefined;
+  dy?: number | string | undefined;
+  textAnchor?: "start" | "middle" | "end" | "inherit" | undefined;
+  verticalAnchor?: "start" | "middle" | "end" | undefined;
+  fill?: string | undefined;
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
+  payload?: { value?: unknown } | undefined;
+  tickFormatter?: ((value: never, index: number) => string) | undefined;
+  index?: number | undefined;
+}) {
+  const raw = payload?.value;
+  if (raw === undefined || raw === null) return null;
+  const label = tickFormatter ? tickFormatter(raw as never, index ?? 0) : String(raw);
+  const baselineDy = verticalAnchor === "start" ? "0.71em" : verticalAnchor === "middle" ? "0.355em" : undefined;
+  return (
+    <text
+      x={x}
+      y={y}
+      dx={dx}
+      dy={dy}
+      textAnchor={textAnchor}
+      fill={fill}
+      className={cn("recharts-text recharts-cartesian-axis-tick-value", className)}
+      style={style}
+    >
+      <tspan x={x} dy={baselineDy}>
+        {label}
+      </tspan>
+    </text>
+  );
+}
+
+/** Stable module-level tick element replacing Recharts' default `<Text>` without churning element identity on re-render. */
+export const PLAIN_TICK = <PlainTick {...TICK} />;
+
+/**
+ * A value-axis tick written by `text` with the axis' ticks: Recharts' tickFormatter sees one value at a time; the
+ * axis' ticks come from its hooks. Drawn as plain SVG `<text>` (never Recharts' `<Text>`, which measures via a
+ * body-level `recharts_measurement_span` and forces synchronous full-document reflows).
+ */
+function ValueTick({
+  payload,
+  axis,
+  yAxisId,
+  text,
+  x,
+  y,
+  dx,
+  dy,
+  textAnchor,
+  verticalAnchor,
+  fill,
+  className,
+  style,
+}: ValueTickProps) {
   const xTicks = useXAxisTicks();
   const yTicks = useYAxisTicks(yAxisId);
   const ticks = ((axis === "x" ? xTicks : yTicks) ?? []).map(({ value }) => Number(value));
+  const baselineDy = verticalAnchor === "start" ? "0.71em" : verticalAnchor === "middle" ? "0.355em" : undefined;
   return (
-    <Text {...tick} width={undefined}>
-      {text(Number(payload?.value), ticks)}
-    </Text>
+    <text
+      x={x}
+      y={y}
+      dx={dx}
+      dy={dy}
+      textAnchor={textAnchor}
+      fill={fill}
+      className={cn("recharts-text recharts-cartesian-axis-tick-value", className)}
+      style={style}
+    >
+      <tspan x={x} dy={baselineDy}>
+        {text(Number(payload?.value), ticks)}
+      </tspan>
+    </text>
   );
 }
 
@@ -692,9 +779,6 @@ export const everyNth = <V,>(values: readonly V[], step: number): V[] =>
 
 /** The height of one line of a tick's text. */
 const TICK_LINE = 14;
-// The same in the label's own unit: Recharts centres a name by adding its line height to a cap height in em, and with
-// one in px the sum is invalid, so the name stood on the bar's middle, 4px high of it.
-const TICK_LINE_EM = `${TICK_LINE / 12}em`;
 /**
  * How far a sideways bar's name ends above, and its detail starts below, the line that parts them. A name's last
  * line sits on its baseline and a detail's first line hangs from its top, so their boxes reach about 3px into this
@@ -702,19 +786,51 @@ const TICK_LINE_EM = `${TICK_LINE / 12}em`;
  */
 const DETAIL_GAP = 4;
 
+/** Breaks `text` into at most two lines fitting `room` px using canvas-cached metrics (zero DOM reflows). */
+function fitTwoLines(text: string, room: number): string[] {
+  if (room <= 0) return [text];
+  const lines = wrap(text, room);
+  if (lines.length === 1) {
+    const only = lines[0] ?? text;
+    return [textWidth(only) > room ? fit(only, room) : only];
+  }
+  const first = lines[0] ?? text;
+  const rest = lines.slice(1).join(" ");
+  return [textWidth(first) > room ? fit(first, room) : first, fit(rest, room)];
+}
+
 /**
  * How many lines a sideways bar's name or detail takes in the category axis' `room`: one, or two where it wraps. A
- * third is cut (maxLines), so a row's height is known before it draws.
+ * third is cut by `fitTwoLines`, so a row's height is known before it draws.
  */
 function sidewaysLines(text: string, room: number): number {
   return room > 0 && textWidth(text) > room ? 2 : 1;
+}
+
+/** Category axis width for horizontal bar charts: measured to the widest label, clamped to `[56, min(240, 45%)]`. */
+function horizontalAxisWidth<T extends object, K extends keyof T>(
+  data: readonly T[],
+  xKey: K,
+  xFormatter: (value: T[K]) => string,
+  detailOf: ((row: T) => string) | undefined,
+  chartWidth: number,
+): number {
+  const cap = Math.min(240, Math.floor((chartWidth || 320) * 0.45));
+  let maxText = 0;
+  for (const row of data) {
+    maxText = Math.max(maxText, textWidth(xFormatter(row[xKey])));
+    if (detailOf) maxText = Math.max(maxText, textWidth(detailOf(row)));
+  }
+  const needed = Math.ceil(maxText) + 18;
+  return Math.max(Math.min(56, cap), Math.min(cap, needed));
 }
 
 /**
  * An x tick with a second line or explicit position: Recharts'
  * own ticks would rather drop a label than let it run into the next. With a detail, the second line comes from the
  * tick's row; under a column the lines hang below the axis, and beside a horizontal bar the name and the detail
- * together centre on it.
+ * together centre on it. Uses plain SVG `<text>` + canvas-cached `fitTwoLines` instead of Recharts `<Text>` so
+ * mounting horizontal bar charts performs zero DOM `getBoundingClientRect` reflows.
  */
 function fittedTick<T extends object, K extends keyof T>(
   data: readonly T[],
@@ -734,43 +850,48 @@ function fittedTick<T extends object, K extends keyof T>(
     const name = xFormatter(value);
     const detail = row && detailOf ? detailOf(row) : null;
     if (beside) {
+      const room = labelWidth ?? 0;
+      const nameParts = fitTwoLines(name, room);
+      const detailParts = detail !== null ? fitTwoLines(detail, room) : [];
       // Where the name ends and the detail starts: the bar's middle when each takes as many lines as the other.
-      const split =
-        Number(y) +
-        (detail === null
-          ? 0
-          : ((sidewaysLines(name, labelWidth ?? 0) - sidewaysLines(detail, labelWidth ?? 0)) * TICK_LINE) / 2);
+      const split = Number(y) + (detail === null ? 0 : ((nameParts.length - detailParts.length) * TICK_LINE) / 2);
+      const nameStartY =
+        detail !== null
+          ? split - DETAIL_GAP - (nameParts.length - 1) * TICK_LINE - 2
+          : split - ((nameParts.length - 1) * TICK_LINE) / 2;
+      const detailStartY = split + DETAIL_GAP + 10;
       return (
         <g className="fill-muted-foreground">
-          <Text
+          <text
             x={x}
-            y={split - (detail ? DETAIL_GAP : 0)}
-            width={labelWidth}
-            maxLines={2}
+            y={nameStartY}
             textAnchor="end"
-            verticalAnchor={detail ? "end" : "middle"}
-            lineHeight={TICK_LINE_EM}
+            dominantBaseline={detail === null ? "central" : undefined}
             style={{ fontSize: "var(--text-xs)" }}
             aria-label={name}
             className="recharts-cartesian-axis-tick-value fill-muted-foreground"
           >
-            {name}
-          </Text>
+            {nameParts.map((line, index) => (
+              <tspan key={`${index === 0 ? "top" : "bot"}-${line}`} x={x} dy={index === 0 ? 0 : TICK_LINE}>
+                {line}
+              </tspan>
+            ))}
+          </text>
           {detail !== null && (
-            <Text
+            <text
               x={x}
-              y={split + DETAIL_GAP}
-              width={labelWidth}
-              maxLines={2}
+              y={detailStartY}
               textAnchor="end"
-              verticalAnchor="start"
-              lineHeight={TICK_LINE_EM}
               style={{ fontSize: "var(--text-xs)", fontVariantNumeric: "tabular-nums" }}
               aria-label={detail}
               className="fill-muted-foreground tabular-nums"
             >
-              {detail}
-            </Text>
+              {detailParts.map((line, index) => (
+                <tspan key={`${index === 0 ? "top" : "bot"}-${line}`} x={x} dy={index === 0 ? 0 : TICK_LINE}>
+                  {line}
+                </tspan>
+              ))}
+            </text>
           )}
         </g>
       );
@@ -802,7 +923,11 @@ function HorizontalAxis<T extends object, K extends keyof T>({
 }: Pick<SeriesChartProps<T, K>, "data" | "xKey" | "xTickDetail" | "xTicks"> & {
   xFormatter: (value: T[K]) => string;
 }) {
-  const width = Math.min(240, Math.floor((useChartWidth() ?? 320) * 0.45));
+  const chartWidth = useChartWidth() ?? 320;
+  const width = useMemo(
+    () => horizontalAxisWidth(data, xKey, xFormatter, xTickDetail, chartWidth),
+    [data, xKey, xFormatter, xTickDetail, chartWidth],
+  );
   const tick = useMemo(
     () => fittedTick(data, xKey, xFormatter, xTickDetail, true, width - 16),
     [data, xKey, xFormatter, xTickDetail, width],
@@ -883,6 +1008,7 @@ function PlacedTooltip<T>({
       const h = box.offsetHeight;
       setSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
     };
+    measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
@@ -911,11 +1037,17 @@ function PlacedTooltip<T>({
     if (horizontal) {
       y = clamp(at.y - size.height / 2, plot.y, plot.y + plot.height - size.height);
       const ends = marks(y, y + size.height);
-      x = clearOf(Math.min(...ends), Math.max(...ends), size.width, plot.x, plot.x + plot.width, "after");
+      x =
+        ends.length > 0
+          ? clearOf(Math.min(...ends), Math.max(...ends), size.width, plot.x, plot.x + plot.width, "after")
+          : clamp(at.x + TOOLTIP_GAP, plot.x, plot.x + plot.width - size.width);
     } else {
       x = clamp(at.x - size.width / 2, plot.x, plot.x + plot.width - size.width);
       const ends = marks(x, x + size.width);
-      y = clearOf(Math.min(...ends), Math.max(...ends), size.height, plot.y, plot.y + plot.height, "before");
+      y =
+        ends.length > 0
+          ? clearOf(Math.min(...ends), Math.max(...ends), size.height, plot.y, plot.y + plot.height, "before")
+          : clamp(at.y - TOOLTIP_GAP - size.height, plot.y, plot.y + plot.height - size.height);
     }
   }
   // Recharts stores the tooltip's settings and redraws its readers when they change, this one included: a new
@@ -1094,9 +1226,8 @@ export function ChartFrame<T extends object, K extends keyof T>({
   // included. A detail once took 72px a row whatever it said, so a page had to drop its facts to get short rows.
   const compactRows = horizontal && Chart === BarChart;
   const barsPerRow = stackOffset === undefined ? series.length : 1;
-  // The category axis is 45% of the chart, 240px at most (HorizontalAxis): a name or a detail too long for it wraps
-  // onto a second line (sidewaysLines), which a shorter row would press against the next row's text.
-  const nameRoom = Math.min(240, Math.floor(contentWidth * 0.45)) - 16;
+  // The category axis fits its widest label up to 45% of the chart (240px max), matching HorizontalAxis.
+  const nameRoom = compactRows ? horizontalAxisWidth(data, xKey, xFormatter, xTickDetail, contentWidth) - 16 : 0;
   let textLines = 1;
   if (compactRows) {
     for (const row of data) {
@@ -1349,7 +1480,8 @@ export function ChartFrame<T extends object, K extends keyof T>({
   const notePlacedByChart = (line: ChartReferenceLine) =>
     !horizontal && line.x !== undefined && line.label !== undefined && line.labelPosition === undefined;
   const xAxisTick = useMemo(
-    () => (xTickDetail || xTicks ? fittedTick(data, xKey, xFormatter, xTickDetail, false, slot - 4, nameLines) : TICK),
+    () =>
+      xTickDetail || xTicks ? fittedTick(data, xKey, xFormatter, xTickDetail, false, slot - 4, nameLines) : PLAIN_TICK,
     [data, xKey, xFormatter, xTickDetail, xTicks, slot, nameLines],
   );
   const tooltipLabelFormatter = useCallback(
@@ -1466,7 +1598,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
                       axisLine={false}
                       tickMargin={8}
                       tickFormatter={sideTickLabel}
-                      tick={sideTickText ? <ValueTick axis="x" text={sideTickText} {...TICK} /> : TICK}
+                      tick={sideTickText ? <ValueTick axis="x" text={sideTickText} {...TICK} /> : PLAIN_TICK}
                     />
                     <HorizontalAxis
                       data={data}
@@ -1523,7 +1655,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
                       // read a second parameter of its own, such as pct's decimals, so it gets the value alone.
                       // A page's formatter gets the axis' scale only when it asks for one: valueFormatter may read a second
                       // parameter of its own, such as pct's decimals.
-                      tick={yTickFormatter ? <ValueTick axis="y" text={yTickText} {...TICK} /> : TICK}
+                      tick={yTickFormatter ? <ValueTick axis="y" text={yTickText} {...TICK} /> : PLAIN_TICK}
                       tickFormatter={yTickFormatter ? undefined : (value: number) => formatValue(value)}
                     />
                     {hasRightAxis && (
@@ -1551,7 +1683,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
                           rightAxis?.tickFormatter ? (
                             <ValueTick axis="y" yAxisId={RIGHT_AXIS} text={rightTickText} {...TICK} />
                           ) : (
-                            TICK
+                            PLAIN_TICK
                           )
                         }
                         tickFormatter={

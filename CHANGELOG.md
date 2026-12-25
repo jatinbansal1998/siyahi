@@ -4,6 +4,31 @@
 
 Published as `0.2.0-next.<n>` pre-releases.
 
+- Eliminated Recharts `<Text>` body-level DOM reflow storms (`recharts_measurement_span`) on
+  horizontal bar and value-axis ticks by rendering plain SVG `<text>` with canvas-cached wrapping,
+  moved `TimeSeriesChart` crosshair and range-change readouts to a zero-rerender external store
+  with cached ISO timestamp parsing and granular `setData` diffing, extracted `barFill` out of
+  `chart-frame` so `DataBar`/`ChangeBar`/`DistributionBar` do not pull Recharts into non-chart
+  bundles, shortened chart draw-in to 350ms (`EndLabels` at 200ms), and suppressed no-op 1px
+  `DataTableRoot` resize re-renders.
+- Fixed Safari `< 26` and Firefox stuck left-edge scroll masks (`@supports (animation-timeline: scroll())`),
+  `PageSection` anchor occlusion under `AppShell`'s sticky bar (`--app-bar-height`), `PageToc`
+  mask override, `FloatingBar` `bottom` scoping, `TimeSeriesChart` mobile/tablet `"All"` range
+  truncation (`minBarSpacing`), wrapped lower-pane legend overlaps, duplicate right-axis value/level
+  pills, `DataTableHeader` sticky cells for Safari, `fitColumns` excess compact-column shedding on
+  phones, `HorizontalAxis` measured label width, `EventNotes` `edge: "start"` right placement,
+  `DistributionBar` alike-colour empty-box fallback, `PlacedTooltip` empty-row / first-frame jump,
+  `ScatterChartCard` edge quadrant lines and measured `TrailStepTooltip`, `Treemap` tiny selected
+  rect clamping, `StatusHeatmap` UTC off-by-one dates (`parseISO`), and `MetricStrip` block hitbox
+  overlap.
+- Improved readability across light and dark modes: clearer light `--muted` / row hover / selected
+  row contrast, softened table body hairlines with roomier `8px × 10px` cells, `--bar-dim-tint` so
+  dimmed bars stay filled in dark mode, elevated `bg-popover` chart tooltips, `max-w-prose` on
+  `CardDescription`/`PageHeader`/`PageIntro`, sharper heading ladder (`16px` `AppShell`, `17px`
+  `CardTitle`, firmer `PageSection` rule and mono caps eyebrow), sans `TimeSeriesChart` legends,
+  and raised side-legend breakpoint (`860px`).
+- Upgraded `siyahi-shots` to catch stuck scroll masks, blank zero-dimension charts, and clipped
+  metric values or `PageFacts`.
 - Faster rendering, hover, pan, resize, scroll and toggle interactions across charts, tables,
   heatmaps, sparklines and the app shell: `Sparkline` now draws direct SVG paths instead of
   mounting a Recharts instance per tile, shared text/number formatters cache `Intl` instances

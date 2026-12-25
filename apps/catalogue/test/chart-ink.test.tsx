@@ -117,7 +117,7 @@ describe("chart ink", { timeout: 60_000 }, () => {
       await expect.poll(() => raised.getAttribute("stroke")).toBe("var(--foreground)");
       // The same path as Debt's grey line (second in draw order), drawn over every other line.
       const grey = funds.locator(".recharts-line:not(.chart-forecast, .chart-raised) .recharts-line-curve").nth(1);
-      // The grey lines ease into the phone's layout over the 1.3s draw; the raised one does not animate.
+      // The grey lines ease into the phone's layout over the 350ms draw; the raised one does not animate.
       await expect
         .poll(async () => (await grey.getAttribute("d")) === (await raised.getAttribute("d")), { timeout: 3000 })
         .toBe(true);
@@ -212,8 +212,8 @@ describe("chart ink", { timeout: 60_000 }, () => {
     const panels = await open("data/chart-panels", "Chart panels");
     const names = card(panels, "Growth by fund").locator('[data-slot="end-labels"]');
     await names.waitFor();
-    // The names wait for the 1.3s draw; a stack's fills reveal with their lines, so no fade can blank them on an update.
-    expect(await names.evaluate(timing)).toEqual(["chart-fade-in", "1.3s"]);
+    // The names fade in as the 350ms draw settles (200ms delay); a stack's fills reveal with their lines, so no fade can blank them on an update.
+    expect(await names.evaluate(timing)).toEqual(["chart-fade-in", "0.2s"]);
     const fill = card(panels, "Value by kind").locator(".recharts-area-area").first();
     // Recharts may swap the fill's path as the chart settles; a path read as it is replaced has no style at all.
     await expect.poll(async () => (await fill.evaluate(timing))[0]).toBe("none");

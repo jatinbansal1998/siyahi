@@ -237,7 +237,9 @@ describe("chart cards", { timeout: 60_000 }, () => {
     // A faded bar's interior mixes further toward the card; its outline stays at full colour, so it keeps 3:1.
     const faded = async () => {
       await settled(bars);
-      return bars.evaluateAll((els) => els.map((el) => (el.getAttribute("fill") ?? "").includes(" 10%")));
+      return bars.evaluateAll((els) =>
+        els.map((el) => (el.getAttribute("fill") ?? "").includes("var(--bar-dim-tint)")),
+      );
     };
     const none = [false, false, false, false, false];
     expect(await faded()).toEqual(none);
@@ -265,7 +267,9 @@ describe("chart cards", { timeout: 60_000 }, () => {
     await expect.poll(() => chart.locator('[data-slot="card-description"]').innerText()).toContain("FY24 picked");
     await page.mouse.click(x, grid.y + 2);
     await expect
-      .poll(() => bars.evaluateAll((els) => els.some((el) => (el.getAttribute("fill") ?? "").includes(" 10%"))))
+      .poll(() =>
+        bars.evaluateAll((els) => els.some((el) => (el.getAttribute("fill") ?? "").includes("var(--bar-dim-tint)"))),
+      )
       .toBe(false);
   });
 

@@ -10,7 +10,7 @@
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a
 // page under exactOptionalPropertyTypes can write `prop: cond ? value : undefined`;
 // the TanStack options it inherits take Optional<…> for the same reason.
-// Siyahi edit: keep FittedColumns identity across 1px resizes when hidden columns do not change.
+// Siyahi edit: keep FittedColumns identity across 1px resizes when hidden columns do not change, and skip no-op width state updates.
 import {
   useTable,
   type ColumnDef,
@@ -575,6 +575,7 @@ function DataTableRootInternal<TData extends RowData>({
   // Extract controlled-state slices for the tableOptions dep array.
   const controlledSorting = restState?.sorting ?? sorting
   const [tableWidth, setTableWidth] = React.useState(0)
+  const tableWidthRef = React.useRef(0)
   const isCompact = isCompactWidth(tableWidth)
   const [showAllColumns, setShowAllColumns] = React.useState(false)
   const requestedColumnVisibility =
@@ -601,6 +602,26 @@ function DataTableRootInternal<TData extends RowData>({
     tableWidth,
     showAllColumns,
   ])
+  const handleWidthChange = React.useCallback(
+    (next: number) => {
+      const prev = tableWidthRef.current
+      if (prev === next) return
+      const compactChanged = isCompactWidth(next) !== isCompactWidth(prev)
+      const nextFitted = fitColumns(
+        columns,
+        requestedColumnOrder,
+        requestedColumnVisibility,
+        next,
+        !showAllColumns,
+      )
+      const fittedChanged = !sameFittedColumns(prevFittedRef.current, nextFitted)
+      tableWidthRef.current = next
+      if (prev === 0 || compactChanged || fittedChanged) {
+        setTableWidth(next)
+      }
+    },
+    [columns, requestedColumnOrder, requestedColumnVisibility, showAllColumns],
+  )
   const controlledColumnVisibility = fitted
     ? fitted.visibility
     : requestedColumnVisibility
@@ -868,7 +889,7 @@ function DataTableRootInternal<TData extends RowData>({
       columns={processedColumns as DataTableColumnDef<TData>[]}
       isLoading={isLoading}
       isCompact={isCompact}
-      onWidthChange={setTableWidth}
+      onWidthChange={handleWidthChange}
       compactColumns={compactColumns}
     >
       <TooltipProvider {...tooltipProviderDelay}>
@@ -891,15 +912,17 @@ function ExternalTableRoot<TData extends RowData>({
 }: Pick<TableRootProps<TData>, "columns" | "children" | "className" | "isLoading"> & {
   table: DataTableInstance<TData>
 }) {
-  const [tableWidth, setTableWidth] = React.useState(0)
-  const isCompact = isCompactWidth(tableWidth)
+  const [isCompact, setIsCompact] = React.useState(false)
+  const handleWidthChange = React.useCallback((next: number) => {
+    setIsCompact(isCompactWidth(next))
+  }, [])
   return (
     <DataTableProvider
       table={table}
       columns={columns as DataTableColumnDef<TData>[]}
       isLoading={isLoading}
       isCompact={isCompact}
-      onWidthChange={setTableWidth}
+      onWidthChange={handleWidthChange}
       compactColumns={null}
     >
       <TooltipProvider {...tooltipProviderDelay}>

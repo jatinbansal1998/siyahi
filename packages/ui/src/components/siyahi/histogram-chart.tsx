@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, Cell, useChartWidth, usePlotArea, useXAxisScale } from "recharts";
-import { ChartFrame, barFill, haloLine } from "@siyahi/ui/lib/chart-frame";
+import { barFill } from "@siyahi/ui/lib/bar-fill";
+import { ChartFrame, haloLine } from "@siyahi/ui/lib/chart-frame";
 import type { SeriesChartProps } from "@siyahi/ui/lib/chart-series";
 import { textWidth, textXs } from "@siyahi/ui/lib/fit-text";
 import { useFormat } from "@siyahi/ui/lib/format";
 import { countTicks, decimalsOf, linearTicks } from "@siyahi/ui/lib/ticks";
-import { fontLoads } from "@siyahi/ui/lib/use-render-when-fonts-load";
+import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 
 /** One bucket: the values from `from` up to, not including, `to`; the last bucket takes its upper edge too. */
 export interface HistogramBin {
@@ -254,9 +255,12 @@ export function HistogramChartCard({
   const byMiddle = new Map(bins.map((bin) => [bin.middle, bin]));
   const tickFormat = tickFormatter ?? format;
   // Whole numbers only: an axis of stocks by 2.5 names a count no bucket can hold.
-  const counts = countTicks(Math.max(0, ...bins.map(({ count }) => count)));
+  // When marks sit over the plot, give the tallest bucket a little headroom so mark labels sit clear of the bars.
+  const peakCount = Math.max(0, ...bins.map(({ count }) => count));
+  const counts = countTicks(marked.length > 0 && peakCount > 0 ? Math.ceil(peakCount * 1.15) : peakCount);
   // Until the chart has drawn, a phone's.
   const [chartWidth, setChartWidth] = useState(320);
+  useRenderWhenFontsLoad(() => `${textXs()}:${Math.round(textWidth("000"))}`);
   const fontVersion = `${fontLoads()}:${textXs()}`;
   const xTicks = useMemo(
     () => (fontVersion ? edgeTicks(bins, tickFormat, chartWidth) : []),

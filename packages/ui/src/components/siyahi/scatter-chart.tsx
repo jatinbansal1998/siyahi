@@ -59,6 +59,7 @@ import type { Tone } from "@siyahi/ui/lib/tone";
 import { fitsLog, ticksFor, type AxisScale } from "@siyahi/ui/lib/ticks";
 import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 import { fittedChartHeight } from "@siyahi/ui/lib/chart-series";
+import { PLAIN_TICK } from "@siyahi/ui/lib/chart-frame";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
 
 export interface ScatterPoint {
@@ -154,8 +155,6 @@ const RING = 3;
 // The band above and below the data where the corner names sit: two lines of text-xs and the gaps around them.
 const NAME_BAND = 6 + 32 + 4;
 // The page face, in which Recharts measures a tick to drop the ones that would collide. With no width, a figure such as
-// "₹60,000 Cr" never wraps (lib/chart-frame's TICK).
-const TICK = { className: "fill-muted-foreground", width: undefined };
 const AXIS_TITLE = "fill-muted-foreground text-xs";
 const keyOf = (point: ScatterPoint) => point.key ?? point.name;
 
@@ -244,17 +243,6 @@ export function ScatterChartCard<T extends ScatterPoint>({
   // The dot the keyboard is on. Recharts swaps the dots' elements when data or layout changes, which drops focus, so
   // it goes back to this dot after each render until focus leaves the chart.
   const keyed = useRef<string | null>(null);
-  useEffect(() => {
-    const key = keyed.current;
-    if (key === null) return;
-    const current = plotRef.current?.querySelector<SVGElement>(`[data-key="${CSS.escape(key)}"]`);
-    if (current && document.activeElement === current) return;
-    const frame = requestAnimationFrame(() => {
-      const dot = plotRef.current?.querySelector<SVGElement>(`[data-key="${CSS.escape(key)}"]`);
-      if (dot && document.activeElement !== dot) dot.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  });
   const onBlur = (event: FocusEvent) => {
     if (plotRef.current?.contains(event.relatedTarget)) return;
     // A dot swapped out by a re-render leaves the page; one the reader left behind stays on it.
@@ -271,6 +259,17 @@ export function ScatterChartCard<T extends ScatterPoint>({
     [points],
   );
   const byKey = useMemo(() => new Map(drawn.map((p) => [keyOf(p), p])), [drawn]);
+  useEffect(() => {
+    const key = keyed.current;
+    if (key === null || !byKey.has(key) || plotWidth <= 0) return;
+    const current = plotRef.current?.querySelector<SVGElement>(`[data-key="${CSS.escape(key)}"]`);
+    if (current && document.activeElement === current) return;
+    const frame = requestAnimationFrame(() => {
+      const dot = plotRef.current?.querySelector<SVGElement>(`[data-key="${CSS.escape(key)}"]`);
+      if (dot && document.activeElement !== dot) dot.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [byKey, plotRef, plotWidth]);
   // The names are placed by widths measured on a canvas (labelType), again when a font load changes them: the drawn
   // points' names when any are named, and the corners'. A digit stands for the axis' figures, which set its width.
   useRenderWhenFontsLoad(() => {
@@ -679,7 +678,7 @@ export function ScatterChartCard<T extends ScatterPoint>({
                   tickLine={false}
                   axisLine={false}
                   tickMargin={8}
-                  tick={TICK}
+                  tick={PLAIN_TICK}
                   tickFormatter={xTickFormatter}
                   height={48}
                   label={xAxisLabel}
@@ -694,15 +693,23 @@ export function ScatterChartCard<T extends ScatterPoint>({
                   tickLine={false}
                   axisLine={false}
                   width={valueAxisWidth(yTicks.map(formatY), true)}
-                  tick={TICK}
+                  tick={PLAIN_TICK}
                   tickFormatter={yTickFormatter}
                   label={yAxisLabel}
                 />
                 {split ? (
                   <>
                     {split.tones && <QuadrantWashes quadrants={split} />}
-                    <ReferenceLine x={split.x} stroke="var(--muted-foreground)" strokeDasharray="4 4" />
-                    <ReferenceLine y={split.y} stroke="var(--muted-foreground)" strokeDasharray="4 4" />
+                    {!(
+                      typeof xDomain?.[0] === "number" &&
+                      typeof xDomain?.[1] === "number" &&
+                      (split.x <= xDomain[0] || split.x >= xDomain[1])
+                    ) && <ReferenceLine x={split.x} stroke="var(--muted-foreground)" strokeDasharray="4 4" />}
+                    {!(
+                      typeof yDomain?.[0] === "number" &&
+                      typeof yDomain?.[1] === "number" &&
+                      (split.y <= yDomain[0] || split.y >= yDomain[1])
+                    ) && <ReferenceLine y={split.y} stroke="var(--muted-foreground)" strokeDasharray="4 4" />}
                     <QuadrantNames quadrants={split} fontVersion={fontVersion} />
                   </>
                 ) : (
@@ -784,7 +791,7 @@ function PointTooltip<T extends ScatterPoint>({
   const point = active ? payload?.[0]?.payload : undefined;
   if (!point) return null;
   return (
-    <div className="grid min-w-32 gap-1.5 border border-border bg-background px-2.5 py-1.5 text-xs">
+    <div className="grid min-w-32 gap-1.5 border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground">
       <span className="font-medium">{point.name}</span>
       {details(point).map(([label, value]) => (
         <div key={label} className="flex justify-between gap-4">
@@ -943,19 +950,38 @@ function TrailStepTooltip<T extends ScatterPoint>({
   formatX: (value: number) => string;
   formatY: (value: number) => string;
 }) {
-  const below = cy - plot.y < 88;
-  const nearLeft = cx - plot.x < 96;
-  const nearRight = plot.x + plot.width - cx < 96;
-  const translateX = nearLeft ? "0%" : nearRight ? "-100%" : "-50%";
-  const translateY = below ? "0%" : "-100%";
-  const left = nearLeft ? Math.max(plot.x + 4, cx) : nearRight ? Math.min(plot.x + plot.width - 4, cx) : cx;
-  const top = below ? cy + 12 : cy - 12;
+  const tipRef = useRef<HTMLDivElement | null>(null);
+  const [tipSize, setTipSize] = useState({ width: 176, height: 80 });
+  useLayoutEffect(() => {
+    const el = tipRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      if (w > 0 && h > 0)
+        setTipSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const margin = 4;
+  const gap = 12;
+  const maxLeft = Math.max(plot.x + margin, plot.x + plot.width - tipSize.width - margin);
+  const left = Math.max(plot.x + margin, Math.min(maxLeft, cx - tipSize.width / 2));
+  const fitsAbove = cy - gap - tipSize.height >= plot.y + margin;
+  const top = fitsAbove
+    ? cy - gap - tipSize.height
+    : Math.min(plot.y + plot.height - tipSize.height - margin, cy + gap);
   const stopName = step.label ?? `Stop ${index + 1}`;
   return (
     <div
+      ref={tipRef}
       data-slot="scatter-trail-tooltip"
-      className="pointer-events-none absolute grid min-w-36 gap-1.5 border border-border bg-background px-2.5 py-1.5 text-xs"
-      style={{ left, top, transform: `translate(${translateX}, ${translateY})` }}
+      className="pointer-events-none absolute grid min-w-36 gap-1.5 border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground"
+      style={{ left, top }}
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-medium">{point.name}</span>

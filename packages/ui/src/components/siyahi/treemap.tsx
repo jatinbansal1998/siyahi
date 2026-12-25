@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { memo, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Button } from "@siyahi/ui/components/ui/button";
 import { signed, useFormat } from "@siyahi/ui/lib/format";
 import { cn } from "cn";
@@ -6,7 +6,7 @@ import { HEAT_STEPS, heat, heatFill, heatRange } from "@siyahi/ui/lib/heat";
 import { textWidth, textXs } from "@siyahi/ui/lib/fit-text";
 import { layout } from "@siyahi/ui/lib/treemap";
 import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
-import { fontLoads } from "@siyahi/ui/lib/use-render-when-fonts-load";
+import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 
 export interface TreemapItem {
   name: string;
@@ -43,7 +43,7 @@ export interface TreemapProps<T extends TreemapItem> {
 }
 
 /** Heat map of parts of a whole: area by weight, colour by signed change, optionally grouped; hand-drawn SVG. */
-export function Treemap<T extends TreemapItem>({
+function TreemapInner<T extends TreemapItem>({
   items,
   height,
   range,
@@ -71,6 +71,7 @@ export function Treemap<T extends TreemapItem>({
   const focusKey = tiles.some(({ item }) => (item.key ?? item.name) === focusedKey)
     ? focusedKey
     : (tiles[0]?.item.key ?? tiles[0]?.item.name);
+  useRenderWhenFontsLoad(() => `${textXs()}:${Math.round(textWidth("HDFCBANK", NAME))}`);
   const fontVersion = `${fontLoads()}:${textXs()}`;
   const { prepared, unlabelled } = useMemo(() => {
     const formatChange = (value: number | null) => (value === null ? "—" : signed(value, pct));
@@ -175,8 +176,8 @@ export function Treemap<T extends TreemapItem>({
                 <rect
                   x={1}
                   y={1}
-                  width={box.width - 2}
-                  height={box.height - 2}
+                  width={Math.max(0, box.width - 2)}
+                  height={Math.max(0, box.height - 2)}
                   fill="none"
                   strokeWidth={2}
                   className="stroke-foreground"
@@ -201,6 +202,9 @@ export function Treemap<T extends TreemapItem>({
     </div>
   );
 }
+
+/** Heat map of parts of a whole: area by weight, colour by signed change, optionally grouped; hand-drawn SVG. */
+export const Treemap = memo(TreemapInner) as typeof TreemapInner;
 
 /** How a tile's and a group's name are set. */
 const NAME = { weight: 500 } as const;

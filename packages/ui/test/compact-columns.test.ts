@@ -64,4 +64,16 @@ describe("fitColumns", () => {
     expect(fitted?.visibility).toEqual({ [DETAILS_COLUMN_ID]: false });
     expect(fitted?.hidden.size).toBe(3);
   });
+
+  it("sheds excess key columns past two when a table marks too many compact columns for a narrow phone", () => {
+    const manyCompact: DataTableColumnDef<Row>[] = [
+      { accessorKey: "symbol", size: 120, meta: { compact: true } },
+      { accessorKey: "sector", size: 120, meta: { compact: true } },
+      { accessorKey: "quantity", size: 120, meta: { compact: true } },
+      { accessorKey: "value", size: 120, meta: { compact: true } },
+      { accessorKey: "change", size: 120, meta: { compact: true } },
+    ];
+    const fitted = fitColumns(manyCompact, order, {}, 358);
+    expect([...(fitted?.hidden ?? [])].toSorted()).toEqual(["change", "quantity", "value"]);
+  });
 });

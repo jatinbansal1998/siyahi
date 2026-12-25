@@ -1,7 +1,16 @@
 // The frame every app page sits in: the sidebar, one bar with the page's name, and the page's column. The Book and
 // market-view each wrote their own, with bars of two heights, titles in two places and dates in three.
 
-import { Fragment, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  Fragment,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { AppSidebar, type AppSidebarNavGroup } from "@siyahi/ui/components/registry/sidebar-07/app-sidebar";
 import { defaultSidebarOpen } from "@siyahi/ui/components/siyahi/default-sidebar-open";
 import { SidebarToggle } from "@siyahi/ui/components/siyahi/sidebar-toggle";
@@ -63,6 +72,21 @@ export function AppShell({ brand, navGroups, title, titleAs: Title = "h1", trail
   const [initialOpen] = useState(defaultSidebarOpen);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [strip, setStrip] = useState<HTMLElement | null>(null);
+  const insetRef = useRef<HTMLElement | null>(null);
+  const barRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const inset = insetRef.current;
+    if (!bar || !inset) return;
+    const sync = () => {
+      inset.style.setProperty("--app-bar-height", `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+    };
+    sync();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(sync);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
   const sidebarHeader = useMemo(
     () => (
       <SidebarMenu>
@@ -84,10 +108,11 @@ export function AppShell({ brand, navGroups, title, titleAs: Title = "h1", trail
       <AppSidebar collapsible={short ? "offcanvas" : "icon"} navGroups={navGroups} header={sidebarHeader} />
       {/* min-w-0: as a flex item the inset would grow to its widest content and slide the bar under the sidebar.
           @container: what fits beside an open sidebar goes by this column, never by the window. */}
-      <SidebarInset className="@container/page min-w-0">
+      <SidebarInset ref={insetRef} className="@container/page min-w-0">
         {/* One sticky box holds the bar and the page's strip. As two, iOS Safari placed each on its own while scrolling,
             and the strip shook against the bar with the page showing between them. */}
         <header
+          ref={barRef}
           data-slot="app-bar"
           className="sticky top-0 z-20 shrink-0 bg-background [@media(max-height:32rem)]:static"
         >
@@ -108,13 +133,13 @@ export function AppShell({ brand, navGroups, title, titleAs: Title = "h1", trail
                 </BreadcrumbList>
               </Breadcrumb>
             )}
-            <Title data-slot="app-bar-title" className="min-w-0 truncate text-sm font-semibold">
+            <Title data-slot="app-bar-title" className="min-w-0 truncate text-base font-semibold">
               {title}
             </Title>
             <div
               ref={setSlot}
               data-slot="app-bar-facts"
-              className="ml-auto hidden min-w-0 items-center gap-x-4 overflow-hidden text-xs whitespace-nowrap text-muted-foreground @4xl/page:flex"
+              className="ml-auto hidden min-w-0 items-center gap-x-4 overflow-hidden text-xs whitespace-nowrap text-muted-foreground @4xl/page:flex [&>*]:truncate"
             />
             {actions && <div className="ml-auto flex shrink-0 items-center gap-2 @4xl/page:ml-2">{actions}</div>}
           </div>

@@ -29,11 +29,11 @@ const open = async (route: string, title: string): Promise<Locator> => {
 };
 
 describe("dense tables, fields, focus and sidebar", { timeout: 60_000 }, () => {
-  it("draws a table roomy: 14px text, 32px heads, cells 6px by 8px", async () => {
+  it("draws a table roomy: 14px text, 32px heads, cells 8px by 10px", async () => {
     const table = await open("components/table", "Table");
     expect(await style(table.locator('[data-slot="table-head"]').first(), "height")).toEqual(["32px"]);
     const cell = table.locator('[data-slot="table-cell"]').first();
-    expect(await style(cell, "padding-top", "padding-left", "font-size")).toEqual(["6px", "8px", "14px"]);
+    expect(await style(cell, "padding-top", "padding-left", "font-size")).toEqual(["8px", "10px", "14px"]);
   });
 
   it("washes an invalid field red", async () => {

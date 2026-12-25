@@ -2,6 +2,7 @@ import { useLayoutEffect } from "react";
 import { DefaultZIndexes, ZIndexLayer, usePlotArea, useXAxisScale, useYAxisScale, type PlotArea } from "recharts";
 import { boxesOverlap, segmentHitsBox, type Box } from "@siyahi/ui/lib/boxes";
 import { textWidth } from "@siyahi/ui/lib/fit-text";
+import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 import type { ChartAnnotation, ChartPeriod, ChartReferenceLine, ChartSeries } from "@siyahi/ui/lib/chart-series";
 
 /** The colour a series takes when it is one of many drawn quietly behind the few a page names in colour. */
@@ -178,6 +179,8 @@ export interface EventNote {
   index: number;
   x: number;
   text: string;
+  /** Period-start rules (`edge: "start"`) prefer placing their label on the right (inside the period they name). */
+  edge?: "start" | "middle" | undefined;
 }
 
 /** A note placed beside its rule, with its text's box. */
@@ -204,7 +207,11 @@ export function placeNotes(
   const floor = plot.y + plot.height;
   for (const note of notes.toSorted((a, b) => a.text.length - b.text.length)) {
     const width = textWidth(note.text, MONO);
-    const places = [note.x + NOTE_GAP, note.x - NOTE_GAP - width].flatMap((left) => {
+    const candidates = [
+      { left: note.x + NOTE_GAP, side: "right" as const },
+      { left: note.x - NOTE_GAP - width, side: "left" as const },
+    ];
+    const places = candidates.flatMap(({ left, side }) => {
       const right = left + width;
       if (left < plot.x || right > plot.x + plot.width) return [];
       if (rules.some((x) => x !== note.x && x > left - NOTE_GAP && x < right + NOTE_GAP)) return [];
@@ -213,13 +220,20 @@ export function placeNotes(
         boxesOverlap(other, { left, right, top: bottom - NOTE_HEIGHT, bottom }, NOTE_SPACE, NOTE_ROW);
       const over = () => placed.find(meets) ?? taken.find(meets);
       for (let box = over(); box; box = over()) bottom = box.top - NOTE_ROW;
-      return bottom - NOTE_HEIGHT < plot.y ? [] : [{ ...note, left, right, top: bottom - NOTE_HEIGHT, bottom }];
+      return bottom - NOTE_HEIGHT < plot.y
+        ? []
+        : [{ box: { ...note, left, right, top: bottom - NOTE_HEIGHT, bottom }, side }];
     });
-    const lowest = places.reduce<PlacedNote | undefined>(
-      (best, next) => (best && best.top >= next.top ? best : next),
-      undefined,
-    );
-    if (lowest) placed.push(lowest);
+    // A period-start boundary (`edge: "start"`, e.g. FY26-27) names what begins to its right; keep it right whenever
+    // right fits, instead of flipping left over the previous period's bars.
+    const preferred = note.edge === "start" ? places.find((p) => p.side === "right") : undefined;
+    const chosen =
+      preferred ??
+      places.reduce<(typeof places)[number] | undefined>(
+        (best, next) => (best && best.box.top >= next.box.top ? best : next),
+        undefined,
+      );
+    if (chosen) placed.push(chosen.box);
     else crowded.push(note);
   }
   return { placed, crowded: crowded.toSorted((a, b) => a.x - b.x) };
@@ -269,6 +283,9 @@ export function EventNotes<T extends object>({
   const yScale = useYAxisScale();
   const rightYScale = useYAxisScale("right");
   const plot = usePlotArea();
+  useRenderWhenFontsLoad(() =>
+    referenceLines.map(({ label }) => (label ? Math.round(textWidth(label, MONO)) : 0)).join(),
+  );
   const at = (x: unknown, position: "start" | "middle" = "middle") => xScale?.(x, { position }) ?? Number.NaN;
   const notes: EventNote[] = [];
   const rules: number[] = [];
@@ -284,7 +301,8 @@ export function EventNotes<T extends object>({
     const rule = x === undefined ? Number.NaN : at(x, line.edge);
     if (!Number.isFinite(rule)) return;
     rules.push(rule);
-    if (label !== undefined && labelPosition === undefined) notes.push({ index, x: rule, text: label });
+    if (label !== undefined && labelPosition === undefined)
+      notes.push({ index, x: rule, text: label, edge: line.edge });
   });
   // Each row's highest mark across both value axes, left to right.
   const tops = data

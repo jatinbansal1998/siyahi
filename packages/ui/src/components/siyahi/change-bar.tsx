@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { Delta, type DeltaProps } from "@siyahi/ui/components/siyahi/delta";
-import { barFill } from "@siyahi/ui/lib/chart-frame";
+import { barFill } from "@siyahi/ui/lib/bar-fill";
 
 export interface ChangeBarProps {
   /** The signed change, as Delta takes it. */
