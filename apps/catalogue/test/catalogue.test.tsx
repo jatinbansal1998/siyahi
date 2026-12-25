@@ -1,4 +1,4 @@
-import { chromium, type Browser } from "playwright";
+import { type BrowserContext } from "playwright";
 import { afterEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { openCatalogue } from "./catalogue";
 
@@ -28,24 +28,32 @@ it("fails on close when the page threw or logged a console error", async () => {
   await expect(closing).rejects.toThrow("page error: chart failed to load");
 }, 60_000);
 
-it("closes the browser when navigation fails, and reports the failure over any browser error before it", async () => {
-  const launch = chromium.launch.bind(chromium);
-  let browser: Browser | undefined;
+it("closes the context when navigation fails, and reports the failure over any browser error before it", async () => {
+  const warmup = await openCatalogue("overview");
+  const browser = warmup.page.context().browser()!;
+  await warmup.close();
+
+  const newContext = browser.newContext.bind(browser);
+  let context: BrowserContext | undefined;
+  let closeSpy: ReturnType<typeof vi.spyOn> | undefined;
   const failure = new Error("test navigation failure");
-  vi.spyOn(chromium, "launch").mockImplementationOnce(async (options) => {
-    browser = await launch(options);
-    const newPage = browser.newPage.bind(browser);
-    vi.spyOn(browser, "newPage").mockImplementationOnce(async (pageOptions) => {
-      const page = await newPage(pageOptions);
+  vi.spyOn(browser, "newContext").mockImplementationOnce(async (options) => {
+    context = await newContext(options);
+    closeSpy = vi.spyOn(context, "close");
+    const newPage = context.newPage.bind(context);
+    vi.spyOn(context, "newPage").mockImplementationOnce(async () => {
+      const page = await newPage();
       vi.spyOn(page, "goto").mockImplementationOnce(async () => {
         await page.evaluate(() => console.error("logged before the failure"));
         throw failure;
       });
       return page;
     });
-    return browser;
+    return context;
   });
 
   await expect(openCatalogue("overview")).rejects.toThrow(failure);
-  expect(browser?.isConnected()).toBe(false);
+  expect(closeSpy).toHaveBeenCalledTimes(1);
+  expect(browser.contexts()).not.toContain(context);
+  expect(browser.isConnected()).toBe(true);
 }, 60_000);
