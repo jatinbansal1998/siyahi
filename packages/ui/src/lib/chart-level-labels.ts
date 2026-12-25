@@ -1,5 +1,5 @@
 import type { ISeriesApi, SeriesType } from "lightweight-charts";
-import { segmentHitsBox, type Box } from "@siyahi/ui/lib/boxes";
+import { boxesOverlap, segmentHitsBox, type Box } from "@siyahi/ui/lib/boxes";
 import { mediaView, SeriesPrimitive, setupHaloText, type MediaScope } from "@siyahi/ui/lib/chart-primitive";
 
 /** A level's name, written on its line: the series whose axis the level is on, its value there, and its colour. */
@@ -95,13 +95,7 @@ export class ChartLevelLabels extends SeriesPrimitive {
         (box) =>
           box.top >= this.top &&
           box.bottom <= mediaSize.height &&
-          !written.some(
-            (other) =>
-              other.left < box.right + GAP &&
-              box.left < other.right + GAP &&
-              other.top < box.bottom &&
-              box.top < other.bottom,
-          ),
+          !written.some((other) => boxesOverlap(other, box, GAP)),
       );
       const clear = fits.find((box) => !segments.some(([x0, y0, x1, y1]) => segmentHitsBox(x0, y0, x1, y1, box)));
       const placed = clear ?? fits[0];

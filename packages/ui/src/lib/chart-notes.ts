@@ -1,4 +1,5 @@
 import type { AutoscaleInfo, ISeriesApi, SeriesType, Time } from "lightweight-charts";
+import { boxesOverlap, type Box } from "@siyahi/ui/lib/boxes";
 import { mediaView, SeriesPrimitive, type MediaScope } from "@siyahi/ui/lib/chart-primitive";
 
 /** A note at one point of a series, such as a results day: its text, and the time and price it points at. */
@@ -6,13 +7,6 @@ export interface ChartNote {
   time: Time;
   price: number;
   text: string;
-}
-
-interface Box {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
 }
 
 /** A note's text where it was written, and the leader down from it to its arrow at `x`, ending at `tip`. */
@@ -54,11 +48,7 @@ function place(
     const right = left + width;
     let bottom = ceiling(left, right) - 2 * CLEAR - ARROW;
     // Another text, or the leader under it, in the way: climb over that text.
-    const overlaps = (other: Written) =>
-      other.left < right + SPACE &&
-      left < other.right + SPACE &&
-      other.top < bottom + ROW &&
-      bottom - height < other.bottom + ROW;
+    const overlaps = (other: Written) => boxesOverlap(other, { left, right, top: bottom - height, bottom }, SPACE, ROW);
     const onLeader = (other: Written) =>
       other.x > left - CLEAR && other.x < right + CLEAR && bottom - height < other.tip && bottom > other.bottom;
     const meets = (other: Written) => overlaps(other) || onLeader(other);

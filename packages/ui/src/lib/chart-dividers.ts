@@ -5,6 +5,7 @@ import type {
   PaneAttachedParameter,
   Time,
 } from "lightweight-charts";
+import { boxesOverlap, type Box } from "@siyahi/ui/lib/boxes";
 import { mediaView, setupHaloText, type MediaScope } from "@siyahi/ui/lib/chart-primitive";
 
 /** A vertical rule at one point on the time axis, spanning every pane, optionally labelled in the first. */
@@ -13,13 +14,6 @@ export interface ChartDivider {
   label: string;
   color: string;
   stroke: "solid" | "dashed" | "dotted";
-}
-
-interface Box {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
 }
 
 const GAP = 4;
@@ -115,10 +109,7 @@ export class ChartDividers implements IPanePrimitive<Time> {
           const right = left + width;
           let top = this.top + GAP;
           const overlaps = (other: Box) =>
-            other.left < right + SPACE &&
-            left < other.right + SPACE &&
-            other.top < top + fontSize + ROW &&
-            top < other.bottom + ROW;
+            boxesOverlap(other, { left, right, top, bottom: top + fontSize }, SPACE, ROW);
           for (let hit = written.find(overlaps); hit; hit = written.find(overlaps)) top = hit.bottom + ROW;
           return top + fontSize <= mediaSize.height - GAP ? [{ left, right, top, bottom: top + fontSize }] : [];
         })
