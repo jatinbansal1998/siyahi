@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { recommended as siyahiRules } from "@siyahi/tools/lint";
+import { noMocking, recommended as siyahiRules } from "@siyahi/tools/lint";
 import { defineConfig } from "vite-plus";
 
 // shadcn core files are refreshed with `shadcn add --overwrite`, so they are
@@ -65,6 +65,7 @@ export default defineConfig({
       perf: "warn",
     },
     rules: {
+      ...noMocking,
       "react/react-in-jsx-scope": "off",
       "import/no-cycle": "error",
       "import/no-unassigned-import": ["error", { allow: ["**/*.css"] }],
@@ -82,6 +83,29 @@ export default defineConfig({
         files: ["packages/ui/src/**"],
         // A page under exactOptionalPropertyTypes can pass undefined to any optional prop the package declares.
         rules: { "siyahi/no-restyle": "off", "siyahi/optional-accepts-undefined": "error" },
+      },
+      {
+        // Existing component and browser-harness tests that use Vitest's `vi` for
+        // happy-dom stubs (ResizeObserver, clipboard, timers), Intl/console spies,
+        // or Playwright fault injection. New tests stay under `noMocking`.
+        files: [
+          "apps/catalogue/test/app-sidebar.test.tsx",
+          "apps/catalogue/test/catalogue.test.tsx",
+          "packages/ui/test/copy-button.test.tsx",
+          "packages/ui/test/distribution-bar.test.tsx",
+          "packages/ui/test/floating-bar.test.tsx",
+          "packages/ui/test/flow-chart.test.tsx",
+          "packages/ui/test/format.test.ts",
+          "packages/ui/test/legend-figure.test.tsx",
+          "packages/ui/test/metric-strip.test.tsx",
+          "packages/ui/test/performance.test.tsx",
+          "packages/ui/test/period-stepper.test.tsx",
+          "packages/ui/test/treemap.test.tsx",
+        ],
+        rules: {
+          "no-restricted-imports": "off",
+          "no-restricted-properties": "off",
+        },
       },
     ],
     options: {

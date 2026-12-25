@@ -27,12 +27,23 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - name: Lint GitHub Actions workflows (actionlint)
+        run: |
+          version="1.7.12"
+          sha256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          curl -fsSL -o "$tmp/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz"
+          echo "${sha256}  $tmp/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$tmp/actionlint.tar.gz" -C "$tmp" actionlint
+          "$tmp/actionlint"
       - uses: ./.github/actions/setup-vp-cached
         with:
           env-key: host
           save-pnpm-store: "true"
       # Independent read-only checks run in parallel on the same runner.
-      - name: Format, lint, knip, and generated-file checks
+      - name: Format, lint, knip, generated-file, and docs checks
         run: |
           log_dir=$(mktemp -d)
           pids=() titles=()
@@ -47,6 +58,7 @@ jobs:
           start "Registry lint (lint:registry)" vp run lint:registry
           start "Unused code (knip:check)" vp run knip:check
           start "Generated files (generate:check)" vp run generate:check
+          start "Docs link check (check-doc-links)" node .github/scripts/check-doc-links.mjs
 
           failed=0
           for i in "${!pids[@]}"; do
