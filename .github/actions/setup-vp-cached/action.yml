@@ -1,0 +1,82 @@
+name: Setup Vite+ (cached)
+description: Restore ~/.vite-plus and pnpm store from cache before installing workspace dependencies.
+inputs:
+  env-key:
+    description: Distinguishes host vs container HOME paths in cache keys
+    required: false
+    default: host
+  save-pnpm-store:
+    description: Set to "false" when a concurrent job already saves the pnpm store
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve toolchain versions
+      id: vp
+      shell: bash
+      run: |
+        echo "version=$(sed -nE 's/^  vite-plus: ([0-9][^ ]*)$/\1/p' pnpm-workspace.yaml)" >> "$GITHUB_OUTPUT"
+        echo "node=$(node -e 'const p=JSON.parse(require("fs").readFileSync("package.json","utf8")); console.log(p.engines?.node ?? "")' 2>/dev/null || jq -r '.engines.node' package.json)" >> "$GITHUB_OUTPUT"
+        echo "pnpm=$(node -e 'const p=JSON.parse(require("fs").readFileSync("package.json","utf8")); console.log(p.packageManager ?? "")' 2>/dev/null || jq -r '.packageManager' package.json)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore Vite+ toolchain
+      id: vp_cache
+      if: steps.vp.outputs.version != ''
+      uses: actions/cache/restore@v5
+      with:
+        path: ~/.vite-plus
+        key: vite-plus-v1-${{ inputs.env-key }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.vp.outputs.version }}-node${{ steps.vp.outputs.node }}-${{ steps.vp.outputs.pnpm }}
+
+    - name: Activate cached Vite+
+      if: steps.vp_cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        echo "$HOME/.vite-plus/bin" >> "$GITHUB_PATH"
+        "$HOME/.vite-plus/bin/vp" env use "${{ steps.vp.outputs.node }}"
+
+    - name: Install Vite+
+      if: steps.vp_cache.outputs.cache-hit != 'true'
+      uses: voidzero-dev/setup-vp@v1.21.2
+      with:
+        node-version-file: package.json
+        cache: false
+        run-install: false
+
+    - name: Warm pnpm shim
+      if: steps.vp.outputs.version != '' && steps.vp_cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: vp pm cache dir
+
+    - name: Save Vite+ toolchain
+      if: steps.vp.outputs.version != '' && steps.vp_cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ~/.vite-plus
+        key: ${{ steps.vp_cache.outputs.cache-primary-key }}
+
+    - name: Resolve pnpm store
+      id: pnpm_store
+      shell: bash
+      run: echo "path=$(vp pm cache dir)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore pnpm store
+      id: pnpm_cache
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ steps.pnpm_store.outputs.path }}
+        key: pnpm-v1-${{ inputs.env-key }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+        restore-keys: |
+          pnpm-v1-${{ inputs.env-key }}-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: vp install --frozen-lockfile
+
+    - name: Save pnpm store
+      if: inputs.save-pnpm-store == 'true' && steps.pnpm_cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ steps.pnpm_store.outputs.path }}
+        key: ${{ steps.pnpm_cache.outputs.cache-primary-key }}
