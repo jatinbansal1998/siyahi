@@ -27,20 +27,40 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      # Installs Vite+, Node from package.json engines, pnpm from packageManager,
-      # and the workspace from the pnpm store cache.
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      - uses: ./.github/actions/setup-vp-cached
         with:
-          node-version-file: package.json
-          cache: true
-      - name: Format and lint
-        run: vp check
-      - name: Colour and optional-prop rules on the copied add-ons
-        run: vp run lint:registry
-      - name: Unused files, exports and dependencies
-        run: vp run knip:check
-      - name: Generated files are current
-        run: vp run generate:check
+          env-key: host
+          save-pnpm-store: "true"
+      # Independent read-only checks run in parallel on the same runner.
+      - name: Format, lint, knip, and generated-file checks
+        run: |
+          log_dir=$(mktemp -d)
+          pids=() titles=()
+          start() {
+            titles+=("$1")
+            shift
+            "$@" > "$log_dir/${#pids[@]}" 2>&1 &
+            pids+=($!)
+          }
+
+          start "Format and lint (vp check)" vp check
+          start "Registry lint (lint:registry)" vp run lint:registry
+          start "Unused code (knip:check)" vp run knip:check
+          start "Generated files (generate:check)" vp run generate:check
+
+          failed=0
+          for i in "${!pids[@]}"; do
+            status=0
+            wait "${pids[$i]}" || status=$?
+            echo "::group::${titles[$i]} (exit $status, ${SECONDS}s)"
+            cat "$log_dir/$i"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::${titles[$i]} failed with exit code $status"
+              failed=1
+            fi
+          done
+          exit "$failed"
 
   build:
     name: Build and typecheck
@@ -48,10 +68,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      - uses: ./.github/actions/setup-vp-cached
         with:
-          node-version-file: package.json
-          cache: true
+          env-key: host
+          save-pnpm-store: "false"
       # The @siyahi/ui build starts with the theme contrast check and stops on
       # a failing pair; the catalogue builds against the packed package.
       - name: Build (with the contrast check)
@@ -59,43 +79,72 @@ jobs:
       - name: Typecheck
         run: vp run -r typecheck
 
-  test-shard:
-    name: Test ${{ matrix.shard }}/3
+  # Fast happy-dom package unit tests need no browser and skip the 35s Playwright container pull.
+  test-ui:
+    name: Test UI
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # The suite runs in three parallel parts on GitHub's runners, so a pull
-    # request's full run returns sooner and no laptop has to carry it.
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-vp-cached
+        with:
+          env-key: host
+          save-pnpm-store: "false"
+      - name: Test packages/ui
+        run: vp test packages/ui
+
+  # Tool tests (siyahi-shots, siyahi-page) exercise Playwright Chromium/WebKit and @siyahi/ui's built dist.
+  test-tools:
+    name: Test Tools
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: mcr.microsoft.com/playwright:v1.64.1-noble
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-vp-cached
+        with:
+          env-key: playwright
+          save-pnpm-store: "true"
+      # siyahi-page's test builds a page against @siyahi/ui as a consumer
+      # would, through the package's dist.
+      - name: Build @siyahi/ui
+        run: vp run --filter @siyahi/ui build
+      - name: Test packages/tools
+        run: vp test packages/tools
+
+  # Browser suites render the catalogue from source (vite.config.ts aliases @siyahi/ui),
+  # so they need no package build and fan out cleanly across 6 parallel shards.
+  test-catalogue:
+    name: Test Catalogue ${{ matrix.shard }}/6
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
-    # The browser suites render the catalogue in Playwright's headless Chromium and WebKit.
-    # Its image ships the browser and its system packages, so a run no longer
-    # downloads them from the Ubuntu mirror, which once took the whole timeout.
+        shard: [1, 2, 3, 4, 5, 6]
     # The tag must match the lockfile's playwright; a mismatch fails at launch
     # with "Executable doesn't exist".
     container: mcr.microsoft.com/playwright:v1.64.1-noble
     steps:
       - uses: actions/checkout@v7
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      - uses: ./.github/actions/setup-vp-cached
         with:
-          node-version-file: package.json
-          cache: true
-      # siyahi-page's test builds a page against @siyahi/ui as a consumer
-      # would, through the package's dist.
-      - name: Build @siyahi/ui
-        run: vp run --filter @siyahi/ui build
-      - name: Test
-        run: vp test --shard=${{ matrix.shard }}/3
+          env-key: playwright
+          save-pnpm-store: "false"
+      - name: Test catalogue shard ${{ matrix.shard }}/6
+        run: vp test --project catalogue --shard=${{ matrix.shard }}/6
 
   # The "Protect main" ruleset requires a check named Test; it passes only when
   # every part of the suite passed.
   test:
     name: Test
-    needs: test-shard
+    needs: [test-ui, test-tools, test-catalogue]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Every part passed
-        run: test "${{ needs.test-shard.result }}" = success
+        run: >-
+          test "${{ needs.test-ui.result }}" = success
+          && test "${{ needs.test-tools.result }}" = success
+          && test "${{ needs.test-catalogue.result }}" = success

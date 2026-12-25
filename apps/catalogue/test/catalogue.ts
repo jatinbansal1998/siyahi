@@ -1,13 +1,37 @@
 import { chromium, webkit, type Browser, type BrowserContextOptions, type Locator, type Page } from "playwright";
+import { afterAll } from "vite-plus/test";
 
 /** The catalogue in a real browser, for what happy-dom cannot do: layout, hover and the theme's CSS. */
 export interface Catalogue {
   page: Page;
-  /** Closes the browser, then fails if the page threw or logged a console error while it was open. */
+  /** Closes the browser context, then fails if the page threw or logged a console error while it was open. */
   close(): Promise<void>;
 }
 
 const ENGINES = { chromium, webkit };
+
+// Reuse one browser process per engine within each test file while still giving every
+// openCatalogue() call its own isolated BrowserContext (cookies, storage, viewport,
+// colorScheme, routes, error listeners). Avoids cold-launching ~150+ browsers per CI run.
+const browsers: Partial<Record<keyof typeof ENGINES, Promise<Browser>>> = {};
+
+function sharedBrowser(engine: keyof typeof ENGINES): Promise<Browser> {
+  return (browsers[engine] ??= ENGINES[engine].launch().catch((error) => {
+    delete browsers[engine];
+    throw error;
+  }));
+}
+
+afterAll(async () => {
+  const running = Object.entries(browsers) as [keyof typeof ENGINES, Promise<Browser>][];
+  for (const [engine] of running) delete browsers[engine];
+  await Promise.all(
+    running.map(async ([, promise]) => {
+      const browser = await promise.catch(() => undefined);
+      await browser?.close();
+    }),
+  );
+});
 
 /**
  * Opens one of the catalogue's pages, `#/<route>`, at 1280 by 900, from the server serve-catalogue.ts started. In
@@ -20,14 +44,15 @@ export async function openCatalogue(
 ): Promise<Catalogue> {
   const url = process.env.SIYAHI_CATALOGUE_URL;
   if (!url) throw new Error("no catalogue server: the run's globalSetup (serve-catalogue.ts) did not start");
-  const browser: Browser = await ENGINES[engine].launch();
+  const browser = await sharedBrowser(engine);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options });
   const errors: string[] = [];
   const close = async () => {
-    await browser.close();
+    await context.close();
     if (errors.length) throw new Error(`#/${route} had browser errors:\n${errors.join("\n")}`);
   };
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...options });
+    const page = await context.newPage();
     page.on("pageerror", (error) => errors.push(`page error: ${error.message}`));
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(`console error: ${message.text()}`);
@@ -42,7 +67,7 @@ export async function openCatalogue(
     return { page, close };
   } catch (error) {
     // The failure that stopped the page matters more than anything it logged on the way.
-    await browser.close();
+    await context.close();
     throw error;
   }
 }
