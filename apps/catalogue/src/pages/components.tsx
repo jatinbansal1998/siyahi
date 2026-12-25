@@ -1,5 +1,5 @@
 import { LayersIcon, SlidersHorizontalIcon } from "lucide-react";
-import type { ExampleSpec, Family, Page, PropRow } from "../page";
+import type { ExampleSpec, Family, Page } from "../page";
 
 interface Entry extends Omit<Family, "examples"> {
   /** What its main example, `examples/<id>.tsx`, shows. */
@@ -16,13 +16,6 @@ function familiesOf(entries: Entry[]): Family[] {
   }));
 }
 
-const VARIANT = (values: string, purpose: string, fallback = '"default"'): PropRow => ({
-  name: "variant",
-  type: values,
-  default: fallback,
-  purpose,
-});
-
 const display: Entry[] = [
   {
     id: "button",
@@ -30,10 +23,13 @@ const display: Entry[] = [
     lead: "An action: primary for the one the reader came to take, outline with an icon for the rest.",
     imports: ["Button"],
     props: [
-      VARIANT(
-        '"default" | "outline" | "secondary" | "ghost" | "destructive" | "link"',
-        "default is black on white (white on black in dark), one per view; link is shadcn's underlined --primary text.",
-      ),
+      {
+        name: "variant",
+        type: '"default" | "outline" | "secondary" | "ghost" | "destructive" | "link"',
+        default: '"default"',
+        purpose:
+          "default is black on white (white on black in dark), one per view; link is shadcn's underlined --primary text.",
+      },
       {
         name: "size",
         type: '"default" | "xs" | "sm" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg"',
@@ -51,10 +47,12 @@ const display: Entry[] = [
     lead: "A short label beside a name or a figure: StatusBadge for a state, an outline Badge for a category.",
     imports: ["Badge", "StatusBadge"],
     props: [
-      VARIANT(
-        '"default" | "secondary" | "destructive" | "outline" | "ghost" | "link"',
-        "outline for categories and signed figures.",
-      ),
+      {
+        name: "variant",
+        type: '"default" | "secondary" | "destructive" | "outline" | "ghost" | "link"',
+        default: '"default"',
+        purpose: "outline for categories and signed figures.",
+      },
       {
         name: "StatusBadge tone",
         type: '"neutral" | "accent" | "warning" | "positive" | "negative"',
