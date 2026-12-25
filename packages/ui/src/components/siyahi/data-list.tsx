@@ -2,10 +2,9 @@ import type { ReactNode } from "react";
 import { cn } from "cn";
 
 /**
- * Label and value pairs, such as a record's fields in a card. A value is set in the mono face, as a figure or a label
- * is; write one that reads as a sentence as a `<p>`, which the theme sets in the sentence face. In a list 28rem wide or
- * more each label stands beside its value, so the values line up and two lists side by side compare row by row; in a
- * narrower one it stands over it. The list takes its block's width, so give one in a shrinking box a width.
+ * Label and value pairs, such as a record's fields in a card. In a list 28rem wide or more each label stands beside
+ * its value, so the values line up and two lists side by side compare row by row; in a narrower one it stands over it.
+ * The list takes its block's width, so give one in a shrinking box a width.
  */
 export function DataList({ className, children }: { className?: string | undefined; children: ReactNode }) {
   return <dl className={cn("@container/data-list flex flex-col gap-4", className)}>{children}</dl>;

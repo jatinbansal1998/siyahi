@@ -5,10 +5,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { mount } from "./render";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-async function render(element: React.ReactElement): Promise<void> {
-  await mount(element);
-}
-
 const segments = () => [...document.querySelectorAll<HTMLElement>('[data-slot="distribution-segment"]')];
 const placed = () => segments().map((s) => [s.style.left, s.style.width]);
 const span = (text: string) => [...document.querySelectorAll<HTMLElement>("span")].find((s) => s.textContent === text);
@@ -42,7 +38,7 @@ describe("DistributionBar", () => {
   });
 
   it("splits the bar by share of the total when it has no max, as upstream does", async () => {
-    await render(
+    await mount(
       <DistributionBar
         segments={[
           { name: "Winners", value: 30 },
@@ -58,7 +54,7 @@ describe("DistributionBar", () => {
   });
 
   it("draws on a fixed scale with max, leaving the rest of the track empty, and gives values in the legend", async () => {
-    await render(
+    await mount(
       <DistributionBar
         max={10}
         valueFormatter={(v) => `${v} GiB`}
@@ -76,7 +72,7 @@ describe("DistributionBar", () => {
   });
 
   it("stacks a negative segment leftward from zero on a scale that runs below it", async () => {
-    await render(
+    await mount(
       <DistributionBar
         min={-10}
         max={10}
@@ -98,7 +94,7 @@ describe("DistributionBar", () => {
   });
 
   it("draws each marker as a labelled line at its value", async () => {
-    await render(
+    await mount(
       <DistributionBar max={10} markers={[{ at: 8, label: "Max" }]} segments={[{ name: "Used", value: 5 }]} />,
     );
     const line = document.querySelector<HTMLElement>('[data-slot="distribution-marker"]');
@@ -109,7 +105,7 @@ describe("DistributionBar", () => {
 
   it("fades every segment but the highlighted one, and reports the segment under the pointer", async () => {
     const onHover = vi.fn<(segment: DistributionSegment | null) => void>();
-    await render(
+    await mount(
       <DistributionBar
         showLegend={false}
         highlighted="itc-dhan"
@@ -135,7 +131,7 @@ describe("DistributionBar", () => {
   });
 
   it("fits a negative segment on the bar when no min is given, instead of clipping it off the left", async () => {
-    await render(
+    await mount(
       <DistributionBar
         showLegend={false}
         segments={[
@@ -153,7 +149,7 @@ describe("DistributionBar", () => {
 
   it("draws two markers at one value, and none outside the scale", async () => {
     const error = vi.spyOn(console, "error");
-    await render(
+    await mount(
       <DistributionBar
         max={10}
         showLegend={false}
@@ -173,7 +169,7 @@ describe("DistributionBar", () => {
   });
 
   it("takes the page's aria-label for the bar, when given one", async () => {
-    await render(
+    await mount(
       <DistributionBar
         aria-label="3 winning positions worth ₹1,16,000 against 3 losing ones worth ₹46,000"
         showLegend={false}
@@ -186,7 +182,7 @@ describe("DistributionBar", () => {
   });
 
   it("aligns a marker label at either end of the bar to that end, so it stays inside the bar's width", async () => {
-    await render(
+    await mount(
       <DistributionBar
         max={12}
         showLegend={false}

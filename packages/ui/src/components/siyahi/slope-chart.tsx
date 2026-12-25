@@ -72,7 +72,7 @@ export function SlopeChart({
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const { pct } = useFormat();
   const fontVersion = `${fontLoads()}:${textXs()}`;
-  const { items, height, low, high, fromTexts, toTexts, column, left, right, lefts, rights } = useMemo(() => {
+  const { items, height, y, fromTexts, toTexts, column, left, right, lefts, rights } = useMemo(() => {
     const format = valueFormatter ?? ((value: number) => pct(value));
     // An item without both values has no line to draw, and a NaN would throw every other line off the scale.
     const valid = given.filter(({ from, to }) => Number.isFinite(from) && Number.isFinite(to));
@@ -100,8 +100,7 @@ export function SlopeChart({
     return {
       items: valid,
       height: tall,
-      low: minVal,
-      high: maxVal,
+      y: yOf,
       fromTexts: froms,
       toTexts: tos,
       column: col,
@@ -121,10 +120,6 @@ export function SlopeChart({
       ),
     };
   }, [given, valueFormatter, pct, toLabel, width, fontVersion]);
-  const y = (value: number) =>
-    high === low
-      ? (TOP + height - BOTTOM) / 2
-      : TOP + ((high - value) / (high - low)) * (height - TOP - BOTTOM - ROW) + ROW / 2;
   const marked = new Set(highlighted);
   const isMarked = (item: SlopeItem) => marked.has(item.key ?? item.name);
   // Highlighted lines draw last, so no grey line crosses over them.

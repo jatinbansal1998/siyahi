@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 import { DefaultZIndexes, ZIndexLayer, usePlotArea, useXAxisScale, useYAxisScale, type PlotArea } from "recharts";
-import { segmentHitsBox, type Box } from "@siyahi/ui/lib/boxes";
+import { boxesOverlap, segmentHitsBox, type Box } from "@siyahi/ui/lib/boxes";
 import { textWidth } from "@siyahi/ui/lib/fit-text";
 import type { ChartAnnotation, ChartPeriod, ChartReferenceLine, ChartSeries } from "@siyahi/ui/lib/chart-series";
 
@@ -210,10 +210,7 @@ export function placeNotes(
       if (rules.some((x) => x !== note.x && x > left - NOTE_GAP && x < right + NOTE_GAP)) return [];
       let bottom = Math.min(ceiling(left, right), floor) - NOTE_CLEAR;
       const meets = (other: Box) =>
-        other.left < right + NOTE_SPACE &&
-        left < other.right + NOTE_SPACE &&
-        other.top < bottom + NOTE_ROW &&
-        bottom - NOTE_HEIGHT < other.bottom + NOTE_ROW;
+        boxesOverlap(other, { left, right, top: bottom - NOTE_HEIGHT, bottom }, NOTE_SPACE, NOTE_ROW);
       const over = () => placed.find(meets) ?? taken.find(meets);
       for (let box = over(); box; box = over()) bottom = box.top - NOTE_ROW;
       return bottom - NOTE_HEIGHT < plot.y ? [] : [{ ...note, left, right, top: bottom - NOTE_HEIGHT, bottom }];
@@ -575,11 +572,6 @@ export function PointAnnotations<T extends object, K extends keyof T>({
     // Line segments per series: a box only collides when a stroke actually passes through it, leaving open pockets
     // between bars and a higher overlay line usable.
     const segments: [number, number, number, number][] = [];
-    const hasSplitMarks =
-      filledExtent !== undefined ||
-      rightFilledExtent !== undefined ||
-      lineValues !== undefined ||
-      rightLineValues !== undefined;
 
     const addFilled = (x: number, vals: number[], scale: NonNullable<ReturnType<typeof useYAxisScale>>) => {
       const ys = vals.map((v) => scale(v) ?? Number.NaN).filter(Number.isFinite);
@@ -609,22 +601,13 @@ export function PointAnnotations<T extends object, K extends keyof T>({
     for (const row of data) {
       const x = xScale(row[xKey], { position: "middle" }) ?? Number.NaN;
       if (!Number.isFinite(x)) continue;
-      if (hasSplitMarks) {
-        if (filledExtent) addFilled(x, filledExtent(row), yScale);
-        if (rightFilledExtent && rightYScale) addFilled(x, rightFilledExtent(row), rightYScale);
-        if (lineValues) addLines(x, lineValues(row), yScale, prevLeft);
-        if (rightLineValues && rightYScale) addLines(x, rightLineValues(row), rightYScale, prevRight);
-      } else {
-        addFilled(x, extent(row), yScale);
-        if (rightExtent && rightYScale) addFilled(x, rightExtent(row), rightYScale);
-      }
+      if (filledExtent) addFilled(x, filledExtent(row), yScale);
+      if (rightFilledExtent && rightYScale) addFilled(x, rightFilledExtent(row), rightYScale);
+      if (lineValues) addLines(x, lineValues(row), yScale, prevLeft);
+      if (rightLineValues && rightYScale) addLines(x, rightLineValues(row), rightYScale, prevRight);
     }
 
-    const hits = (a: Box, b: Box) =>
-      a.left < b.right + NOTE_SPACE &&
-      b.left < a.right + NOTE_SPACE &&
-      a.top < b.bottom + NOTE_ROW &&
-      b.top < a.bottom + NOTE_ROW;
+    const hits = (a: Box, b: Box) => boxesOverlap(a, b, NOTE_SPACE, NOTE_ROW);
     const clearOfMarks = (box: Box) =>
       !filledSpans.some(
         ({ x, minY, maxY }) => x >= box.left - 2 && x <= box.right + 2 && box.bottom > minY - 2 && box.top < maxY + 2,

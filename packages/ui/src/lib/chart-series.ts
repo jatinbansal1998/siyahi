@@ -124,7 +124,7 @@ export interface ChartAnnotation<X = number | string> {
 export interface SeriesChartProps<T extends object, K extends keyof T> {
   title: ReactNode;
   description?: ReactNode;
-  /** A range or mode toggle, top right of the card. */
+  /** A range or mode toggle in the card's toolbar (or a short badge beside the title). */
   action?: ReactNode;
   /** One row per point on the axis, in axis order. */
   data: T[];

@@ -144,8 +144,8 @@ runs the colour rules on them, so an add-on default must name a token.
 A new palette is an edit to `packages/ui/styles/siyahi.css` alone, as long as
 it keeps the same roles. Set every value in both blocks, as `oklch()`.
 
-- **The accent** is three tokens that move together: `--link`,
-  `--sidebar-accent-foreground` and `--chart-1`. `--ring` and `--sidebar-ring`
+- **The accent** is two tokens that move together: `--link` and
+  `--sidebar-accent-foreground`. `--ring` and `--sidebar-ring`
   are focus, in the text colour, not the accent. `--accent` is shadcn's
   neutral hover fill, not the brand colour; leave it grey.
 - **Chart slots** keep their order and their lightness pattern: each reaches
@@ -156,8 +156,8 @@ it keeps the same roles. Set every value in both blocks, as `oklch()`.
   ChangeGrid, a signed CalendarHeatmap and the contrast check all read them.
 - **Bar tint** is `--bar-tint`, the share of its colour every bar mixes into
   the card inside its full-colour edge; the contrast check reads it.
-- **Tints that stay in components** (a signed bar's 35% interior, Callout and
-  StatusAlert washes in `lib/tone.ts`) are shares, not colours, so they follow
+- **Tints that stay in components** (Callout and StatusAlert washes in
+  `lib/tone.ts`) are shares, not colours, so they follow
   a new palette; a change to one of those shares also needs its pair in
   `packages/tools/contrast.mjs` updated.
 
@@ -227,10 +227,10 @@ pull request, light and dark, 1920 and 390.
 The catalogue's examples do not nest, size or fill a component as a page does,
 so a change can pass every check here and still break an app. On a machine that
 holds the apps' checkouts and runs market-view's API, `pnpm check:apps` builds
-The Book and market-view with the Siyahi they pin and again with your checkout,
+The Book, market-view and Dash with the Siyahi they pin and again with your checkout,
 pictures every page on a laptop and a tablet in light and a phone in dark, and writes a
 report of what changed in about two and a half minutes. `pnpm check:apps the-book` checks one. Run it for a change to a
-default, the theme or anything both apps use; the release runs it for the whole
+default, the theme or anything the apps share; the release runs it for the whole
 batch. It sees pages as they open, so check a hover, a drag or an open dialog
 yourself. A new app page goes into `packages/tools/app-check/apps.mjs`.
 

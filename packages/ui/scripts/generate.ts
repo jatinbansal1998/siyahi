@@ -264,7 +264,9 @@ const HEADER =
 function registryLock(): string {
   const notices = readFileSync(path.join(repo, "THIRD_PARTY_NOTICES.md"), "utf8");
   const items: LockEntry[] = filesUnder("src/components/registry").map((file) => {
-    const groups = HEADER.exec(read(file))?.groups;
+    const source = read(file);
+    const match = HEADER.exec(source);
+    const groups = match?.groups;
     if (!groups) throw new Error(`${file}: no registry header (Registry, Origin, Licence, Copied lines)`);
     const entry: LockEntry = {
       file,
@@ -275,7 +277,7 @@ function registryLock(): string {
       sha256: groups.sha256 ?? "",
     };
     if (!notices.includes(entry.origin)) throw new Error(`${file}: ${entry.origin} is not in THIRD_PARTY_NOTICES.md`);
-    const body = read(file).slice(HEADER.exec(read(file))?.[0].length ?? 0);
+    const body = source.slice(match[0].length);
     if (sha256(body) !== entry.sha256 && !body.includes("// Siyahi edit:")) {
       throw new Error(`${file}: differs from the copy its header hashes but has no // Siyahi edit: line`);
     }

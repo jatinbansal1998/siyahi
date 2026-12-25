@@ -56,7 +56,7 @@ import { renderCellContent } from "../lib/render-cell-content"
 import { resolveColumnWidth, resolveFlexColumnIds } from "../lib/flex-columns"
 import { resolveRowFromClick } from "../lib/row-click"
 import { getCommonPinningStyles } from "../lib/styles"
-import { flashCellKey, useDataTable } from "./data-table-context"
+import { useDataTable } from "./data-table-context"
 
 import type { DataTableRow } from "../types"
 import type { RowData } from "@tanstack/react-table"

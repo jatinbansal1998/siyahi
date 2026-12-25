@@ -72,7 +72,7 @@ const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
  * @param {[number, number, number]} rgb
  * @returns {number}
  */
-export function luminance([r, g, b]) {
+function luminance([r, g, b]) {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 

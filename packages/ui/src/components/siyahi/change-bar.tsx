@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { Delta, type DeltaProps } from "@siyahi/ui/components/siyahi/delta";
+import { barFill } from "@siyahi/ui/lib/chart-frame";
 
 export interface ChangeBarProps {
   /** The signed change, as Delta takes it. */
@@ -56,7 +57,7 @@ export function ChangeBar({ value, max, diverging = false, format, rise = "good"
               [side]: diverging ? "50%" : 0,
               width: `${share * (diverging ? 50 : 100)}%`,
               borderColor: color,
-              backgroundColor: `color-mix(in oklab, ${color} var(--bar-tint), var(--card))`,
+              backgroundColor: barFill(color),
             }}
           >
             {size > max && (

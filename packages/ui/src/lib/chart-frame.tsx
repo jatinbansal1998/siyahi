@@ -777,12 +777,7 @@ function fittedTick<T extends object, K extends keyof T>(
     }
     return (
       // Recharts measures text with this class to size an axis set to width="auto".
-      <text
-        x={x}
-        y={y}
-        textAnchor={beside ? "end" : "middle"}
-        className="recharts-cartesian-axis-tick-value fill-muted-foreground"
-      >
+      <text x={x} y={y} textAnchor="middle" className="recharts-cartesian-axis-tick-value fill-muted-foreground">
         {(lines > 1 && labelWidth ? wrap(name, labelWidth) : [name]).map((line, index) => (
           <tspan key={line} x={x} dy={index === 0 ? 12 : TICK_LINE}>
             {line}

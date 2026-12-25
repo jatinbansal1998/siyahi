@@ -26,7 +26,7 @@
     "apps/catalogue": {
       // Examples are loaded with import.meta.glob.
       "entry": ["src/examples/*.tsx", "test/**/*.test.tsx"],
-      // The chart hover test hands it to Vite by path, as the theme to serve.
+      // The catalogue test server (test/serve-catalogue.ts) hands it to Vite by path, as the theme to serve.
       "ignore": ["test/from-source.css"],
     },
   },

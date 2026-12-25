@@ -229,7 +229,7 @@ export function BarChartCard<T extends object, K extends keyof T>({
             name={label}
             yAxisId={yAxisId}
             fill={seriesFill(item, rows)}
-            maxBarSize={props.horizontal ? (compactRows && (isStacked || props.series.length === 1) ? 16 : 24) : undefined}
+            maxBarSize={props.horizontal ? (isStacked || props.series.length === 1 ? 16 : 24) : undefined}
             stackId={isStacked ? (yAxisId ? `stack-${yAxisId}` : "stack") : undefined}
             isAnimationActive={false}
           >

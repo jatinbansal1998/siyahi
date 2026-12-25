@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@siyahi/ui/components/ui/button";
 import { ButtonGroup } from "@siyahi/ui/components/ui/button-group";
@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@siyahi/ui/components/ui/select";
 import { textWidth, textXs } from "@siyahi/ui/lib/fit-text";
-import { fontLoads, useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
+import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 
 export interface Period {
   value: string;
@@ -44,14 +44,7 @@ export function PeriodStepper({ label, periods, value, onValueChange, size = "de
     for (const period of periods) widest = Math.max(widest, textWidth(period.label, { size: fontSize }));
     return Math.ceil(widest);
   };
-  useRenderWhenFontsLoad(measureWidth);
-  const fontGeneration = fontLoads();
-  const fontSize = (textXs() * 14) / 12;
-  const minWidth = useMemo(() => {
-    let widest = fontGeneration < 0 ? -1 : 0;
-    for (const period of periods) widest = Math.max(widest, textWidth(period.label, { size: fontSize }));
-    return Math.ceil(widest) + TRIGGER_ROOM;
-  }, [periods, fontGeneration, fontSize]);
+  const minWidth = useRenderWhenFontsLoad(measureWidth) + TRIGGER_ROOM;
   const index = periods.findIndex((period) => period.value === value);
   const arrow = (name: "Previous" | "Next", target: Period | undefined, icon: ReactNode) => (
     <Button

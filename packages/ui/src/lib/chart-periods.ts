@@ -1,13 +1,5 @@
-import type {
-  IChartApiBase,
-  IPrimitivePaneRenderer,
-  IPrimitivePaneView,
-  ISeriesApi,
-  ISeriesPrimitive,
-  SeriesAttachedParameter,
-  SeriesType,
-  Time,
-} from "lightweight-charts";
+import type { Time } from "lightweight-charts";
+import { mediaView, SeriesPrimitive, setupHaloText, type MediaScope } from "@siyahi/ui/lib/chart-primitive";
 
 /**
  * A stretch of time to shade, from one point of the pane's first series to another, and its name; with a price
@@ -27,8 +19,6 @@ export interface ChartPeriodColors {
   text: string;
   halo: string;
 }
-
-type Target = Parameters<IPrimitivePaneRenderer["draw"]>[0];
 
 const GAP = 4;
 
@@ -51,36 +41,16 @@ interface Placed {
  * line under it never cuts through its letters. A stretch covers its first and last bars whole: half a bar's
  * spacing past each end point.
  */
-export class ChartPeriods implements ISeriesPrimitive<Time> {
-  private chart: IChartApiBase<Time> | null = null;
-  private series: ISeriesApi<SeriesType> | null = null;
-  private requestUpdate = () => {};
+export class ChartPeriods extends SeriesPrimitive {
   private periods: ChartPeriod[] = [];
   private colors: ChartPeriodColors = { fill: "", edge: "", text: "", halo: "" };
   /** The legend's bottom: no shade or name goes above it. */
   private top = 0;
-  private readonly views: IPrimitivePaneView[] = [
-    {
-      // Under the series, so the lines, bars and their fills draw over the shade.
-      zOrder: () => "bottom",
-      renderer: () => ({ draw: (target: Target) => target.useMediaCoordinateSpace((scope) => this.shade(scope)) }),
-    },
-    {
-      zOrder: () => "top",
-      renderer: () => ({ draw: (target: Target) => target.useMediaCoordinateSpace((scope) => this.name(scope)) }),
-    },
+  protected readonly views = [
+    // Under the series, so the lines, bars and their fills draw over the shade.
+    mediaView((scope) => this.shade(scope), "bottom"),
+    mediaView((scope) => this.name(scope), "top"),
   ];
-
-  attached({ chart, series, requestUpdate }: SeriesAttachedParameter<Time>) {
-    this.chart = chart;
-    this.series = series;
-    this.requestUpdate = requestUpdate;
-  }
-
-  detached() {
-    this.chart = null;
-    this.series = null;
-  }
 
   set(periods: ChartPeriod[], colors: ChartPeriodColors, top: number) {
     this.periods = periods;
@@ -89,16 +59,12 @@ export class ChartPeriods implements ISeriesPrimitive<Time> {
     this.requestUpdate();
   }
 
-  paneViews() {
-    return this.views;
-  }
-
   private place(
     context: CanvasRenderingContext2D,
     size: { width: number; height: number },
     measureLabels: boolean,
   ): Placed[] {
-    const { chart, series } = this;
+    const { chart, attachedSeries: series } = this;
     if (!chart || !series || !this.periods.length) return [];
     const { fontSize, fontFamily } = chart.options().layout;
     if (measureLabels) context.font = `${fontSize}px ${fontFamily}`;
@@ -125,13 +91,7 @@ export class ChartPeriods implements ISeriesPrimitive<Time> {
     });
   }
 
-  private shade({
-    context,
-    mediaSize,
-  }: {
-    context: CanvasRenderingContext2D;
-    mediaSize: { width: number; height: number };
-  }) {
+  private shade({ context, mediaSize }: MediaScope) {
     if (!this.periods.length) return;
     context.save();
     for (const { left, right, top, bottom, range } of this.place(context, mediaSize, false)) {
@@ -154,20 +114,10 @@ export class ChartPeriods implements ISeriesPrimitive<Time> {
     context.restore();
   }
 
-  private name({
-    context,
-    mediaSize,
-  }: {
-    context: CanvasRenderingContext2D;
-    mediaSize: { width: number; height: number };
-  }) {
+  private name({ context, mediaSize }: MediaScope) {
     if (!this.periods.some(({ label }) => label)) return;
     context.save();
-    context.textAlign = "right";
-    context.textBaseline = "middle";
-    context.lineJoin = "round";
-    context.lineWidth = 3;
-    context.strokeStyle = this.colors.halo;
+    setupHaloText(context, this.colors.halo, "right", "middle");
     context.fillStyle = this.colors.text;
     for (const { label, name } of this.place(context, mediaSize, true)) {
       if (!name) continue;

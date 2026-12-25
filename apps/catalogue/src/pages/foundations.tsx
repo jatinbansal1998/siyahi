@@ -1,5 +1,5 @@
 import { PaletteIcon } from "lucide-react";
-import { Card, CardContent } from "@siyahi/ui";
+import { Card, CardContent, heatFill } from "@siyahi/ui";
 import { useSyncExternalStore } from "react";
 import type { Page } from "../page";
 
@@ -63,12 +63,12 @@ function useTokenValue(name: string): string {
 }
 
 /** One heat step as the components paint it, labelled with its share in the current scheme. */
-function HeatStep({ token, step }: { token: string; step: number }) {
+function HeatStep({ side, step }: { side: "positive" | "negative"; step: number }) {
   const share = useTokenValue(`heat-${step}`);
   return (
     <div
       className="flex h-8 flex-1 items-center justify-center rounded-sm text-xs"
-      style={{ backgroundColor: `color-mix(in oklab, var(${token}) var(--heat-${step}), var(--card))` }}
+      style={{ backgroundColor: heatFill(side, step) }}
     >
       {share}
     </div>
@@ -165,11 +165,11 @@ export const foundations: Page = {
         <Card>
           <CardContent>
             <div className="flex flex-col gap-2">
-              {["--negative", "--positive"].map((token) => (
-                <div key={token} className="flex items-center gap-2">
-                  <span className="w-24 font-mono text-xs">{token}</span>
+              {(["negative", "positive"] as const).map((side) => (
+                <div key={side} className="flex items-center gap-2">
+                  <span className="w-24 font-mono text-xs">--{side}</span>
                   {HEAT_STEPS.map((step) => (
-                    <HeatStep key={step} token={token} step={step} />
+                    <HeatStep key={step} side={side} step={step} />
                   ))}
                 </div>
               ))}

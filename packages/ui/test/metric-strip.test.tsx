@@ -4,10 +4,6 @@ import { act, useState } from "react";
 import { mount, unmount } from "./render";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-async function render(node: React.ReactNode): Promise<void> {
-  await mount(node);
-}
-
 const figures = () => [...document.querySelectorAll('[data-slot="metric-strip-item"]')];
 /** How many rows of the strip's grid each figure fills. */
 const rows = () => figures().map((figure) => figure.childElementCount);
@@ -18,7 +14,7 @@ const button = (label: string) => document.querySelector<HTMLButtonElement>(`but
 describe("MetricStrip", () => {
   // The theme washes a figure by its data-tone; a falling figure alone must not mark it, only the page's tone.
   it("marks only the figure the page sets a tone on", async () => {
-    await render(
+    await mount(
       <MetricStrip
         items={[
           { label: "Cash flow", value: "-₹61,200", tone: "negative" },
@@ -30,10 +26,10 @@ describe("MetricStrip", () => {
   });
 
   it("keeps a row for sparklines only when a figure has one", async () => {
-    await render(<MetricStrip items={[{ label: "Sales", value: "₹12,000" }]} />);
+    await mount(<MetricStrip items={[{ label: "Sales", value: "₹12,000" }]} />);
     expect(rows()).toEqual([3]);
     await unmount();
-    await render(
+    await mount(
       <MetricStrip
         items={[
           { label: "Sales", value: "₹12,000" },
@@ -45,7 +41,7 @@ describe("MetricStrip", () => {
   });
 
   it("marks a stale figure and says since when", async () => {
-    await render(
+    await mount(
       <MetricStrip
         items={[
           { label: "Revenue", value: "₹45,12,300" },
@@ -58,7 +54,7 @@ describe("MetricStrip", () => {
   });
 
   it("draws the sparkline under the figure, last in it", async () => {
-    await render(<MetricStrip items={[{ label: "Revenue", value: "₹45,12,300", change: 0.03, trend: [1, 2, 3] }]} />);
+    await mount(<MetricStrip items={[{ label: "Revenue", value: "₹45,12,300", change: 0.03, trend: [1, 2, 3] }]} />);
     expect(figures()[0]?.lastElementChild?.getAttribute("data-slot")).toBe("sparkline");
   });
 });
@@ -79,7 +75,7 @@ function Picker() {
 
 describe("MetricStrip as a picker", () => {
   it("presses the figure picked and outlines it alone", async () => {
-    await render(<Picker />);
+    await mount(<Picker />);
     await act(async () => button("Equity")?.click());
     expect(button("Equity")?.getAttribute("aria-pressed")).toBe("true");
     expect(button("All")?.getAttribute("aria-pressed")).toBe("false");
@@ -89,7 +85,7 @@ describe("MetricStrip as a picker", () => {
 
   it("will not pick a disabled figure, and fades it", async () => {
     const onSelect = vi.fn<(label: string) => void>();
-    await render(
+    await mount(
       <MetricStrip
         items={[
           { label: "Equity", value: 164 },
@@ -107,7 +103,7 @@ describe("MetricStrip as a picker", () => {
   });
 
   it("sets a headline's figures on blocks with no sparkline and no tone", async () => {
-    await render(
+    await mount(
       <MetricStrip
         variant="blocks"
         items={[
@@ -124,11 +120,11 @@ describe("MetricStrip as a picker", () => {
   // A page column beside a sidebar on a 1024px laptop is 720px: four figures fit it at 150px each, so they keep one row.
   it("keeps a strip of four in one row from 42rem, and a headline's four blocks from 48rem", async () => {
     const four = [1, 2, 3, 4].map((n) => ({ label: `Figure ${n}`, value: String(n) }));
-    await render(<MetricStrip items={four} />);
+    await mount(<MetricStrip items={four} />);
     expect(grid()).toContain("@2xl/strip:grid-cols-4");
     expect(grid()).not.toContain("@3xl/strip:grid-cols-4");
     await unmount();
-    await render(<MetricStrip variant="blocks" items={four} />);
+    await mount(<MetricStrip variant="blocks" items={four} />);
     expect(grid()).toContain("@3xl/strip:grid-cols-4");
   });
 });

@@ -6,6 +6,11 @@ export interface Box {
   bottom: number;
 }
 
+/** Whether two boxes overlap, with optional horizontal and vertical clearance. */
+export function boxesOverlap(a: Box, b: Box, padX = 0, padY = 0): boolean {
+  return a.left < b.right + padX && b.left < a.right + padX && a.top < b.bottom + padY && b.top < a.bottom + padY;
+}
+
 /** Whether a line segment crosses a padded box (for keeping a label off lines without blocking the open space around them). */
 export function segmentHitsBox(x0: number, y0: number, x1: number, y1: number, box: Box, padX = 2, padY = 3): boolean {
   const minX = Math.min(x0, x1);

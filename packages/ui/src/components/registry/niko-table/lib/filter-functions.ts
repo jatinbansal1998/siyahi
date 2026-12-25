@@ -17,49 +17,9 @@ type AnyFilterFn<TData extends RowData = RowData> = FilterFn<
   TData
 >
 
-// ============================================================================
-// Regex Cache for Performance
-// ============================================================================
-
-// LRU-style regex cache. At 1k rows × 10 cols, naive `new RegExp` per cell
-// burns 100-500ms per keystroke; reuse drops it to 5-20ms.
-const regexCache = new Map<string, RegExp>()
-const MAX_REGEX_CACHE_SIZE = 100
-
 // Module-scoped guard so the RELATIVE-not-implemented warning fires once,
 // not once per row × filter (would emit thousands of lines).
 let hasLoggedRelativeFilterWarning = false
-
-// LRU-evicted regex cache lookup.
-function getOrCreateRegex(pattern: string, flags: string): RegExp {
-  const key = `${pattern}:${flags}`
-
-  if (regexCache.has(key)) {
-    const cachedRegex = regexCache.get(key)
-    if (cachedRegex !== undefined) {
-      return cachedRegex
-    }
-  }
-
-  // Limit cache size to prevent memory leaks
-  if (regexCache.size >= MAX_REGEX_CACHE_SIZE) {
-    const firstKey = regexCache.keys().next().value
-    if (firstKey !== undefined) {
-      regexCache.delete(firstKey)
-    }
-  }
-
-  try {
-    const regex = new RegExp(pattern, flags)
-    regexCache.set(key, regex)
-    return regex
-  } catch {
-    // Return a regex that matches nothing if pattern is invalid
-    const fallbackRegex = /(?!)/
-    regexCache.set(key, fallbackRegex)
-    return fallbackRegex
-  }
-}
 
 /**
  * Custom filter function that handles our extended filter operators

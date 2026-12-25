@@ -26,7 +26,6 @@ const paint = (selector: string) =>
       return {
         opacity: style.opacity,
         stroke: style.stroke,
-        width: style.strokeWidth,
         dash: style.strokeDasharray,
       };
     });

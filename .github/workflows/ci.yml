@@ -35,7 +35,7 @@ jobs:
           cache: true
       - name: Format and lint
         run: vp check
-      - name: Colour rules on the copied add-ons
+      - name: Colour and optional-prop rules on the copied add-ons
         run: vp run lint:registry
       - name: Unused files, exports and dependencies
         run: vp run knip:check
@@ -69,7 +69,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    # The browser suites render the catalogue in Playwright's headless Chromium.
+    # The browser suites render the catalogue in Playwright's headless Chromium and WebKit.
     # Its image ships the browser and its system packages, so a run no longer
     # downloads them from the Ubuntu mirror, which once took the whole timeout.
     # The tag must match the lockfile's playwright; a mismatch fails at launch

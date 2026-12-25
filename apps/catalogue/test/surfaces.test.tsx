@@ -45,7 +45,6 @@ const products = (): Locator => example().locator('[data-slot="card"]', { hasTex
 
 describe("surfaces", { timeout: 60_000 }, () => {
   it("draws no fill, ring, padding or rule on any block, and parts the panels by space", async () => {
-    await page.goto(page.url().replace(/#.*/, "#/foundations/surfaces"));
     const cards = example().locator('[data-slot="card"]');
     await expect.poll(() => cards.count()).toBe(3);
     for (const drawn of await Promise.all((await cards.all()).map(box))) {
@@ -65,7 +64,6 @@ describe("surfaces", { timeout: 60_000 }, () => {
   });
 
   it("names the page colour --card inside a card, so its marks' halos and tints match the canvas", async () => {
-    await page.goto(page.url().replace(/#.*/, "#/foundations/surfaces"));
     const inside = await products().evaluate((el) => {
       const probe = el.appendChild(document.createElement("div"));
       probe.style.backgroundColor = "var(--card)";
@@ -77,7 +75,6 @@ describe("surfaces", { timeout: 60_000 }, () => {
   });
 
   it("draws a card portaled under <body>, as a dialog draws it, with no fill, ring or rule", async () => {
-    await page.goto(page.url().replace(/#.*/, "#/foundations/surfaces"));
     const drawn = await products().evaluate((card) => {
       const copy = document.body.appendChild(card.cloneNode(true)) as HTMLElement;
       const style = getComputedStyle(copy);

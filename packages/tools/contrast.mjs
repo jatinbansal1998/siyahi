@@ -131,18 +131,17 @@ const PAIRS = [
   // In a table a loss is written in --negative: on a hovered row (muted/50), a selected one (muted) and one the page
   // marks, as well as on the page.
   ...["muted", "muted/50", "negative/wash", "warning/wash"].map((bg) => ({ fg: "negative", bg, min: TEXT })),
-  ...["negative@wash", "negative/wash", "warning@wash", "warning/wash"].flatMap((wash) => [
-    { fg: "foreground", bg: wash, min: TEXT },
-    { fg: "muted-foreground", bg: wash, min: TEXT },
-    { fg: "positive", bg: wash, min: MARK },
-    { fg: "negative", bg: wash, min: MARK },
-    { fg: "warning", bg: wash, min: MARK },
-    { fg: "link", bg: wash, min: MARK },
-    { fg: "chart-1", bg: wash, min: MARK },
-  ]),
-  // ScatterChartCard quadrant washes (positive, accent/link, neutral via muted@40, plus negative and warning above):
-  // text labels, muted corner names, and tone-coloured dots and trails all read over every quadrant wash.
-  ...["positive@wash", "link@wash", "muted@40"].flatMap((wash) => [
+  // Exception washes (negative/warning) and ScatterChartCard quadrant washes (positive, link, muted@40):
+  // text labels, muted lines, and tone/chart marks all read over every wash.
+  ...[
+    "negative@wash",
+    "negative/wash",
+    "warning@wash",
+    "warning/wash",
+    "positive@wash",
+    "link@wash",
+    "muted@40",
+  ].flatMap((wash) => [
     { fg: "foreground", bg: wash, min: TEXT },
     { fg: "muted-foreground", bg: wash, min: TEXT },
     { fg: "positive", bg: wash, min: MARK },

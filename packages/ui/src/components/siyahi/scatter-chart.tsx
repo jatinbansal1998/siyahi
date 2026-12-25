@@ -97,7 +97,7 @@ export interface ScatterTrailSelection<T extends ScatterPoint = ScatterPoint> {
 export interface ScatterChartCardProps<T extends ScatterPoint> {
   title: ReactNode;
   description?: ReactNode;
-  /** A scope badge or a toggle, top right of the card, before any scale buttons. */
+  /** A scope badge or a toggle in the card's toolbar, before any scale switches. */
   action?: ReactNode;
   /** Most important first: earlier points take the labels. */
   points: T[];

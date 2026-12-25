@@ -43,25 +43,19 @@ function partText({ type, value }: Intl.NumberFormatPart): string {
   return type === "minusSign" ? value.replace("-", MINUS) : value;
 }
 
-function written(parts: Intl.NumberFormatPart[]): string {
-  return parts.map(partText).join("");
-}
-
 /**
- * The parts of `value`, unsigned where it rounds to zero: pct(-0.0001) is "0.0%", not "−0.0%". Intl's
+ * `value` formatted with `formatter`, unsigned where it rounds to zero: pct(-0.0001) is "0.0%", not "−0.0%". Intl's
  * `signDisplay: "negative"` does this, but Firefox before 116, inside the build's baseline target, throws on it.
  */
-function partsOf(formatter: Intl.NumberFormat, value: number): Intl.NumberFormatPart[] {
-  const zero = value === 0 || (value < 0 && formatter.format(value) === negZeroOf(formatter));
-  return formatter.formatToParts(zero ? 0 : value);
-}
-
-function formatNumber(locale: string, options: Intl.NumberFormatOptions, value: number): string {
-  const formatter = numberFormat(locale, options);
+function formatWith(formatter: Intl.NumberFormat, value: number): string {
   // Positive numbers and zero never carry a minus sign, so formatter.format() skips allocating part arrays.
   if (value > 0) return formatter.format(value);
   if (value === 0 || (value < 0 && formatter.format(value) === negZeroOf(formatter))) return formatter.format(0);
-  return written(formatter.formatToParts(value));
+  return formatter.formatToParts(value).map(partText).join("");
+}
+
+function formatNumber(locale: string, options: Intl.NumberFormatOptions, value: number): string {
+  return formatWith(numberFormat(locale, options), value);
 }
 
 /** A change's sign and formatted magnitude in one pass, avoiding repeated formatter calls in Delta and ChangeGrid. */
@@ -161,7 +155,7 @@ function compact(
   if (language === "en" && region === "IN" && unit >= CRORE) {
     return crores(value, locale, style, unit, fractionDigits ?? (scale === undefined ? undefined : 2));
   }
-  if (scale === undefined || unit === 1) return written(partsOf(short, value));
+  if (scale === undefined || unit === 1) return formatWith(short, value);
   // Write this value in the scale's unit inside the scale's own parts, so the currency, unit and sign sit where
   // the locale puts them.
   const digits = numberFormat(locale.numberLocale, { maximumFractionDigits: fractionDigits ?? 2 }).format(

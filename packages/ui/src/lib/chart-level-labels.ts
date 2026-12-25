@@ -1,14 +1,6 @@
-import type {
-  IChartApiBase,
-  IPrimitivePaneRenderer,
-  IPrimitivePaneView,
-  ISeriesApi,
-  ISeriesPrimitive,
-  SeriesAttachedParameter,
-  SeriesType,
-  Time,
-} from "lightweight-charts";
-import { segmentHitsBox, type Box } from "@siyahi/ui/lib/boxes";
+import type { ISeriesApi, SeriesType } from "lightweight-charts";
+import { boxesOverlap, segmentHitsBox, type Box } from "@siyahi/ui/lib/boxes";
+import { mediaView, SeriesPrimitive, setupHaloText, type MediaScope } from "@siyahi/ui/lib/chart-primitive";
 
 /** A level's name, written on its line: the series whose axis the level is on, its value there, and its colour. */
 export interface ChartLevelLabel {
@@ -17,8 +9,6 @@ export interface ChartLevelLabel {
   text: string;
   color: string;
 }
-
-type Target = Parameters<IPrimitivePaneRenderer["draw"]>[0];
 
 /** Pixels between a name and the plot's edge, and between it and its line. */
 const GAP = 4;
@@ -32,30 +22,16 @@ const PLACES = [0, 1, ...Array.from({ length: 11 }, (_, i) => (i + 1) / 12)];
  * the right, then between: the library writes them in a box over the newest bars, which hid the price and the trades marked on it. The
  * level's value stays in its tag on the axis.
  */
-export class ChartLevelLabels implements ISeriesPrimitive<Time> {
-  private chart: IChartApiBase<Time> | null = null;
-  private requestUpdate = () => {};
+export class ChartLevelLabels extends SeriesPrimitive {
   private labels: ChartLevelLabel[] = [];
   private halo = "";
   /** The legend's bottom: no name goes above it. */
   private top = 0;
-  private readonly views: IPrimitivePaneView[] = [
-    {
-      zOrder: () => "top",
-      renderer: () => ({ draw: (target: Target) => target.useMediaCoordinateSpace((scope) => this.draw(scope)) }),
-    },
-  ];
+  protected readonly views = [mediaView((scope) => this.draw(scope), "top")];
 
   /** Every series in the pane: a name keeps clear of them all. */
-  constructor(private readonly series: ISeriesApi<SeriesType>[]) {}
-
-  attached({ chart, requestUpdate }: SeriesAttachedParameter<Time>) {
-    this.chart = chart;
-    this.requestUpdate = requestUpdate;
-  }
-
-  detached() {
-    this.chart = null;
+  constructor(private readonly series: ISeriesApi<SeriesType>[]) {
+    super();
   }
 
   set(labels: ChartLevelLabel[], halo: string, top: number) {
@@ -63,10 +39,6 @@ export class ChartLevelLabels implements ISeriesPrimitive<Time> {
     this.halo = halo;
     this.top = top;
     this.requestUpdate();
-  }
-
-  paneViews() {
-    return this.views;
   }
 
   /** What each series draws on the plot, as segments: a line from point to point, and a bar's height. */
@@ -103,22 +75,11 @@ export class ChartLevelLabels implements ISeriesPrimitive<Time> {
     return segments;
   }
 
-  private draw({
-    context,
-    mediaSize,
-  }: {
-    context: CanvasRenderingContext2D;
-    mediaSize: { width: number; height: number };
-  }) {
+  private draw({ context, mediaSize }: MediaScope) {
     if (!this.chart || !this.labels.length) return;
     const { fontSize, fontFamily } = this.chart.options().layout;
     context.save();
-    context.font = `${fontSize}px ${fontFamily}`;
-    context.textAlign = "left";
-    context.textBaseline = "top";
-    context.lineJoin = "round";
-    context.lineWidth = 3;
-    context.strokeStyle = this.halo;
+    setupHaloText(context, this.halo, "left", "top", `${fontSize}px ${fontFamily}`);
     const widths = this.labels.map(({ text }) => context.measureText(text).width);
     const segments = this.drawn(mediaSize.width);
     const written: Box[] = [];
@@ -134,13 +95,7 @@ export class ChartLevelLabels implements ISeriesPrimitive<Time> {
         (box) =>
           box.top >= this.top &&
           box.bottom <= mediaSize.height &&
-          !written.some(
-            (other) =>
-              other.left < box.right + GAP &&
-              box.left < other.right + GAP &&
-              other.top < box.bottom &&
-              box.top < other.bottom,
-          ),
+          !written.some((other) => boxesOverlap(other, box, GAP)),
       );
       const clear = fits.find((box) => !segments.some(([x0, y0, x1, y1]) => segmentHitsBox(x0, y0, x1, y1, box)));
       const placed = clear ?? fits[0];

@@ -1,13 +1,5 @@
-import type {
-  IChartApiBase,
-  IPrimitivePaneRenderer,
-  IPrimitivePaneView,
-  ISeriesApi,
-  ISeriesPrimitive,
-  SeriesAttachedParameter,
-  SeriesType,
-  Time,
-} from "lightweight-charts";
+import type { Time } from "lightweight-charts";
+import { mediaView, SeriesPrimitive, type MediaScope } from "@siyahi/ui/lib/chart-primitive";
 
 /** A straight line through two points of a series, carried on to the plot's right edge when `extend` is set. */
 export interface ChartTrendLine {
@@ -16,33 +8,15 @@ export interface ChartTrendLine {
   extend: boolean;
 }
 
-type Target = Parameters<IPrimitivePaneRenderer["draw"]>[0];
-
 /**
  * Trend lines over one pane, attached to its first series: hairline and dotted, in one colour. A line runs from its
  * first point to its second, or on to the plot's right edge along the same slope on screen, so on a log axis it
  * stays the straight line the reader sees through the two points.
  */
-export class ChartTrendLines implements ISeriesPrimitive<Time> {
-  private chart: IChartApiBase<Time> | null = null;
-  private series: ISeriesApi<SeriesType> | null = null;
-  private requestUpdate = () => {};
+export class ChartTrendLines extends SeriesPrimitive {
   private lines: ChartTrendLine[] = [];
   private color = "";
-  private readonly views: IPrimitivePaneView[] = [
-    { renderer: () => ({ draw: (target: Target) => target.useMediaCoordinateSpace((scope) => this.draw(scope)) }) },
-  ];
-
-  attached({ chart, series, requestUpdate }: SeriesAttachedParameter<Time>) {
-    this.chart = chart;
-    this.series = series;
-    this.requestUpdate = requestUpdate;
-  }
-
-  detached() {
-    this.chart = null;
-    this.series = null;
-  }
+  protected readonly views = [mediaView((scope) => this.draw(scope))];
 
   set(lines: ChartTrendLine[], color: string) {
     this.lines = lines;
@@ -50,12 +24,8 @@ export class ChartTrendLines implements ISeriesPrimitive<Time> {
     this.requestUpdate();
   }
 
-  paneViews() {
-    return this.views;
-  }
-
-  private draw({ context, mediaSize }: { context: CanvasRenderingContext2D; mediaSize: { width: number } }) {
-    const { chart, series } = this;
+  private draw({ context, mediaSize }: MediaScope) {
+    const { chart, attachedSeries: series } = this;
     if (!chart || !series || !this.lines.length) return;
     const at = ({ time, value }: { time: Time; value: number }) => {
       const x = chart.timeScale().timeToCoordinate(time);
