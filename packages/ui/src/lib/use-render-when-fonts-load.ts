@@ -19,7 +19,7 @@ export function fontLoads(): number {
  * characters, another family. A load that changes nothing the component measures leaves it alone, as Recharts redraws
  * a chart's marks on every render and their fade-in would play again.
  */
-export function useRenderWhenFontsLoad(measure: () => number | string): void {
+export function useRenderWhenFontsLoad<T extends number | string>(measure: () => T): T {
   const drawn = measure();
   const seen = fontLoads();
   const committed = useRef({ measure, drawn });
@@ -39,4 +39,5 @@ export function useRenderWhenFontsLoad(measure: () => number | string): void {
     fonts.addEventListener("loadingdone", recheck);
     return () => fonts.removeEventListener("loadingdone", recheck);
   }, []);
+  return drawn;
 }
