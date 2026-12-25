@@ -151,6 +151,7 @@ jobs:
       - name: Build
         run: vp run -r build
       - name: Shoot catalogue shard
+        shell: bash
         run: |
           # Bind IPv4 explicitly: inside the Playwright container, `localhost` in Node fetch
           # previously failed all 60 readiness attempts (burning 63s per shard!) against IPv6 ::1.
