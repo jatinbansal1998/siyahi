@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -39,26 +39,31 @@ async function measure(fallback, top = 0) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
   const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
   const out = path.join(tmpdir(), `siyahi-cls-${process.pid}-${fallback}-${top}`);
-  const child = spawn(process.execPath, [
-    cls,
-    `http://127.0.0.1:${port}/`,
-    "--hold-fonts",
-    "--network",
-    "none",
-    "--out",
-    out,
-    "--font",
-    "Late",
-  ]);
-  let output = "";
-  child.stdout.on("data", (chunk) => (output += chunk));
-  child.stderr.on("data", (chunk) => (output += chunk));
-  const status = await new Promise((resolve) => child.on("close", resolve));
-  server.close();
-  return { status, output };
+  try {
+    const child = spawn(process.execPath, [
+      cls,
+      `http://127.0.0.1:${port}/`,
+      "--hold-fonts",
+      "--network",
+      "none",
+      "--out",
+      out,
+      "--font",
+      "Late",
+    ]);
+    let output = "";
+    child.stdout.on("data", (chunk) => (output += chunk));
+    child.stderr.on("data", (chunk) => (output += chunk));
+    const status = await new Promise((resolve) => child.on("close", resolve));
+    return { status, output };
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve(undefined))));
+    rmSync(out, { recursive: true, force: true });
+  }
 }
 
-describe("siyahi-cls", { timeout: 120_000 }, () => {
+describe.concurrent("siyahi-cls", { timeout: 120_000 }, () => {
   it("fails a page whose fallback font rewraps the text when the web font arrives", async () => {
     const run = await measure("monospace");
     expect(run.status, run.output).toBe(1);

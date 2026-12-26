@@ -35,13 +35,29 @@ export default defineConfig({
   },
   test: {
     projects: [
-      // Package tests never open the catalogue, so running one of them skips the server's start and warm-up.
+      // Package and happy-dom catalogue tests never open the catalogue server, skipping its build and warm-up.
       { extends: true, test: { name: "packages", include: ["packages/*/test/**/*.test.{ts,tsx,mjs}"] } },
+      {
+        extends: true,
+        test: {
+          name: "catalogue-unit",
+          include: [
+            "apps/catalogue/test/accordion.test.tsx",
+            "apps/catalogue/test/app-sidebar.test.tsx",
+            "apps/catalogue/test/data-table.test.tsx",
+          ],
+        },
+      },
       {
         extends: true,
         test: {
           name: "catalogue",
           include: ["apps/*/test/**/*.test.tsx"],
+          exclude: [
+            "apps/catalogue/test/accordion.test.tsx",
+            "apps/catalogue/test/app-sidebar.test.tsx",
+            "apps/catalogue/test/data-table.test.tsx",
+          ],
           // One catalogue server for every browser suite (apps/catalogue/test/serve-catalogue.ts).
           globalSetup: ["apps/catalogue/test/serve-catalogue.ts"],
         },

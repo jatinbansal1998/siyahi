@@ -51,7 +51,10 @@ describe("faceted filter labels", { timeout: 60_000 }, () => {
       await option.click();
       expect(await example.locator("tbody tr").count()).toBe(1);
       expect(await example.locator("tbody tr").textContent()).toContain("Dinner set");
-      await page.reload();
+      // Clear the filter in place instead of reloading the catalogue for the next viewport width.
+      await popup.waitFor({ state: "hidden" });
+      await example.getByRole("button", { name: "Clear Category filter", exact: true }).click();
+      expect(await example.locator("tbody tr").count()).toBe(6);
     }
   });
 });

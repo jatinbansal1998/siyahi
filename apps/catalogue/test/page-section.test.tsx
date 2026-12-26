@@ -28,9 +28,18 @@ describe("PageSection", { timeout: 60_000 }, () => {
   });
 
   it("draws one rule over a section, not a second over the block that opens it", async () => {
-    const other = await openCatalogue("pages/portfolio", { viewport: { width: 1440, height: 900 } });
+    const viewport = page.viewportSize()!;
     try {
-      const rules = await other.page.evaluate(() =>
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.evaluate(() => {
+        location.hash = "#/pages/portfolio";
+      });
+      await expect
+        .poll(() => page.locator('[data-slot="app-bar-title"]').innerText(), { timeout: 20_000 })
+        .toBe("Portfolio");
+      await page.getByRole("status").filter({ hasText: "Loading examples" }).waitFor({ state: "detached" });
+      await page.locator('[data-slot="page-section"] [data-slot="card-header"]').first().waitFor();
+      const rules = await page.evaluate(() =>
         [...document.querySelectorAll('[data-slot="page-section"]')].flatMap((section) => {
           const opens = section.children[1]?.querySelector('[data-slot="card-header"]');
           return opens ? [getComputedStyle(opens).borderTopWidth] : [];
@@ -39,7 +48,7 @@ describe("PageSection", { timeout: 60_000 }, () => {
       expect(rules.length).toBeGreaterThan(0);
       expect(new Set(rules)).toEqual(new Set(["0px"]));
     } finally {
-      await other.close();
+      await page.setViewportSize(viewport);
     }
   });
 });

@@ -8,13 +8,13 @@ useChartPage();
 describe("chart cards", { timeout: 60_000 }, () => {
   it("the quarterly bar example starts grouped and stacks on Stacked", async () => {
     await show("bar-chart");
-    // A fresh page, so the default is what this reads and not a layout an earlier test chose.
-    await page.reload();
     const chart = card("Revenue by channel and quarter");
     await chart.scrollIntoViewIfNeeded();
     expect((await q1Lefts(chart)).size).toBe(5);
     await chart.getByRole("button", { name: "Stacked" }).click();
     expect((await q1Lefts(chart)).size).toBe(1);
+    await chart.getByRole("button", { name: "Grouped" }).click();
+    expect((await q1Lefts(chart)).size).toBe(5);
   });
 
   it("the quarterly bar example's stacked tooltip lists every series at the hovered quarter", async () => {

@@ -41,8 +41,13 @@ const drawnLayers = (shadow: string): string[] =>
 /** The drawn layers of a surface's box-shadow that cast a shadow: anything but a 1px ring, its edge. */
 async function shadows(surface: Locator): Promise<string[]> {
   await surface.waitFor();
-  // Let the opening animation settle, so the layers are read at rest.
-  await page.waitForTimeout(250);
+  // Let any opening CSS animation finish rather than waiting on a fixed clock.
+  await surface.evaluate(async (el) => {
+    await Promise.all(
+      el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined)),
+    );
+    await new Promise((done) => requestAnimationFrame(done));
+  });
   const [shadow = ""] = await style(surface, "box-shadow");
   return drawnLayers(shadow).filter((layer) => !layer.endsWith("0px 0px 0px 1px"));
 }
@@ -118,16 +123,16 @@ describe("floating surfaces lie flat", { timeout: 60_000 }, () => {
   });
 
   it("dims the page behind a dialog and a sheet, light or dark, and never blurs it", async () => {
-    for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      for (const [route, title] of [
-        ["inputs/dialog", "Dialog"],
-        ["inputs/sheet", "Sheet"],
-      ] as const) {
-        const preview = await open(route, title);
-        await preview.getByRole("button").first().click();
-        const overlay = page.locator('[data-slot$="-overlay"]');
-        await overlay.waitFor();
+    for (const [route, title] of [
+      ["inputs/dialog", "Dialog"],
+      ["inputs/sheet", "Sheet"],
+    ] as const) {
+      const preview = await open(route, title);
+      await preview.getByRole("button").first().click();
+      const overlay = page.locator('[data-slot$="-overlay"]');
+      await overlay.waitFor();
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
         expect(await style(overlay, "background-color", "backdrop-filter"), `${scheme} ${title}`).toEqual([
           await themeColor(page, "--scrim"),
           "none",

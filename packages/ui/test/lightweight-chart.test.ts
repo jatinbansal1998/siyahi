@@ -74,12 +74,16 @@ describe("visibleRangeChange", () => {
 
   it("caches parsed ISO date strings in timeSeconds across repeated pan/zoom calls", () => {
     const spy = vi.spyOn(Date, "parse");
-    expect(timeSeconds("2026-07-19")).toBe(Date.UTC(2026, 6, 19) / 1000);
-    const firstCalls = spy.mock.calls.length;
-    for (let i = 0; i < 50; i += 1) {
+    try {
       expect(timeSeconds("2026-07-19")).toBe(Date.UTC(2026, 6, 19) / 1000);
+      const firstCalls = spy.mock.calls.length;
+      expect(firstCalls).toBe(1);
+      for (let i = 0; i < 50; i += 1) {
+        expect(timeSeconds("2026-07-19")).toBe(Date.UTC(2026, 6, 19) / 1000);
+      }
+      expect(spy.mock.calls.length).toBe(firstCalls);
+    } finally {
+      spy.mockRestore();
     }
-    expect(spy.mock.calls.length).toBe(firstCalls);
-    spy.mockRestore();
   });
 });

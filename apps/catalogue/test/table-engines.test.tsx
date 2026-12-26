@@ -40,7 +40,7 @@ async function darkestAt(page: Page, at: { x: number; y: number }[]): Promise<nu
   );
 }
 
-describe.each(["chromium", "webkit"] as const)("a data table in %s", { timeout: 60_000 }, (engine) => {
+describe.concurrent.each(["chromium", "webkit"] as const)("a data table in %s", { timeout: 60_000 }, (engine) => {
   let catalogue: Catalogue;
 
   beforeAll(async () => {
