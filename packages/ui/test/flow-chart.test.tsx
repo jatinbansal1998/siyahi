@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { FlowChartCard } from "../src/components/siyahi/flow-chart";
 import { flowLayout } from "../src/lib/flow";
-import { mount } from "./render";
+import { mount, stubResizeObserver } from "./render";
 
 const items = [
   { from: "Kite", to: "Equity", value: 200 },
@@ -11,16 +11,6 @@ const items = [
   { from: "Kite", to: "Funds", value: 100 },
   { from: "Kite", to: "Funds", value: 150 },
 ];
-
-// happy-dom never measures, so every observed box reports 600px wide.
-class FixedWidth {
-  constructor(private readonly callback: ResizeObserverCallback) {}
-  observe(): void {
-    this.callback([{ contentRect: { width: 600 } } as ResizeObserverEntry], this as unknown as ResizeObserver);
-  }
-  unobserve(): void {}
-  disconnect(): void {}
-}
 
 describe("flowLayout", () => {
   it("puts the largest first, adds up repeated rows, and draws both columns on one scale", () => {
@@ -73,9 +63,12 @@ const chart = () => (
 );
 
 describe("FlowChartCard", () => {
-  beforeEach(() => vi.stubGlobal("ResizeObserver", FixedWidth));
+  let restoreResizeObserver: (() => void) | undefined;
+  beforeEach(() => {
+    restoreResizeObserver = stubResizeObserver(600);
+  });
   afterEach(() => {
-    vi.unstubAllGlobals();
+    restoreResizeObserver?.();
   });
 
   it("writes a picked band's or name's amount and share, and the total again once it is let go", async () => {

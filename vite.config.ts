@@ -85,23 +85,14 @@ export default defineConfig({
         rules: { "siyahi/no-restyle": "off", "siyahi/optional-accepts-undefined": "error" },
       },
       {
-        // Existing component and browser-harness tests that use Vitest's `vi` for
-        // happy-dom stubs (ResizeObserver, clipboard, timers), Intl/console spies,
-        // or Playwright fault injection. New tests stay under `noMocking`.
+        // Existing tests that use Vitest's `vi` for fake timers / clipboard stubs,
+        // Intl/Date cache spies, or Playwright fault injection. New tests stay under `noMocking`.
         files: [
-          "apps/catalogue/test/app-sidebar.test.tsx",
           "apps/catalogue/test/catalogue.test.tsx",
           "packages/ui/test/copy-button.test.tsx",
-          "packages/ui/test/distribution-bar.test.tsx",
-          "packages/ui/test/floating-bar.test.tsx",
-          "packages/ui/test/flow-chart.test.tsx",
           "packages/ui/test/format.test.ts",
-          "packages/ui/test/legend-figure.test.tsx",
           "packages/ui/test/lightweight-chart.test.ts",
-          "packages/ui/test/metric-strip.test.tsx",
           "packages/ui/test/performance.test.tsx",
-          "packages/ui/test/period-stepper.test.tsx",
-          "packages/ui/test/treemap.test.tsx",
         ],
         rules: {
           "no-restricted-imports": "off",

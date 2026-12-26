@@ -2,7 +2,7 @@
 import { MetricStrip } from "../src/components/registry/dashboardcn/kpi-row-card";
 import { act, useState } from "react";
 import { mount, unmount } from "./render";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 const figures = () => [...document.querySelectorAll('[data-slot="metric-strip-item"]')];
 /** How many rows of the strip's grid each figure fills. */
@@ -84,19 +84,19 @@ describe("MetricStrip as a picker", () => {
   });
 
   it("will not pick a disabled figure, and fades it", async () => {
-    const onSelect = vi.fn<(label: string) => void>();
+    const selected: string[] = [];
     await mount(
       <MetricStrip
         items={[
           { label: "Equity", value: 164 },
           { label: "Gold bonds", value: 0, disabled: true },
         ]}
-        onSelect={onSelect}
+        onSelect={(label) => selected.push(label)}
       />,
     );
     await act(async () => button("Gold bonds")?.click());
     await act(async () => button("Equity")?.click());
-    expect(onSelect.mock.calls).toEqual([["Equity"]]);
+    expect(selected).toEqual(["Equity"]);
     expect(button("Gold bonds")?.disabled).toBe(true);
     const faded = figures().filter((figure) => figure.classList.contains("opacity-60"));
     expect(faded.map((figure) => figure.querySelector("button")?.getAttribute("aria-label"))).toEqual(["Gold bonds"]);

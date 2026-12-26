@@ -59,6 +59,7 @@ jobs:
           start "Unused code (knip:check)" vp run knip:check
           start "Generated files (generate:check)" vp run generate:check
           start "Docs link check (check-doc-links)" node .github/scripts/check-doc-links.mjs
+          start "Version & container sync (check-repo-sync)" node .github/scripts/check-repo-sync.mjs
 
           failed=0
           for i in "${!pids[@]}"; do

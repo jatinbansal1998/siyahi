@@ -209,10 +209,60 @@ describe("siyahi lint rules", () => {
     ).toEqual([]);
   });
 
+  it("reports backdrop-blur classes and allows backdrop-blur-none", () => {
+    const bad = [
+      "backdrop-blur",
+      "backdrop-blur-xs",
+      "backdrop-blur-sm",
+      "backdrop-blur-md",
+      "backdrop-blur-[8px]",
+      "md:backdrop-blur-lg",
+      "!backdrop-blur-sm",
+      "backdrop-blur-md!",
+    ];
+    const source = [IMPORT, ...bad.map((cls, i) => `export const B${i} = () => <div className="p-2 ${cls}" />;`)].join(
+      "\n",
+    );
+    const diagnostics = lintDiagnostics(source, {
+      categories: { correctness: "off" },
+      jsPlugins: [path.join(tools, "lint/index.mjs")],
+      rules: { "siyahi/no-backdrop-blur": "error" },
+    });
+    expect(diagnostics.map((d) => d.code)).toEqual(bad.map(() => "siyahi(no-backdrop-blur)"));
+    expect(recommended["siyahi/no-backdrop-blur"]).toBe("error");
+    expect(
+      lint(
+        `${IMPORT}export const A = () => <div className="backdrop-blur-none md:backdrop-blur-none" />;`,
+        {},
+        { "siyahi/no-backdrop-blur": "error" },
+      ),
+    ).toEqual([]);
+  });
+
+  it("reports direct Intl.NumberFormat and .toLocaleString() in Siyahi pages", () => {
+    const ruleOnly = { "siyahi/no-manual-number-format": "error" };
+    expect(
+      lint(
+        `${IMPORT}export const a = new Intl.NumberFormat("en-IN").format(1);\nexport const b = Intl.NumberFormat("en-IN").format(2);\nexport const c = (1234).toLocaleString("en-IN");\nexport const d = new Date()["toLocaleString"]("en-IN");`,
+        {},
+        ruleOnly,
+      ),
+    ).toEqual([
+      "no-manual-number-format",
+      "no-manual-number-format",
+      "no-manual-number-format",
+      "no-manual-number-format",
+    ]);
+    expect(recommended["siyahi/no-manual-number-format"]).toBe("error");
+    expect(
+      lint(`${IMPORT}export const ok = (f: { money: (n: number) => string }) => f.money(10);`, {}, ruleOnly),
+    ).toEqual([]);
+  });
+
   it("leaves files that do not import @siyahi/ui alone", () => {
     expect(
       lint(
-        `export const c = "#1a2b3c";\nexport const A = () => <div className="dark:bg-black text-[13px] border-l-4" />;`,
+        `export const c = "#1a2b3c";\nexport const n = (1).toLocaleString();\nexport const A = () => <div className="dark:bg-black text-[13px] border-l-4 backdrop-blur-sm" />;`,
       ),
     ).toEqual([]);
   });

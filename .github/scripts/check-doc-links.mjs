@@ -8,8 +8,18 @@ import process from "node:process";
 const EXTERNAL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 const MARKDOWN_LINK = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)/g;
 
+const DEFAULT_DOCS = [
+  "README.md",
+  "AGENTS.md",
+  "CONTRIBUTING.md",
+  "DESIGN.md",
+  "packages/tools/README.md",
+  "skills/siyahi/SKILL.md",
+  ".agents/skills/release/SKILL.md",
+];
+
 const files = process.argv.slice(2);
-const targets = files.length > 0 ? files : ["README.md", "AGENTS.md"];
+const targets = files.length > 0 ? files : DEFAULT_DOCS;
 
 /** @type {string[]} */
 const failures = [];

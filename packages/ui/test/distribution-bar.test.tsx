@@ -2,8 +2,8 @@
 import { DistributionBar, type DistributionSegment } from "../src/components/registry/dashboardcn/distribution-bar";
 import { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { mount } from "./render";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { captureConsoleErrors, mount } from "./render";
+import { describe, expect, it } from "vite-plus/test";
 
 const segments = () => [...document.querySelectorAll<HTMLElement>('[data-slot="distribution-segment"]')];
 const placed = () => segments().map((s) => [s.style.left, s.style.width]);
@@ -104,7 +104,10 @@ describe("DistributionBar", () => {
   });
 
   it("fades every segment but the highlighted one, and reports the segment under the pointer", async () => {
-    const onHover = vi.fn<(segment: DistributionSegment | null) => void>();
+    const hovered: (string | null)[] = [];
+    const onHover = (segment: DistributionSegment | null) => {
+      hovered.push(segment?.key ?? null);
+    };
     await mount(
       <DistributionBar
         showLegend={false}
@@ -127,7 +130,7 @@ describe("DistributionBar", () => {
         new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }),
       );
     });
-    expect(onHover.mock.calls.map(([s]) => s?.key ?? null)).toEqual(["itc-dhan", null]);
+    expect(hovered).toEqual(["itc-dhan", null]);
   });
 
   it("fits a negative segment on the bar when no min is given, instead of clipping it off the left", async () => {
@@ -148,24 +151,24 @@ describe("DistributionBar", () => {
   });
 
   it("draws two markers at one value, and none outside the scale", async () => {
-    const error = vi.spyOn(console, "error");
-    await mount(
-      <DistributionBar
-        max={10}
-        showLegend={false}
-        markers={[
-          { at: 8, label: "High" },
-          { at: 8, label: "Max" },
-          { at: 14, label: "Past the end" },
-        ]}
-        segments={[{ name: "Used", value: 5 }]}
-      />,
-    );
-    const lines = [...document.querySelectorAll<HTMLElement>('[data-slot="distribution-marker"]')];
-    expect(lines.map((line) => line.style.left)).toEqual(["80%", "80%"]);
-    expect(document.body.textContent).not.toContain("Past the end");
-    expect(error).not.toHaveBeenCalled();
-    error.mockRestore();
+    await captureConsoleErrors(async (errors) => {
+      await mount(
+        <DistributionBar
+          max={10}
+          showLegend={false}
+          markers={[
+            { at: 8, label: "High" },
+            { at: 8, label: "Max" },
+            { at: 14, label: "Past the end" },
+          ]}
+          segments={[{ name: "Used", value: 5 }]}
+        />,
+      );
+      const lines = [...document.querySelectorAll<HTMLElement>('[data-slot="distribution-marker"]')];
+      expect(lines.map((line) => line.style.left)).toEqual(["80%", "80%"]);
+      expect(document.body.textContent).not.toContain("Past the end");
+      expect(errors).toEqual([]);
+    });
   });
 
   it("takes the page's aria-label for the bar, when given one", async () => {

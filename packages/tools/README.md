@@ -12,16 +12,18 @@ that import `@siyahi/ui`.
 npm install --save-dev @siyahi/tools@next oxlint
 ```
 
-| Rule                          | Rejects                                                                                                                                                           |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `siyahi/no-color-literal`     | hex, `rgb()`, `hsl()`, `oklch()` and other colour literals in strings                                                                                             |
-| `siyahi/no-scheme-variant`    | `dark:` and `light:` Tailwind variants                                                                                                                            |
-| `siyahi/no-numeric-font-size` | `fontSize: 13`, `fontSize="12px"`                                                                                                                                 |
-| `siyahi/no-accent-border`     | thick one-sided accent stripes (`border-l-2/4/8`, `border-r-*`, `border-s-*`, `border-e-*`, `border-l-[...]`); 1px dividers (`border-l`, `border-r`) stay allowed |
-| `siyahi/no-chart-theme-map`   | a chart config `theme: { light, dark }` map; shadcn's chart applies the dark half only under a `.dark` class                                                      |
-| `siyahi/no-raw-colors`        | Tailwind palette colours such as `bg-pink-500` ([@shadcn/lint](https://github.com/shadcn-ui/lint))                                                                |
-| `siyahi/no-arbitrary-values`  | arbitrary values such as `text-[13px]`, `w-[37px]`, `bg-[#fff]` ([@shadcn/lint](https://github.com/shadcn-ui/lint))                                               |
-| `siyahi/no-restyle`           | classes that change a component's spacing, colour, shape or type, such as `<CardContent className="gap-4">` ([@shadcn/lint](https://github.com/shadcn-ui/lint))   |
+| Rule                             | Rejects                                                                                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `siyahi/no-color-literal`        | hex, `rgb()`, `hsl()`, `oklch()` and other colour literals in strings                                                                                             |
+| `siyahi/no-scheme-variant`       | `dark:` and `light:` Tailwind variants                                                                                                                            |
+| `siyahi/no-numeric-font-size`    | `fontSize: 13`, `fontSize="12px"`                                                                                                                                 |
+| `siyahi/no-accent-border`        | thick one-sided accent stripes (`border-l-2/4/8`, `border-r-*`, `border-s-*`, `border-e-*`, `border-l-[...]`); 1px dividers (`border-l`, `border-r`) stay allowed |
+| `siyahi/no-backdrop-blur`        | `backdrop-blur` classes (`backdrop-blur-none` stays allowed); floating surfaces stay flat and solid without glass blur                                            |
+| `siyahi/no-manual-number-format` | direct `Intl.NumberFormat` or `.toLocaleString()` calls; use `useFormat()` or `Delta` instead                                                                     |
+| `siyahi/no-chart-theme-map`      | a chart config `theme: { light, dark }` map; shadcn's chart applies the dark half only under a `.dark` class                                                      |
+| `siyahi/no-raw-colors`           | Tailwind palette colours such as `bg-pink-500` ([@shadcn/lint](https://github.com/shadcn-ui/lint))                                                                |
+| `siyahi/no-arbitrary-values`     | arbitrary values such as `text-[13px]`, `w-[37px]`, `bg-[#fff]` ([@shadcn/lint](https://github.com/shadcn-ui/lint))                                               |
+| `siyahi/no-restyle`              | classes that change a component's spacing, colour, shape or type, such as `<CardContent className="gap-4">` ([@shadcn/lint](https://github.com/shadcn-ui/lint))   |
 
 ```json
 {
@@ -38,6 +40,8 @@ npm install --save-dev @siyahi/tools@next oxlint
     "siyahi/no-scheme-variant": "error",
     "siyahi/no-numeric-font-size": "error",
     "siyahi/no-accent-border": "error",
+    "siyahi/no-backdrop-blur": "error",
+    "siyahi/no-manual-number-format": "error",
     "siyahi/no-chart-theme-map": "error",
     "siyahi/no-raw-colors": "error",
     "siyahi/no-arbitrary-values": "error",
