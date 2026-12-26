@@ -11,6 +11,7 @@ function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.N
   const key = `${locale}|${options.style ?? ""}|${options.currency ?? ""}|${options.notation ?? ""}|${options.minimumFractionDigits ?? ""}|${options.maximumFractionDigits ?? ""}`;
   let formatter = numbers.get(key);
   if (!formatter) {
+    // oxlint-disable-next-line siyahi/no-manual-number-format -- format.ts implements useFormat()
     formatter = new Intl.NumberFormat(locale, options);
     numbers.set(key, formatter);
   }

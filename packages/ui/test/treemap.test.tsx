@@ -1,24 +1,17 @@
 // @vitest-environment happy-dom
 import { Treemap, TreemapLegend, type TreemapItem, type TreemapProps } from "../src/components/siyahi/treemap";
 import { act, useState } from "react";
-import { mount, unmount } from "./render";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { captureConsoleErrors, mount, stubResizeObserver, unmount } from "./render";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 // happy-dom never measures, so every observed box reports 600px wide.
-class FixedWidth {
-  constructor(private readonly callback: ResizeObserverCallback) {}
-  observe(): void {
-    this.callback([{ contentRect: { width: 600 } } as ResizeObserverEntry], this as unknown as ResizeObserver);
-  }
-  unobserve(): void {}
-  disconnect(): void {}
-}
-
-beforeEach(() => vi.stubGlobal("ResizeObserver", FixedWidth));
+let restoreResizeObserver: (() => void) | undefined;
+beforeEach(() => {
+  restoreResizeObserver = stubResizeObserver(600);
+});
 
 afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+  restoreResizeObserver?.();
 });
 
 async function render<T extends TreemapItem>(props: TreemapProps<T>): Promise<void> {
@@ -63,20 +56,20 @@ describe("Treemap", () => {
       { name: "INFY", weight: 300, change: 0.01 },
       { name: "TCS", weight: 200, change: -0.01 },
     ];
-    const onSelect = vi.fn<(item: TreemapItem | null) => void>();
-    await render({ height: 300, items, onSelect });
+    const selected: (TreemapItem | null)[] = [];
+    await render({ height: 300, items, onSelect: (item) => selected.push(item) });
     const [first, second] = tiles();
     expect(first?.getAttribute("role")).toBe("button");
     expect(first?.getAttribute("tabindex")).toBe("0");
     expect(second?.getAttribute("tabindex")).toBe("-1");
     await act(async () => first?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
-    expect(onSelect).toHaveBeenLastCalledWith(items[0]);
+    expect(selected.at(-1)).toBe(items[0]);
     await act(async () => first?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
     expect(second?.getAttribute("tabindex")).toBe("0");
     await act(async () => second?.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })));
-    expect(onSelect).toHaveBeenLastCalledWith(items[1]);
+    expect(selected.at(-1)).toBe(items[1]);
     await act(async () => second?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    expect(onSelect).toHaveBeenLastCalledWith(null);
+    expect(selected.at(-1)).toBeNull();
   });
 
   it("draws each group's name above its own tiles", async () => {
@@ -176,16 +169,17 @@ describe("Treemap", () => {
   });
 
   it("keys tiles by key, so one name at two brokers draws two tiles", async () => {
-    const error = vi.spyOn(console, "error");
-    await render({
-      height: 300,
-      items: [
-        { name: "INFY", key: "INFY-kite", weight: 300, change: 0.02 },
-        { name: "INFY", key: "INFY-dhan", weight: 200, change: -0.01 },
-      ],
+    await captureConsoleErrors(async (errors) => {
+      await render({
+        height: 300,
+        items: [
+          { name: "INFY", key: "INFY-kite", weight: 300, change: 0.02 },
+          { name: "INFY", key: "INFY-dhan", weight: 200, change: -0.01 },
+        ],
+      });
+      expect(tiles()).toHaveLength(2);
+      expect(errors).toEqual([]);
     });
-    expect(tiles()).toHaveLength(2);
-    expect(error).not.toHaveBeenCalled();
   });
 
   it("marks an unknown change with — on a muted tile", async () => {
@@ -234,33 +228,37 @@ describe("Treemap", () => {
   });
 
   it("reports each tile the pointer moves onto, then null on a group's name and off the map", async () => {
-    const onHover = vi.fn<(item: TreemapItem | null) => void>();
+    const hovered: (TreemapItem | null)[] = [];
     const items = [
       { name: "INFY", key: "INFY-kite", group: "IT", weight: 300, change: 0.01 },
       { name: "INFY", key: "INFY-dhan", group: "IT", weight: 200, change: -0.01 },
     ];
-    await render({ height: 300, items, onHover });
+    await render({ height: 300, items, onHover: (item) => hovered.push(item) });
     const [kite, dhan] = tiles().map((t) => t.querySelector("rect"));
     const label = document.querySelector('[data-slot="treemap-group"] rect');
     await move(undefined, kite);
     await move(kite, dhan);
     await move(dhan, label);
     await move(label, undefined);
-    expect(onHover.mock.calls.map(([item]) => item?.key ?? null)).toEqual(["INFY-kite", "INFY-dhan", null, null]);
-    expect(onHover.mock.calls[1]?.[0]).toBe(items[1]);
+    expect(hovered.map((item) => item?.key ?? null)).toEqual(["INFY-kite", "INFY-dhan", null, null]);
+    expect(hovered[1]).toBe(items[1]);
   });
 
   it("reports no hover for a finger, so a page's hover card does not open where it landed", async () => {
-    const onHover = vi.fn<(item: TreemapItem | null) => void>();
-    await render({ height: 300, items: [{ name: "INFY", group: "IT", weight: 300, change: 0.01 }], onHover });
+    const hovered: (TreemapItem | null)[] = [];
+    await render({
+      height: 300,
+      items: [{ name: "INFY", group: "IT", weight: 300, change: 0.01 }],
+      onHover: (item) => hovered.push(item),
+    });
     const infy = tiles()[0]?.querySelector("rect");
     await move(undefined, infy, "touch");
     await move(infy, undefined, "touch");
-    expect(onHover).not.toHaveBeenCalled();
+    expect(hovered).toEqual([]);
   });
 
   it("selects a tapped tile with a ring, and clears on a second tap or a tap anywhere else", async () => {
-    const onSelect = vi.fn<(item: TreemapItem | null) => void>();
+    const picks: (TreemapItem | null)[] = [];
     const items = [
       { name: "INFY", group: "IT", weight: 300, change: 0.01 },
       { name: "TCS", group: "IT", weight: 200, change: -0.01 },
@@ -269,7 +267,7 @@ describe("Treemap", () => {
     function Page() {
       const [selected, setSelected] = useState<TreemapItem | null>(null);
       const select = (item: TreemapItem | null) => {
-        onSelect(item);
+        picks.push(item);
         setSelected(item);
       };
       return <Treemap height={300} items={items} selected={selected} onSelect={select} />;
@@ -287,15 +285,7 @@ describe("Treemap", () => {
     await tap(tile("INFY")?.querySelector("rect"));
     await tap(document.body);
     expect(ringed()).toEqual([]);
-    expect(onSelect.mock.calls.map(([item]) => item?.name ?? null)).toEqual([
-      "INFY",
-      "TCS",
-      null,
-      "INFY",
-      null,
-      "INFY",
-      null,
-    ]);
+    expect(picks.map((item) => item?.name ?? null)).toEqual(["INFY", "TCS", null, "INFY", null, "INFY", null]);
   });
 });
 

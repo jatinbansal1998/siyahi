@@ -114,6 +114,68 @@ const noNumericFontSize = {
   },
 };
 
+const BACKDROP_BLUR = /(?:^|[\s:])(!?backdrop-blur(?:-(?!none(?=$|\s|!))[\w[\]./%-]+)?!?)(?=$|\s)/;
+
+/** @type {Rule} */
+const noBackdropBlur = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Disallow backdrop-blur classes; floating surfaces stay flat and solid without glass blur.",
+    },
+  },
+  create: (/** @type {Context} */ context) =>
+    eachString((node, text) => {
+      const m = BACKDROP_BLUR.exec(text);
+      if (m) {
+        context.report({
+          node,
+          message: `"${m[1]}" backdrop blur. Floating surfaces lie flat with a solid fill, hairline border, and --scrim behind dialogs rather than glass blur.`,
+        });
+      }
+    }),
+};
+
+/** @param {{ callee?: { type?: string, object?: { type?: string, name?: string }, property?: { type?: string, name?: string, value?: unknown }, computed?: boolean } }} node */
+function isIntlNumberFormat(node) {
+  const callee = node.callee;
+  if (callee?.type !== "MemberExpression") return false;
+  const obj = callee.object?.type === "Identifier" ? callee.object.name : "";
+  const prop = callee.computed ? callee.property?.value : callee.property?.name;
+  return obj === "Intl" && prop === "NumberFormat";
+}
+
+/** @type {Rule} */
+const noManualNumberFormat = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Disallow direct Intl.NumberFormat and .toLocaleString() in Siyahi pages; use useFormat() or Delta.",
+    },
+  },
+  create: (/** @type {Context} */ context) => {
+    const message =
+      "Manual locale formatting. Use useFormat() (count, number, money, moneyCompact, fixed, pct, dateTime) or Delta so Indian grouping, minus signs and locale stay consistent.";
+    return {
+      /** @param {any} node */
+      NewExpression(node) {
+        if (isIntlNumberFormat(node)) context.report({ node, message });
+      },
+      /** @param {any} node */
+      CallExpression(node) {
+        if (isIntlNumberFormat(node)) {
+          context.report({ node, message });
+          return;
+        }
+        const callee = node.callee;
+        if (callee?.type !== "MemberExpression") return;
+        const prop = callee.computed ? callee.property?.value : callee.property?.name;
+        if (prop === "toLocaleString") context.report({ node, message });
+      },
+    };
+  },
+};
+
 const ACCENT_BORDER = /(?:^|[\s:])(!?border-[lrse]-(?:[2-9]\d*|1\d+|\[[^\s\]]+\])!?)(?=$|\s)/;
 
 /** @type {Rule} */
@@ -263,6 +325,8 @@ const pageRules = {
   "no-scheme-variant": scoped(noSchemeVariant),
   "no-numeric-font-size": scoped(noNumericFontSize),
   "no-accent-border": scoped(noAccentBorder),
+  "no-backdrop-blur": scoped(noBackdropBlur),
+  "no-manual-number-format": scoped(noManualNumberFormat),
   "no-chart-theme-map": scoped(noChartThemeMap),
   "no-raw-colors": scoped(shadcn.rules["no-raw-colors"]),
   "no-arbitrary-values": scoped(shadcn.rules["no-arbitrary-values"]),

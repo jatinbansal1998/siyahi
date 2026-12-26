@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { FloatingBar, FloatingBarRow } from "../src/components/siyahi/floating-bar";
 import { ToggleGroup, ToggleGroupItem } from "../src/components/ui/toggle-group";
 import { mount } from "./render";
@@ -39,10 +39,10 @@ describe("FloatingBar", () => {
   });
 
   it("keeps one roving tab stop across a ToggleGroup and notifies changes on click", async () => {
-    const onChange = vi.fn();
+    const changes: string[] = [];
     await mount(
       <FloatingBar aria-label="Timeframe" label="Nifty 50">
-        <ToggleGroup value={["1M"]} onValueChange={([next]) => next && onChange(next)} size="sm" spacing={0}>
+        <ToggleGroup value={["1M"]} onValueChange={([next]) => next && changes.push(next)} size="sm" spacing={0}>
           <ToggleGroupItem value="1D">1D</ToggleGroupItem>
           <ToggleGroupItem value="1M">1M</ToggleGroupItem>
           <ToggleGroupItem value="1Y">1Y</ToggleGroupItem>
@@ -56,7 +56,7 @@ describe("FloatingBar", () => {
     await act(async () => {
       buttons[2]!.click();
     });
-    expect(onChange).toHaveBeenCalledWith("1Y");
+    expect(changes).toEqual(["1Y"]);
   });
 
   it("floats at the foot by default and docks across the head with placement top", async () => {

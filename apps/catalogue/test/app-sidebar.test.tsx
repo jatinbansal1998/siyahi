@@ -3,7 +3,7 @@ import { AppSidebar, SidebarProvider, SidebarTrigger, type AppSidebarNavGroup } 
 import type { DetachedWindowAPI } from "happy-dom";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { ChartAreaIcon } from "lucide-react";
 import AppSidebarExample from "../src/examples/app-sidebar";
 import AppSidebarGroupsExample from "../src/examples/app-sidebar-groups";
@@ -65,14 +65,18 @@ const groupActive = () => document.querySelector('[data-slot="collapsible-trigge
 describe("AppSidebar with flat items", () => {
   it("updates active navigation groups without changing an uncontrolled default", async () => {
     await render(shell(groupedNav(false)));
-    const error = vi.spyOn(console, "error");
+    const originalError = console.error;
+    const errors: unknown[][] = [];
+    console.error = (...args: unknown[]) => {
+      errors.push(args);
+    };
     try {
       await act(async () => roots.at(-1)?.render(shell(groupedNav(true))));
       const trigger = document.querySelector('[data-slot="collapsible-trigger"]');
       expect(trigger?.getAttribute("aria-expanded")).toBe("true");
-      expect(error.mock.calls.some(([message]) => String(message).includes("default open state"))).toBe(false);
+      expect(errors.some(([message]) => String(message).includes("default open state"))).toBe(false);
     } finally {
-      error.mockRestore();
+      console.error = originalError;
     }
   });
 
@@ -102,7 +106,10 @@ describe("AppSidebar with flat items", () => {
   });
 
   it("spreads an item's linkProps onto its anchor, handlers included", async () => {
-    const prefetch = vi.fn();
+    let prefetchCalls = 0;
+    const prefetch = () => {
+      prefetchCalls += 1;
+    };
     await render(
       shell([
         {
@@ -116,7 +123,7 @@ describe("AppSidebar with flat items", () => {
     const anchor = document.querySelector('a[href="#/data"]');
     expect(anchor?.getAttribute("target")).toBe("_blank");
     await act(async () => anchor?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
-    expect(prefetch).toHaveBeenCalledOnce();
+    expect(prefetchCalls).toBe(1);
   });
 
   it("closes the phone drawer when a flat link is followed", async () => {
