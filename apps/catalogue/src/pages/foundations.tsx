@@ -32,9 +32,9 @@ const CHART = [
 const TYPE = [
   { name: "text-xs", className: "text-xs", note: "12px: ticks, captions" },
   { name: "text-sm", className: "text-sm", note: "14px: body, the base-nova default" },
-  { name: "text-base", className: "text-base", note: "16px: card titles" },
-  { name: "text-xl", className: "text-xl", note: "20px: section headings" },
-  { name: "text-3xl", className: "text-3xl", note: "30px: page title, stat values" },
+  { name: "text-base", className: "text-base", note: "16px (card titles are 17px)" },
+  { name: "text-xl", className: "text-xl", note: "20px (section headings are 22px)" },
+  { name: "text-3xl", className: "text-3xl", note: "30px: page title (stat values scale 20–24px, lead up to 40px)" },
 ];
 const SPACING = [
   { name: "1", bar: "w-1", px: 4 },
@@ -181,7 +181,7 @@ export const foundations: Page = {
     {
       id: "type",
       title: "Type",
-      lead: "JetBrains Mono for the page, drawn at 92.3% so a table fits its columns; Geist for sentences.",
+      lead: "San Francisco on Apple devices and Geist elsewhere for the page; JetBrains Mono, drawn at 92.3%, for code, small capital labels and price-chart axes.",
       rules: ["Figures are tabular everywhere, so columns of numbers line up."],
       body: (
         <div className="flex flex-col gap-3">
@@ -226,7 +226,7 @@ export const foundations: Page = {
       lead: "How a data block sits on the page: open, with no box.",
       imports: ["PanelGrid"],
       rules: [
-        "A card drops its fill, ring and padding, so a block's content sits level with the page's text and space parts it from the next: 16px across and 12px down in a PanelGrid. No box cuts off against the page and no rule parts the blocks.",
+        "A card drops its fill, ring and padding, so a block's content sits level with the page's text and space parts it from the next: 24px across and 32px down in a PanelGrid. No box cuts off against the page and no rule parts the blocks.",
         "What a block's marks mix into, a forecast's halo, a bar's tint or an exception's wash, is the page colour: --card is set to it.",
       ],
       examples: [

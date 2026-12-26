@@ -9,6 +9,7 @@
 //   siyahi-shots <url | page.tsx>... [--out shots] [--gutter 16] [--font "Geist"]
 //                [--chrome '[data-slot="sidebar"]'] [--wait-for h1]
 //                [--widths 1920,768,440,390] [--script probe.mjs] [--browser chromium]
+//                [--concurrency 2]
 //
 // --widths takes each width in both schemes, or in the one it names: 1440-light,390-dark.
 //
@@ -38,7 +39,8 @@
 // FloatingBar, PageToc and --chrome sit on their own overlay layer so page text
 // scrolling behind them does not count, while text inside the same layer is
 // still checked), no chart or table wider than its box without a fade at the
-// edge to say so, and --font as the loaded body font.
+// edge to say so, no stuck left edge fade at scrollLeft 0, no zero-dimension
+// SVG/canvas chart, and --font as the loaded body font.
 // Exempt from the gutter: content
 // inside a box that scrolls sideways, and anything inside --chrome, which by
 // default is only the shadcn sidebar, flush to the edge by design. The font

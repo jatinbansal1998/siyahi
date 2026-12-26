@@ -35,7 +35,7 @@ export interface SparklineProps extends React.ComponentProps<"div"> {
   curve?: "monotone" | "linear" | "step" | undefined
   /** The run's line; the last step is 2px. */
   strokeWidth?: number | undefined
-  /** Animate after hydration and when data changes. Respects reduced motion. */
+  /** Kept for compatibility; Sparkline renders directly as an SVG without animating. */
   animate?: boolean | undefined
   animationDuration?: number | undefined
 }

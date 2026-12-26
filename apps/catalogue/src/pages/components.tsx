@@ -74,7 +74,12 @@ const display: Entry[] = [
     lead: "A card holds data; prose sits on the page around it.",
     imports: ["Card", "CardHeader", "CardTitle", "CardDescription", "CardAction", "CardContent", "CardFooter"],
     props: [
-      { name: "size", type: '"default" | "sm"', default: '"default"', purpose: "Padding: 16px, or 12px for sm." },
+      {
+        name: "size",
+        type: '"default" | "sm"',
+        default: '"default"',
+        purpose: "Compact card: shrinks the card title from 17px to 14px.",
+      },
     ],
     rules: ["One level only: no card inside a card."],
     caption: "A quarter's revenue with its description, an action and a footer.",
@@ -256,7 +261,7 @@ const controls: Entry[] = [
   {
     id: "toggle-group",
     title: "Toggle group",
-    lead: "Range and mode toggles, top right of a chart's card.",
+    lead: "Range and mode toggles, in a chart card's action row.",
     imports: ["ToggleGroup", "ToggleGroupItem"],
     caption: "A range toggle with 1Y pressed.",
   },

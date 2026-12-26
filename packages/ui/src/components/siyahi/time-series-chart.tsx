@@ -275,7 +275,7 @@ export interface TimeSeriesChartProps {
    * Where the first pane's legend sits. "top", the default, is a strip of names above the plot. "side" is for a
    * crowded pane, six lines or more: a list beside the plot, one row a series in the page face, ordered by each
    * series' latest value so a grey line is found by its place. It takes the place of the pane's value tags, which
-   * would pile up on the axis, and drops under the plot where the chart is narrower than 640px.
+   * would pile up on the axis, and drops under the plot where the chart is narrower than 860px.
    */
   legend?: "top" | "side" | undefined;
   /**
@@ -348,6 +348,13 @@ const EMPTY_HIDDEN: ReadonlySet<string> = new Set();
 type Kind = keyof typeof SERIES | "stacked-bars" | "diverging-histogram";
 type Events = TimeSeriesChartProps["events"];
 type Dividers = TimeSeriesChartProps["dividers"];
+
+function paneLegendInsets(anyLeft: boolean, anyRight: boolean, axisLeft: number, axisRight: number) {
+  return {
+    left: anyLeft ? Math.max(56, axisLeft + 8) : 4,
+    right: anyRight ? Math.max(64, axisRight + 8) : 4,
+  };
+}
 
 // Pane 0's legend sits above the plot canvas in document flow, so it needs only a tiny top inset inside the canvas.
 // Lower panes keep a compact horizontal wrapping legend inside their top margin; measure each item's label + sample
@@ -815,10 +822,18 @@ class Drawing {
   private legendInsets() {
     const anyLeft = this.sides.some((pane) => pane.includes("left"));
     const anyRight = this.sides.some((pane) => pane.includes("right"));
-    return {
-      left: anyLeft ? Math.max(56, this.axisLeft + 8) : 4,
-      right: anyRight ? Math.max(64, this.axisRight + 8) : 4,
-    };
+    return paneLegendInsets(anyLeft, anyRight, this.axisLeft, this.axisRight);
+  }
+
+  private paneMargins(p: number, series: TimeSeriesChartSeries[], width: number, height: number) {
+    const hasBars = (left: boolean) =>
+      series.some(
+        ({ type, yAxis }) => (yAxis === "left") === left && (type === "histogram" || type === "stacked-bars"),
+      );
+    const insets = this.legendInsets();
+    const top =
+      p === 0 ? 0.08 : Math.min(0.45, paneLegendReserve(p, series, width, insets.left, insets.right) / height);
+    return { right: { top, bottom: hasBars(false) ? 0 : 0.1 }, left: { top, bottom: hasBars(true) ? 0 : 0.1 } };
   }
 
   private measureAxes() {
@@ -832,21 +847,14 @@ class Drawing {
     this.onAxisWidths({ left, right });
     if (this.panes.length > 1 && this.width > 0) {
       const heights = paneHeights(this.panes, this.width);
-      const insets = this.legendInsets();
       chartPanes.forEach((pane, p) => {
         if (p === 0) return;
         const height = heights[p];
         const series = this.panes[p]?.series;
         if (!height || !series) return;
-        const rightBars = series.some(
-          ({ type, yAxis }) => yAxis !== "left" && (type === "histogram" || type === "stacked-bars"),
-        );
-        const leftBars = series.some(
-          ({ type, yAxis }) => yAxis === "left" && (type === "histogram" || type === "stacked-bars"),
-        );
-        const top = Math.min(0.45, paneLegendReserve(p, series, this.width, insets.left, insets.right) / height);
-        pane.priceScale("right").applyOptions({ scaleMargins: { top, bottom: rightBars ? 0 : 0.1 } });
-        pane.priceScale("left").applyOptions({ scaleMargins: { top, bottom: leftBars ? 0 : 0.1 } });
+        const margins = this.paneMargins(p, series, this.width, height);
+        pane.priceScale("right").applyOptions({ scaleMargins: margins.right });
+        pane.priceScale("left").applyOptions({ scaleMargins: margins.left });
       });
     }
   }
@@ -968,27 +976,17 @@ class Drawing {
       const series = panes[p]?.series;
       if (!height || !series) return;
       pane.setStretchFactor(height);
-      // Volume and stacked bars stand on the pane's floor, as a bar's length is its value.
-      const rightBars = series.some(
-        ({ type, yAxis }) => yAxis !== "left" && (type === "histogram" || type === "stacked-bars"),
-      );
-      const leftBars = series.some(
-        ({ type, yAxis }) => yAxis === "left" && (type === "histogram" || type === "stacked-bars"),
-      );
-      // Pane 0's legend sits above the canvas so its series keep a light 8% top margin instead of losing height to labels.
-      const insets = this.legendInsets();
-      const top =
-        p === 0 ? 0.08 : Math.min(0.45, paneLegendReserve(p, series, width, insets.left, insets.right) / height);
+      const margins = this.paneMargins(p, series, width, height);
       pane.priceScale("right").applyOptions({
         visible: anyRight,
-        scaleMargins: { top, bottom: rightBars ? 0 : 0.1 },
+        scaleMargins: margins.right,
         mode: p === 0 && scale === "log" ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal,
       });
       pane.priceScale("left").applyOptions({
         visible: anyLeft,
         borderVisible: false,
         entireTextOnly: true,
-        scaleMargins: { top, bottom: leftBars ? 0 : 0.1 },
+        scaleMargins: margins.left,
         mode: PriceScaleMode.Normal,
       });
     });
@@ -1721,17 +1719,19 @@ export function TimeSeriesChart({
               <div ref={setPlot} className="absolute inset-0" />
               {panes.slice(1).map((pane, offset) => {
                 const p = offset + 1;
-                const anyLeft = panes.some(({ series }) => series.some(({ yAxis }) => yAxis === "left"));
-                const anyRight = panes.some(({ series }) => series.some(({ yAxis }) => yAxis !== "left"));
-                const leftInset = anyLeft ? Math.max(56, axisWidths.left + 8) : 4;
-                const rightInset = anyRight ? Math.max(64, axisWidths.right + 8) : 4;
+                const insets = paneLegendInsets(
+                  panes.some(({ series }) => series.some(({ yAxis }) => yAxis === "left")),
+                  panes.some(({ series }) => series.some(({ yAxis }) => yAxis !== "left")),
+                  axisWidths.left,
+                  axisWidths.right,
+                );
                 return (
                   <ul
                     // Panes are told apart by place: two may hold series of the same names.
                     key={p}
                     data-slot="time-series-chart-legend"
                     className="pointer-events-none absolute z-10 flex flex-wrap items-center gap-x-4 gap-y-0.5 font-sans"
-                    style={{ top: (tops[p] ?? 0) + LEGEND_GAP, left: leftInset, right: rightInset }}
+                    style={{ top: (tops[p] ?? 0) + LEGEND_GAP, left: insets.left, right: insets.right }}
                   >
                     {legendItems(pane, p)}
                   </ul>

@@ -191,10 +191,12 @@ gh run download <run-id> -n shots               # the Screenshots run's images
 ```
 
 The full suite and the catalogue screenshots run on GitHub's runners, which
-this public repository uses for free: CI splits the tests into three parallel
-parts, and the Screenshots workflow shoots every catalogue page and family page, 1920, 768, 440
-and 390 wide in light and dark, on any pull request touching `packages/ui`,
-`packages/tools`, `apps/catalogue` or `DESIGN.md`. To shoot one page or an
+this public repository uses for free: CI runs unit tests (`test-ui`), tool tests
+(`test-tools`) and parallel browser shards (`test-catalogue`), and the Screenshots
+workflow shoots every catalogue page and family page (Chromium at 1920, 768, 440
+and 390 wide in light and dark; WebKit at 1366-light and 390-dark) on any pull
+request touching `packages/ui`, `packages/tools`, `apps/catalogue`, `DESIGN.md`
+or `screenshots.yml`. To shoot one page or an
 interaction locally:
 
 ```sh

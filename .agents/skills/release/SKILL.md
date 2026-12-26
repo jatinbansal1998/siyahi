@@ -25,7 +25,9 @@ description: >
   the intended batch before releasing; a merge alone is not a release request.
 - On an explicit release request, dispatch `.github/workflows/publish.yml` on
   `main` once for the completed batch. The workflow rejects other branches and
-  runs the full checks before publishing both packages.
+  runs `check:static` before publishing both packages (skipping the repeat
+  Playwright install and browser suite when CI already passed on the exact commit
+  SHA; otherwise running full `vp run check`).
 - The workflow versions both packages `<base>-next.<N>` using
   `.github/scripts/next-version.mjs`: N is one past the highest `next.N` on npm
   or among `v*` tags. The version is not committed back; the repo keeps its base.
@@ -40,9 +42,9 @@ description: >
 
 1. Starting a new base version: set `"version"` to it in **both**
    `packages/ui/package.json` and `packages/tools/package.json` (they must
-   match or `next-version.mjs` fails). PR title starts with it: `0.1.8: …`.
-2. Add or extend the `## 0.1.x` section at the top of `CHANGELOG.md`
-   ("Published as `0.1.x-next.<n>` pre-releases."). Skip it when the PR changes
+   match or `next-version.mjs` fails). PR title starts with it: `0.2.0: …`.
+2. Add or extend the `## 0.2.0` section at the top of `CHANGELOG.md`
+   ("Published as `0.2.0-next.<n>` pre-releases."). Skip it when the PR changes
    only tests (`packages/*/test/**`, `apps/*/test/**`) or `.agents/**`: no
    consumer gets anything new.
 3. Run CONTRIBUTING.md "Before a pull request": `pnpm check:static` and the

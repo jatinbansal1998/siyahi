@@ -19,7 +19,7 @@
 // (lib/chart-marks), where the card is wide enough; quiet series (muted) draw
 // first, named in muted text; in the legend a grey name raises its line. A forecast stretch (forecastFrom) dashes each line
 // after it over a card-coloured halo, with a hollow end dot; today gets a
-// rule. Lines draw in over 1.3s on the first draw only (lib/chart-frame's
+// rule. Lines draw in over 0.35s on the first draw only (lib/chart-frame's
 // useDrawIn), so a resize or new data never leaves a line short of its end dot.
 // Charts ship only in shadcn's new-york-v4 style; nothing here is styled by it.
 // Siyahi edit: every optional prop also takes undefined (`?: T | undefined`), so a

@@ -804,7 +804,7 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
 }
 
 /*
- * A table reads at the page's 14px, with 32px column heads and cells 6px by 8px, so a row has room around its
+ * A table reads at the page's 14px, with 32px column heads and cells 8px by 10px, so a row has room around its
  * figures. Row hairlines stay; no stripes, no column rules.
  */
 [data-slot="table"] {
@@ -972,7 +972,7 @@ svg :is(rect, circle, path)[tabindex]:focus-visible,
 }
 
 /*
- * Pen-stroke motion: a chart's lines draw in left to right over 1.3s, and a
+ * Pen-stroke motion: a chart's lines draw in left to right over 0.35s, and a
  * stack's fills are revealed with them (Recharts' own animation, which reduced
  * motion turns off), on the chart's first draw only. Then the names at the line
  * ends fade in; a line's end dots fade in with it; bars, with no line to wait
@@ -1192,7 +1192,7 @@ div[data-slot="sidebar"]:not([data-side], [data-mobile]) {
 /*
  * Without a box or panel counter numbers, a block's heading needs its own anchor on the open page: a 1px hairline
  * above the header (12px over the title, matching PageSection's top-rule rhythm without reading as an underline) and
- * a 16px semibold, tight-tracked title in the foreground colour. Compact cards (`size="sm"`) keep their 14px size.
+ * a 17px semibold, tight-tracked title in the foreground colour. Compact cards (`size="sm"`) keep their 14px size.
  */
 [data-slot="card-header"] {
   border-top: 1px solid var(--border);

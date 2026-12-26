@@ -154,7 +154,6 @@ const SIZED_FILL = 0.45;
 const RING = 3;
 // The band above and below the data where the corner names sit: two lines of text-xs and the gaps around them.
 const NAME_BAND = 6 + 32 + 4;
-// The page face, in which Recharts measures a tick to drop the ones that would collide. With no width, a figure such as
 const AXIS_TITLE = "fill-muted-foreground text-xs";
 const keyOf = (point: ScatterPoint) => point.key ?? point.name;
 
@@ -888,8 +887,6 @@ function labelType(): LabelType {
   const size = textXs();
   return { size, measure: (text) => textWidth(text, { size, weight: 500 }) };
 }
-
-/** The leading points' names, placed from the axes' scales once the chart has laid them out. */
 
 /** Where the quadrants' split lines cross, in pixels, once the axes are laid out. */
 function useSplit(quadrants: ScatterQuadrants | undefined) {

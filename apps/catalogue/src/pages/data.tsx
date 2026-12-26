@@ -21,7 +21,7 @@ const LINE_MARKS_PROPS: PropRow[] = [
 const LINE_RULES = [
   "Each series is named at its line's end, in the text colour beside a square of its colour, in a gutter after the last point; ends that crowd are spread 14px apart with a short leader. They go in a legend below instead on a card under 400px wide (a phone), where they would take more than 30% of it or not fit its height, and where a line ends short of the right edge.",
   "The palette has five colours. Past five series, name the few the page is about in colour and give the rest var(--muted-foreground): they draw first, in grey, each still named at its end in muted text.",
-  "Lines draw in left to right over 1.3s on first draw, then the dots and names fade in; reduced motion shows them at once.",
+  "Lines draw in left to right over 0.35s on first draw, then the dots and names fade in; reduced motion shows them at once.",
   "A forecast's lines dash over a card-coloured halo, so the hatching never runs beside them; a stack keeps solid edges and no hatching.",
 ];
 
@@ -41,7 +41,12 @@ const SERIES_PROPS: PropRow[] = [
   },
   { name: "title", type: "ReactNode", purpose: "The card's title." },
   { name: "description", type: "ReactNode", default: "—", purpose: "A muted line under the title." },
-  { name: "action", type: "ReactNode", default: "—", purpose: "A range or mode toggle, top right of the card." },
+  {
+    name: "action",
+    type: "ReactNode",
+    default: "—",
+    purpose: "A range or mode toggle, in the card's action row below the heading (a lone badge stays top right).",
+  },
   {
     name: "height",
     type: "number",
@@ -215,10 +220,10 @@ export const data: Page = {
         RIGHT_AXIS,
       ],
       rules: [
-        "The card draws the axes, a solid hairline grid, mono ticks, and a tooltip with each series' formatted value at the hovered point.",
+        "The card draws the axes, a solid hairline grid, tabular ticks, and a tooltip with each series' formatted value at the hovered point.",
         "Overlapping areas have no fill: from three series on, fills bury each other. A stack fills each band with a flat tint, keeps solid edges through a forecast and names its series in a legend below.",
         ...LINE_RULES,
-        "A range toggle goes in action, top right.",
+        "A range toggle goes in action, below the heading.",
         VALUE_SCALE_RULE,
         "Stacked areas add up from zero, so their Log button is disabled.",
         "Ranked counts by category, with no order between the rows, are a BarList (Ranked list), not an area chart.",
@@ -290,7 +295,7 @@ export const data: Page = {
         'Series take --chart-1 to --chart-5 in order and never skip a slot: each reaches 3:1 against the card and its neighbours, and slots two apart share a lightness and differ by hue. Past five, fold the rest into "Other" in --muted-foreground.',
         "A gain and a loss take var(--positive) and var(--negative): give the series color and negativeColor, and each bar takes the one its sign calls for. Add negativeLabel to name both directions in the legend and tooltip without splitting one signed field into two columns.",
         "The value axis always includes zero, so a series of losses runs down from it.",
-        "Every bar is a half tint of its colour inside a 1px full-colour edge, square, so a thin stacked segment keeps its colour. Bars fade in rather than grow.",
+        "Every bar is a 70% tint (--bar-tint) of its colour inside a 1px full-colour edge, square, so a thin stacked segment keeps its colour. Bars fade in rather than grow.",
         "The page owns the pick: hold selected in its state and set it from onSelect.",
         'A trend over noisy bars is a line in lines, in its bars\' colour: the data brings the figures, such as a 3-month average, and the chart only draws them. A second measure with its own unit or scale (such as an index over stacked contracts) takes yAxis: "right" on the line and rightAxis on the card; its axis fits the line without forcing zero. A selection fades the bars, never the lines.',
       ],
@@ -349,7 +354,7 @@ export const data: Page = {
         ...LINE_RULES,
         "A zero line draws by itself whenever a value goes below zero.",
         VALUE_SCALE_RULE,
-        "A mode toggle sits top right; on a card narrower than about 430px it drops under the title and description, left-aligned, so a long label is never cut off.",
+        "A mode toggle goes in action, sitting left-aligned under the title and description so long titles and labels are never crushed.",
         "Ranked categories are a BarList, not a line chart.",
       ],
       examples: [
@@ -951,7 +956,7 @@ export const data: Page = {
           name: "Sparkline animate",
           type: "boolean",
           default: "true",
-          purpose: "Pass false in a table, so a sort does not redraw every row's line.",
+          purpose: "Kept for compatibility; Sparkline renders directly as an SVG without animating.",
         },
       ],
       rules: [
@@ -1280,7 +1285,7 @@ export const data: Page = {
           type: '"top" | "side"',
           default: '"top"',
           purpose:
-            '"side" lists the first pane\'s series beside the plot, one row each in the page face, ordered by latest value, in place of the name strip and the value tags; under the plot below 640px.',
+            '"side" lists the first pane\'s series beside the plot, one row each in the page face, ordered by latest value, in place of the name strip and the value tags; under the plot below 860px.',
         },
         {
           name: "toggleSeries",

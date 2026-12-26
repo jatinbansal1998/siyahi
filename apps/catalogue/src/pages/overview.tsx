@@ -39,12 +39,12 @@ const RULES = [
   "A panel holds data, prose sits on the page. Data blocks sit open on the page, with no box, no fill and no rule, parted by space. Corners are square (--radius is 0); the rest of each component is stock shadcn. One level of panel.",
   "A page opens on its masthead, PageHeader: eyebrow, title, one muted line, actions at the right, a hairline under it.",
   "Figures are a MetricStrip: label in small mono capitals, value, change and note, a sparkline under each, no box. Three headline figures or eight small ones, it is the same component. The page marks the figure or table row that needs a look with a tone; colour marks exceptions only.",
-  "Charts are AreaChartCard, BarChartCard or LineChartCard: chart tokens only; the card draws a solid hairline grid and the tooltip, names lines at their ends (a legend below on a phone or for bars), draws bars as tints inside full-colour edges; a range or mode toggle goes top right as its action. Height follows the width unless the page fixes it. Ranked categories are BarList.",
+  "Charts are AreaChartCard, BarChartCard or LineChartCard: chart tokens only; the card draws a solid hairline grid and the tooltip, names lines at their ends (a legend below on a phone or for bars), draws bars as tints inside full-colour edges; a range or mode toggle goes in action, sitting below the heading. Height follows the width unless the page fixes it. Ranked categories are BarList.",
   "Tables are the registry data table, inside a Card: compact rows, number columns right-aligned, a total row in the footer.",
   "Views switch with Tabs; secondary actions are outline buttons with an icon.",
   "Terminal amber is placed, not spread: links, the eyebrow, and the selected sidebar item. Three meaning colours, positive, negative and a yellow warning, carry gains, losses and caution. Buttons, badges and toggles stay black and white.",
   "Notices are StatusAlert in a tone: information, a warning, an error or a success, the whole card washed in its colour; states are StatusBadge. Never a single coloured edge on any box.",
-  "Sizes from the base-nova style, tables denser: open panels parted by space, table rows sized to their content. A terminal: JetBrains Mono, drawn narrow, for the page, tabular figures and small capital labels over data; Geist for sentences.",
+  "Sizes from the base-nova style, tables denser: open panels parted by space, table rows sized to their content. San Francisco on Apple devices and Geist elsewhere for the page and prose, with tabular figures; JetBrains Mono, drawn narrow, for code, small capital labels over data and price-chart axes.",
   "Indian grouping, compact rupees, IST with zone, signs beside colour, scheme follows the device, reduced motion honoured.",
   "On a phone: one tile per row, cards edge to edge with a 16px gutter, tables hide columns that do not fit, never their meta.compact ones, behind an All columns toggle, sidebar becomes a drawer.",
   "Words explain themselves: a title states the finding (or names the topic when the reader's choice changes the finding), a description says what the figures are and where they came from, a label is a short noun written in full, and an empty or failed block says what happened and what to do.",
@@ -91,6 +91,8 @@ const LINT = `npm install --save-dev @siyahi/tools@next oxlint
     "siyahi/no-scheme-variant": "error",
     "siyahi/no-numeric-font-size": "error",
     "siyahi/no-chart-theme-map": "error",
+    "siyahi/no-accent-border": "error",
+    "siyahi/no-restyle": "error",
     "siyahi/no-raw-colors": "error",
     "siyahi/no-arbitrary-values": "error"
   }
@@ -164,7 +166,7 @@ export const overview: Page = {
     {
       id: "lint",
       title: "Lint",
-      lead: "@siyahi/tools ships an oxlint plugin. Its rules run only in files that import @siyahi/ui, so older pages are left alone. They reject colour literals, Tailwind palette colours, arbitrary values, dark: and light: variants, numeric font sizes and per-scheme chart theme maps.",
+      lead: "@siyahi/tools ships an oxlint plugin. Its rules run only in files that import @siyahi/ui, so older pages are left alone. They reject colour literals, Tailwind palette colours, arbitrary values, dark: and light: variants, numeric font sizes, per-scheme chart theme maps, accent border stripes and component restyling.",
       body: <Code>{LINT}</Code>,
     },
     {

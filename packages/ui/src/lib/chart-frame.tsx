@@ -627,6 +627,44 @@ export function seriesRow<T>(
   };
 }
 
+/** Tooltip row for `stacked="percent"` charts: prints each stacked series' share with its raw figure in brackets. */
+export function percentSeriesRow<T extends object>(
+  percent: ReturnType<typeof normalizePercentStack<T>> | undefined,
+  series: ChartSeries<T>,
+  stackedSeries: ChartSeries<T>,
+  formatPct: (value: number) => string,
+  formatRaw: ((value: number) => string) | undefined,
+  defaultFormat: (value: number) => string,
+  lines: ChartSeries<T> = [],
+  rightFormat: (value: number) => string = defaultFormat,
+) {
+  if (!percent) return undefined;
+  const stackedKeys = new Set<string>(stackedSeries.map(({ key }) => key));
+  const fallback = seriesRow(series, formatRaw ?? defaultFormat, lines, rightFormat);
+  return (value: unknown, name: unknown, item: { dataKey?: unknown; payload?: unknown }) => {
+    const key = String(item.dataKey ?? "");
+    if (!stackedKeys.has(key)) return fallback(value, name, item);
+    const entry = series.find((s) => s.key === key);
+    const rawRow = item.payload ? percent.rawOf.get(item.payload as T) : undefined;
+    const raw = rawRow ? rawRow[key as keyof T] : undefined;
+    const share = value == null ? "—" : formatPct(Number(value));
+    const detail = formatRaw && typeof raw === "number" && Number.isFinite(raw) ? ` (${formatRaw(raw)})` : "";
+    const negative = Boolean(entry?.negativeColor) && value != null && Number(value) < 0;
+    const color = negative ? entry?.negativeColor : entry?.color;
+    const label = negative && entry?.negativeLabel ? entry.negativeLabel : entry?.label;
+    return (
+      <>
+        <span className="size-2.5 shrink-0 rounded-xs" style={{ backgroundColor: color }} />
+        <span className="text-muted-foreground">{label}</span>
+        <span className="ml-auto font-mono font-medium text-foreground tabular-nums">
+          {share}
+          {detail}
+        </span>
+      </>
+    );
+  };
+}
+
 interface TickProps {
   x?: number | string | undefined;
   y?: number | string | undefined;
@@ -643,7 +681,7 @@ const valueTickText =
   (value: number, ticks: readonly number[]): string =>
     formatter(value, ownUnit ? Math.abs(value) : Math.max(Math.abs(value), ...ticks.map((tick) => Math.abs(tick))));
 
-interface ValueTickProps {
+interface SvgTickProps {
   x?: number | string | undefined;
   y?: number | string | undefined;
   dx?: number | string | undefined;
@@ -654,6 +692,9 @@ interface ValueTickProps {
   className?: string | undefined;
   style?: CSSProperties | undefined;
   payload?: { value?: unknown } | undefined;
+}
+
+interface ValueTickProps extends SvgTickProps {
   /** The axis that carries the values: y, or x when the bars run sideways. */
   axis: "x" | "y";
   /** Which y axis to read ticks from; default axis when omitted. */
@@ -678,17 +719,7 @@ function PlainTick({
   payload,
   tickFormatter,
   index,
-}: {
-  x?: number | string | undefined;
-  y?: number | string | undefined;
-  dx?: number | string | undefined;
-  dy?: number | string | undefined;
-  textAnchor?: "start" | "middle" | "end" | "inherit" | undefined;
-  verticalAnchor?: "start" | "middle" | "end" | undefined;
-  fill?: string | undefined;
-  className?: string | undefined;
-  style?: CSSProperties | undefined;
-  payload?: { value?: unknown } | undefined;
+}: SvgTickProps & {
   tickFormatter?: ((value: never, index: number) => string) | undefined;
   index?: number | undefined;
 }) {
@@ -719,44 +750,14 @@ export const PLAIN_TICK = <PlainTick {...TICK} />;
 
 /**
  * A value-axis tick written by `text` with the axis' ticks: Recharts' tickFormatter sees one value at a time; the
- * axis' ticks come from its hooks. Drawn as plain SVG `<text>` (never Recharts' `<Text>`, which measures via a
- * body-level `recharts_measurement_span` and forces synchronous full-document reflows).
+ * axis' ticks come from its hooks. Drawn as plain SVG `<text>` via PlainTick.
  */
-function ValueTick({
-  payload,
-  axis,
-  yAxisId,
-  text,
-  x,
-  y,
-  dx,
-  dy,
-  textAnchor,
-  verticalAnchor,
-  fill,
-  className,
-  style,
-}: ValueTickProps) {
+function ValueTick({ payload, axis, yAxisId, text, ...rest }: ValueTickProps) {
   const xTicks = useXAxisTicks();
   const yTicks = useYAxisTicks(yAxisId);
   const ticks = ((axis === "x" ? xTicks : yTicks) ?? []).map(({ value }) => Number(value));
-  const baselineDy = verticalAnchor === "start" ? "0.71em" : verticalAnchor === "middle" ? "0.355em" : undefined;
-  return (
-    <text
-      x={x}
-      y={y}
-      dx={dx}
-      dy={dy}
-      textAnchor={textAnchor}
-      fill={fill}
-      className={cn("recharts-text recharts-cartesian-axis-tick-value", className)}
-      style={style}
-    >
-      <tspan x={x} dy={baselineDy}>
-        {text(Number(payload?.value), ticks)}
-      </tspan>
-    </text>
-  );
+  // Recharts clones `tickFormatter` onto custom tick elements; clear it so PlainTick does not re-format `text`'s string.
+  return <PlainTick {...rest} tickFormatter={undefined} payload={{ value: text(Number(payload?.value), ticks) }} />;
 }
 
 /**
