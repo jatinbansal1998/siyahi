@@ -56,38 +56,79 @@ interface AxisLabel {
   canvasWidth: number;
 }
 
+/** Resizes the viewport and waits until Lightweight Charts has laid out `plot(index)` at the new container width. */
+async function resizeAndWait(index: number, viewport: { width: number; height: number }): Promise<void> {
+  const before = await plot(index).evaluate((root) => root.querySelector("table")?.clientWidth ?? 0);
+  await page.setViewportSize(viewport);
+  await expect
+    .poll(
+      () =>
+        plot(index).evaluate((root, previousWidth) => {
+          const table = root.querySelector("table");
+          const containerWidth = table?.parentElement?.clientWidth ?? root.clientWidth;
+          return table != null && table.clientWidth === containerWidth && table.clientWidth !== previousWidth;
+        }, before),
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  // Allow Lightweight Charts' asynchronous post-resize paint frame to flush on busy CI runners.
+  await page.waitForTimeout(100);
+}
+
 /** Every label a chart writes on its axes when it next draws in full, as it does after a resize. */
 async function axisLabels(index = 0): Promise<AxisLabel[]> {
   await page.mouse.move(0, 0);
+  const viewport = page.viewportSize() ?? { width: 1280, height: 900 };
+  await resizeAndWait(index, { ...viewport, width: viewport.width + 2 });
   await plot(index).evaluate(() => {
     // Each label in its canvas's bitmap pixels, as the canvas's transform places it when written.
-    const drawn: { canvas: HTMLCanvasElement; text: string; x: number; y: number; width: number }[] = [];
+    const drawn: {
+      canvas: HTMLCanvasElement;
+      canvasWidth: number;
+      text: string;
+      x: number;
+      y: number;
+      width: number;
+    }[] = [];
     const fillText = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (this: CanvasRenderingContext2D, text, x, y, ...rest) {
       const { a, d, e, f } = this.getTransform();
-      drawn.push({ canvas: this.canvas, text, x: a * x + e, y: d * y + f, width: a * this.measureText(text).width });
+      drawn.push({
+        canvas: this.canvas,
+        canvasWidth: this.canvas.width,
+        text,
+        x: a * x + e,
+        y: d * y + f,
+        width: a * this.measureText(text).width,
+      });
       fillText.call(this, text, x, y, ...rest);
     };
     Object.assign(window, { drawn, fillText });
   });
-  const viewport = page.viewportSize() ?? { width: 1280, height: 900 };
-  const settle = () =>
-    page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
-  await settle();
-  await page.setViewportSize(viewport);
-  await settle();
+  await resizeAndWait(index, viewport);
   return plot(index).evaluate((root) => {
     const { drawn, fillText } = window as unknown as {
-      drawn: { canvas: HTMLCanvasElement; text: string; x: number; y: number; width: number }[];
+      drawn: {
+        canvas: HTMLCanvasElement;
+        canvasWidth: number;
+        text: string;
+        x: number;
+        y: number;
+        width: number;
+      }[];
       fillText: CanvasRenderingContext2D["fillText"];
     };
     CanvasRenderingContext2D.prototype.fillText = fillText;
     const rows = [...root.querySelectorAll("table tr")];
     const timeRow = rows.at(-1);
     const panes = rows.filter((row) => row !== timeRow && row.clientHeight > 1);
-    // A draw at each width writes every label; a label written twice in one place is one label.
-    const labels = new Map(drawn.map((label) => [`${label.text}@${label.x},${label.y}`, label]));
+    // Keep only labels painted at each canvas's final bitmap width (filtering out any stray pre-resize paint).
+    const labels = new Map(
+      drawn
+        .filter(({ canvas, canvasWidth }) => canvasWidth === canvas.width)
+        .map((label) => [`${label.text}@${label.x},${label.y}`, label]),
+    );
     return [...labels.values()].flatMap(({ canvas, text, x, y, width }): AxisLabel[] => {
       const row = canvas.closest("tr");
       const cell = canvas.closest("td");
@@ -120,22 +161,36 @@ interface NoteText {
 async function paneDrawing(index: number, texts: string[]) {
   await page.mouse.move(0, 0);
   const viewport = page.viewportSize() ?? { width: 1280, height: 900 };
-  const settle = () =>
-    page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
-  await settle();
+  await resizeAndWait(index, { ...viewport, width: viewport.width + 2 });
   await plot(index).evaluate(() => {
     type Point = [number, number];
-    const drawn: { canvas: HTMLCanvasElement; text: string; box: number[] }[] = [];
-    const strokes: { canvas: HTMLCanvasElement; points: Point[] }[] = [];
+    const drawn: { canvas: HTMLCanvasElement; canvasWidth: number; text: string; box: number[] }[] = [];
+    const strokes: { canvas: HTMLCanvasElement; canvasWidth: number; points: Point[] }[] = [];
     let path: Point[][] = [];
     const proto = CanvasRenderingContext2D.prototype;
     const original = {
+      clearRect: proto.clearRect,
+      fillRect: proto.fillRect,
       fillText: proto.fillText,
       beginPath: proto.beginPath,
       moveTo: proto.moveTo,
       lineTo: proto.lineTo,
       stroke: proto.stroke,
+    };
+    const clearCanvas = (canvas: HTMLCanvasElement) => {
+      for (let i = drawn.length - 1; i >= 0; i--) if (drawn[i]!.canvas === canvas) drawn.splice(i, 1);
+      for (let i = strokes.length - 1; i >= 0; i--) if (strokes[i]!.canvas === canvas) strokes.splice(i, 1);
+    };
+    proto.clearRect = function (this: CanvasRenderingContext2D, x, y, w, h) {
+      const { a, d } = this.getTransform();
+      if (a * w >= this.canvas.width - 1 && d * h >= this.canvas.height - 1) clearCanvas(this.canvas);
+      original.clearRect.call(this, x, y, w, h);
+    };
+    proto.fillRect = function (this: CanvasRenderingContext2D, x, y, w, h) {
+      const { a, d } = this.getTransform();
+      // Lightweight Charts clears its main pane canvas with a full-size fillRect rather than clearRect.
+      if (a * w >= this.canvas.width - 1 && d * h >= this.canvas.height - 1) clearCanvas(this.canvas);
+      original.fillRect.call(this, x, y, w, h);
     };
     proto.fillText = function (this: CanvasRenderingContext2D, text, x, y, ...rest) {
       const { a, d, e, f } = this.getTransform();
@@ -144,6 +199,7 @@ async function paneDrawing(index: number, texts: string[]) {
       const bottom = y + size.actualBoundingBoxDescent;
       drawn.push({
         canvas: this.canvas,
+        canvasWidth: this.canvas.width,
         text,
         box: [a * x + e, a * (x + size.width) + e, d * top + f, d * bottom + f],
       });
@@ -166,26 +222,26 @@ async function paneDrawing(index: number, texts: string[]) {
     proto.stroke = function (this: CanvasRenderingContext2D, shape?: Path2D) {
       const ratio = this.canvas.width / this.canvas.clientWidth;
       if (this.lineWidth * this.getTransform().a >= 2 * ratio) {
-        strokes.push(...path.map((points) => ({ canvas: this.canvas, points })));
+        strokes.push(...path.map((points) => ({ canvas: this.canvas, canvasWidth: this.canvas.width, points })));
       }
       Reflect.apply(original.stroke, this, shape ? [shape] : []);
     };
     Object.assign(window, { drawn, strokes, original });
   });
-  await page.setViewportSize(viewport);
-  await settle();
+  await resizeAndWait(index, viewport);
   return plot(index).evaluate((root, names) => {
     type Point = [number, number];
     const { drawn, strokes, original } = window as unknown as {
-      drawn: { canvas: HTMLCanvasElement; text: string; box: number[] }[];
-      strokes: { canvas: HTMLCanvasElement; points: Point[] }[];
+      drawn: { canvas: HTMLCanvasElement; canvasWidth: number; text: string; box: number[] }[];
+      strokes: { canvas: HTMLCanvasElement; canvasWidth: number; points: Point[] }[];
       original: Record<string, unknown>;
     };
     Object.assign(CanvasRenderingContext2D.prototype, original);
     // The first pane's plot is the widest cell of the layout's first row.
     const cells = [...(root.querySelector("table tr")?.children ?? [])];
     const cell = cells.reduce((wide, next) => (next.clientWidth > wide.clientWidth ? next : wide));
-    const inPane = ({ canvas }: { canvas: HTMLCanvasElement }) => canvas.closest("td") === cell;
+    const inPane = ({ canvas, canvasWidth }: { canvas: HTMLCanvasElement; canvasWidth: number }) =>
+      canvas.closest("td") === cell && canvasWidth === canvas.width;
     // Bitmap pixels to CSS pixels.
     const css = (value: number) => (value / (cell.querySelector("canvas")?.width ?? 1)) * cell.clientWidth;
     const written = new Map(
@@ -225,15 +281,20 @@ function crosses(text: NoteText, [ax, ay]: [number, number], [bx, by]: [number, 
  */
 async function paneRules(index: number, pane = 0): Promise<number> {
   await plot(index).scrollIntoViewIfNeeded();
+  const viewport = page.viewportSize() ?? { width: 1280, height: 900 };
+  await resizeAndWait(index, { ...viewport, width: viewport.width + 2 });
   await plot(index).evaluate(() => {
-    const rules = new Map<HTMLCanvasElement, number[]>();
+    const rules = new Map<HTMLCanvasElement, { canvasWidth: number; x: number }[]>();
     const proto = CanvasRenderingContext2D.prototype;
     const original = { fillRect: proto.fillRect, clearRect: proto.clearRect };
     proto.fillRect = function (this: CanvasRenderingContext2D, x, y, w, h) {
       const { a, d, e } = this.getTransform();
       const ratio = this.canvas.width / this.canvas.clientWidth;
       if (Math.abs(a * w - ratio) < 0.5 && d * h >= this.canvas.height - 1) {
-        rules.set(this.canvas, [...(rules.get(this.canvas) ?? []), Math.round(a * x + e)]);
+        rules.set(this.canvas, [
+          ...(rules.get(this.canvas) ?? []),
+          { canvasWidth: this.canvas.width, x: Math.round(a * x + e) },
+        ]);
       }
       original.fillRect.call(this, x, y, w, h);
     };
@@ -244,16 +305,10 @@ async function paneRules(index: number, pane = 0): Promise<number> {
     };
     Object.assign(window, { rules, original });
   });
-  const viewport = page.viewportSize() ?? { width: 1280, height: 900 };
-  const settle = () =>
-    page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
-  await settle();
-  await page.setViewportSize(viewport);
-  await settle();
+  await resizeAndWait(index, viewport);
   return plot(index).evaluate((root, paneIndex) => {
     const { rules, original } = window as unknown as {
-      rules: Map<HTMLCanvasElement, number[]>;
+      rules: Map<HTMLCanvasElement, { canvasWidth: number; x: number }[]>;
       original: Record<string, unknown>;
     };
     Object.assign(CanvasRenderingContext2D.prototype, original);
@@ -263,7 +318,11 @@ async function paneRules(index: number, pane = 0): Promise<number> {
     const cells = [...(paneRows[paneIndex]?.children ?? [])];
     const cell = cells.reduce((wide, next) => (next.clientWidth > wide.clientWidth ? next : wide));
     const canvas = cell.querySelector("canvas");
-    return new Set(canvas ? rules.get(canvas) : []).size;
+    return new Set(
+      canvas
+        ? (rules.get(canvas) ?? []).filter(({ canvasWidth }) => canvasWidth === canvas.width).map(({ x }) => x)
+        : [],
+    ).size;
   }, pane);
 }
 
@@ -376,7 +435,12 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const linear = await pixels(1);
     await card(1).getByRole("switch").click();
-    await expect.poll(() => pixels(1)).not.toBe(linear);
+    try {
+      await expect.poll(() => pixels(1)).not.toBe(linear);
+    } finally {
+      await card(1).getByRole("switch").click();
+      await card(1).getByRole("button", { name: "1Y" }).click();
+    }
   });
 
   it("writes a candlestick's open, high, low and close in its legend", async () => {
@@ -451,21 +515,27 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     // a whole pixel plus a half (Math.floor(x - width / 2) + 0.5), so with a font whose letters are a fraction of a
     // pixel wide the date may sit up to half a pixel past the edge, which no reader sees.
     const SNAP = 0.5;
-    for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: 900 });
-      for (const range of ["All", "1M"]) {
-        await box(0);
-        await card(0).getByRole("button", { name: range }).click();
-        const labels = (await axisLabels()).filter(({ axis }) => axis === "time").toSorted((a, b) => a.x - b.x);
-        const first = labels.at(0);
-        const last = labels.at(-1);
-        if (!first || !last) throw new Error(`${width} ${range}: no dates`);
-        if (range === "All") expect(first.x - first.width / 2, `${width}: ${first.text}`).toBeGreaterThanOrEqual(-SNAP);
-        expect(last.x + last.width / 2, `${width} ${range}: ${last.text}`).toBeLessThanOrEqual(last.canvasWidth + SNAP);
+    try {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const range of ["All", "1M"]) {
+          await box(0);
+          await card(0).getByRole("button", { name: range }).click();
+          const labels = (await axisLabels()).filter(({ axis }) => axis === "time").toSorted((a, b) => a.x - b.x);
+          const first = labels.at(0);
+          const last = labels.at(-1);
+          if (!first || !last) throw new Error(`${width} ${range}: no dates`);
+          if (range === "All")
+            expect(first.x - first.width / 2, `${width}: ${first.text}`).toBeGreaterThanOrEqual(-SNAP);
+          expect(last.x + last.width / 2, `${width} ${range}: ${last.text}`).toBeLessThanOrEqual(
+            last.canvasWidth + SNAP,
+          );
+        }
       }
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await card(0).getByRole("button", { name: "All" }).click();
     }
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await card(0).getByRole("button", { name: "All" }).click();
   });
 
   it("writes each note clear of the line, inside the plot and apart from the others, and lists under the chart those with no room", async () => {
@@ -480,46 +550,49 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
       "budget",
     ];
     const inView = { All: events, "1Y": ["budget"] };
-    for (const width of [1280, 390]) {
-      await page.setViewportSize({ width, height: 900 });
-      for (const range of ["All", "1Y"] as const) {
-        await box(1);
-        await card(1).getByRole("button", { name: range }).click();
-        const { texts, lines, width: plotWidth, legendBottom } = await paneDrawing(1, events);
-        const listed = await card(1).locator('[data-slot="time-series-chart-notes"] li').allInnerTexts();
-        const where = `${width} ${range}`;
-        expect(lines.length, `${where}: the line`).toBeGreaterThan(0);
-        for (const text of texts) {
-          const name = `${where}: ${text.text}`;
-          expect(text.left, name).toBeGreaterThanOrEqual(0);
-          expect(text.right, name).toBeLessThanOrEqual(plotWidth);
-          expect(text.top, `${name} under the legend`).toBeGreaterThanOrEqual(legendBottom);
-          const struck = lines.some((points) =>
-            points.some((point, i) => i > 0 && crosses(text, points[i - 1]!, point)),
-          );
-          expect(struck, `${name} struck by the line`).toBe(false);
-          for (const other of texts.filter((candidate) => candidate !== text)) {
-            const apart =
-              other.right <= text.left ||
-              text.right <= other.left ||
-              other.bottom <= text.top ||
-              text.bottom <= other.top;
-            expect(apart, `${name} on ${other.text}`).toBe(true);
+    try {
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const range of ["All", "1Y"] as const) {
+          await box(1);
+          await card(1).getByRole("button", { name: range }).click();
+          const { texts, lines, width: plotWidth, legendBottom } = await paneDrawing(1, events);
+          const listed = await card(1).locator('[data-slot="time-series-chart-notes"] li').allInnerTexts();
+          const where = `${width} ${range}`;
+          expect(lines.length, `${where}: the line`).toBeGreaterThan(0);
+          for (const text of texts) {
+            const name = `${where}: ${text.text}`;
+            expect(text.left, name).toBeGreaterThanOrEqual(0);
+            expect(text.right, name).toBeLessThanOrEqual(plotWidth);
+            expect(text.top, `${name} under the legend`).toBeGreaterThanOrEqual(legendBottom);
+            const struck = lines.some((points) =>
+              points.some((point, i) => i > 0 && crosses(text, points[i - 1]!, point)),
+            );
+            expect(struck, `${name} struck by the line`).toBe(false);
+            for (const other of texts.filter((candidate) => candidate !== text)) {
+              const apart =
+                other.right <= text.left ||
+                text.right <= other.left ||
+                other.bottom <= text.top ||
+                text.bottom <= other.top;
+              expect(apart, `${name} on ${other.text}`).toBe(true);
+            }
           }
+          // A note with no room is written out with its date, so every note in view can be read.
+          const written = new Set(texts.map(({ text }) => text));
+          const unwritten = inView[range].filter((event) => !written.has(event));
+          expect(
+            listed.map((item) => item.replace(/^.*\d{4}\s+/s, "")),
+            where,
+          ).toEqual(unwritten);
+          if (width === 390 && range === "All")
+            expect(unwritten.length, "seven notes in a phone's five years").toBeGreaterThan(0);
         }
-        // A note with no room is written out with its date, so every note in view can be read.
-        const written = new Set(texts.map(({ text }) => text));
-        const unwritten = inView[range].filter((event) => !written.has(event));
-        expect(
-          listed.map((item) => item.replace(/^.*\d{4}\s+/s, "")),
-          where,
-        ).toEqual(unwritten);
-        if (width === 390 && range === "All")
-          expect(unwritten.length, "seven notes in a phone's five years").toBeGreaterThan(0);
       }
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await card(1).getByRole("button", { name: "1Y" }).click();
     }
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await card(1).getByRole("button", { name: "1Y" }).click();
   });
 
   it("writes a pane's axis ticks with its tick format and its legend with its format", async () => {
@@ -545,18 +618,24 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     const off = (await paneHeight()) - Math.round(Math.min(420, wide * 0.45));
     expect(Math.abs(off)).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 390, height: 844 });
-    await box(1);
-    await expect.poll(paneHeight).toBe(360);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    try {
+      await box(1);
+      await expect.poll(paneHeight).toBe(360);
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
   });
 
   it("gives a candlestick's close alone in its legend on a phone, where all four prices would wrap", async () => {
     await box(6);
     expect((await legendValues(6))[0]?.[0]).toEqual(["Price", "O ₹167 H ₹169 L ₹166 C ₹168"]);
     await page.setViewportSize({ width: 390, height: 844 });
-    await box(6);
-    await expect.poll(async () => (await legendValues(6))[0]?.[0]).toEqual(["Price", "C ₹168"]);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    try {
+      await box(6);
+      await expect.poll(async () => (await legendValues(6))[0]?.[0]).toEqual(["Price", "C ₹168"]);
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
   });
 
   it("writes a line's labels above its highs and below its lows, keeps its levels in view and leaves room after the last bar", async () => {
