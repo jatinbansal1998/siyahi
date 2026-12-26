@@ -63,11 +63,11 @@ async function resizeAndWait(index: number, viewport: { width: number; height: n
   await expect
     .poll(
       () =>
-        plot(index).evaluate((root) => {
+        plot(index).evaluate((root, previousWidth) => {
           const table = root.querySelector("table");
           const containerWidth = table?.parentElement?.clientWidth ?? root.clientWidth;
-          return table != null && table.clientWidth === containerWidth && table.clientWidth !== before;
-        }),
+          return table != null && table.clientWidth === containerWidth && table.clientWidth !== previousWidth;
+        }, before),
       { timeout: 10_000 },
     )
     .toBe(true);
