@@ -756,7 +756,8 @@ function ValueTick({ payload, axis, yAxisId, text, ...rest }: ValueTickProps) {
   const xTicks = useXAxisTicks();
   const yTicks = useYAxisTicks(yAxisId);
   const ticks = ((axis === "x" ? xTicks : yTicks) ?? []).map(({ value }) => Number(value));
-  return <PlainTick {...rest} payload={{ value: text(Number(payload?.value), ticks) }} />;
+  // Recharts clones `tickFormatter` onto custom tick elements; clear it so PlainTick does not re-format `text`'s string.
+  return <PlainTick {...rest} tickFormatter={undefined} payload={{ value: text(Number(payload?.value), ticks) }} />;
 }
 
 /**
