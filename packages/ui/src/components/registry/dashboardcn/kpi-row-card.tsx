@@ -97,7 +97,7 @@ export interface MetricStripItem {
 export interface MetricStripProps extends Omit<React.ComponentProps<typeof Card>, "title" | "onSelect"> {
   title?: React.ReactNode
   description?: React.ReactNode
-  /** A range toggle, top right, that changes every figure. */
+  /** A range toggle, in the card's action row, that changes every figure. */
   action?: React.ReactNode
   items: MetricStripItem[]
   /** Lines under the strip, such as what the figures cover. */

@@ -32,7 +32,7 @@ export const blocks: Page = {
           name: "action",
           type: "ReactNode",
           default: "—",
-          purpose: "A period toggle, top right, as on the chart cards.",
+          purpose: "A period toggle, in the card's action row, as on the chart cards.",
         },
         {
           name: "variant",

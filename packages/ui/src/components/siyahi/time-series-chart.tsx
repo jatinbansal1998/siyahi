@@ -275,7 +275,7 @@ export interface TimeSeriesChartProps {
    * Where the first pane's legend sits. "top", the default, is a strip of names above the plot. "side" is for a
    * crowded pane, six lines or more: a list beside the plot, one row a series in the page face, ordered by each
    * series' latest value so a grey line is found by its place. It takes the place of the pane's value tags, which
-   * would pile up on the axis, and drops under the plot where the chart is narrower than 640px.
+   * would pile up on the axis, and drops under the plot where the chart is narrower than 860px.
    */
   legend?: "top" | "side" | undefined;
   /**
@@ -827,9 +827,12 @@ class Drawing {
 
   private paneMargins(p: number, series: TimeSeriesChartSeries[], width: number, height: number) {
     const hasBars = (left: boolean) =>
-      series.some(({ type, yAxis }) => (yAxis === "left") === left && (type === "histogram" || type === "stacked-bars"));
+      series.some(
+        ({ type, yAxis }) => (yAxis === "left") === left && (type === "histogram" || type === "stacked-bars"),
+      );
     const insets = this.legendInsets();
-    const top = p === 0 ? 0.08 : Math.min(0.45, paneLegendReserve(p, series, width, insets.left, insets.right) / height);
+    const top =
+      p === 0 ? 0.08 : Math.min(0.45, paneLegendReserve(p, series, width, insets.left, insets.right) / height);
     return { right: { top, bottom: hasBars(false) ? 0 : 0.1 }, left: { top, bottom: hasBars(true) ? 0 : 0.1 } };
   }
 

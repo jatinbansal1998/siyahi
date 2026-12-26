@@ -199,7 +199,7 @@ counted (`moved=` against `in-view=`) and listed, but do not fail it. Run `npx p
 ## siyahi-shots
 
 ```sh
-npx siyahi-shots http://localhost:5173/#/page [more URLs or page.tsx files] [--out shots] [--gutter 16] [--font "Geist"] [--chrome '[data-slot="sidebar"]'] [--wait-for h1] [--widths 1920,768,440,390] [--script probe.mjs] [--browser chromium]
+npx siyahi-shots http://localhost:5173/#/page [more URLs or page.tsx files] [--out shots] [--gutter 16] [--font "Geist"] [--chrome '[data-slot="sidebar"]'] [--wait-for h1] [--widths 1920,768,440,390] [--script probe.mjs] [--browser chromium] [--concurrency 2]
 ```
 
 A `.tsx` or `.jsx` argument is a page file: it is built with `siyahi-page`
@@ -212,7 +212,7 @@ pixels wide, light and dark — with touch enabled under 768px so
 writes one full-page PNG per mode to `shots/`. A page taller than 16,000 pixels
 is written as equal segments, `<name>-1.png`, `<name>-2.png` and so on, which
 together cover the whole page; the run lists every file. A rerun replaces the
-page's earlier shots. Two pages are captured at a time in one browser; each
+page's earlier shots. Two pages are captured at a time in one browser by default (`--concurrency 1`–`16`); each
 page still runs every requested width in both light and dark.
 
 It measures the page once the network is quiet, an element matching
@@ -247,7 +247,9 @@ frozen columns occupy more than half its available width, and any visible headin
 or card description squeezed narrower than 160px across three or more lines inside
 a wider block. A chart or a table wider than its box fails unless the box fades at
 its edge (a `mask-image`, as Siyahi's tables and charts have), since a phone draws
-no scrollbar to say that more is a swipe away. A short row that scrolls sideways (tabs, a toolbar of toggles) fails
+no scrollbar to say that more is a swipe away, and also fails if a left edge fade is
+stuck on while `scrollLeft` is 0 or if a chart renders with a zero-dimension SVG or
+canvas. A short row that scrolls sideways (tabs, a toolbar of toggles) fails
 when it can also be dragged up and down by a few pixels, as it can when a control's
 44px tap area on a touchscreen is taller than the row: give the row
 `overflow-y: hidden`.
