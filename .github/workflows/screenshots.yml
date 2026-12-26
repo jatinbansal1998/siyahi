@@ -12,8 +12,9 @@ on:
       - "packages/tools/**"
       - "apps/catalogue/**"
       - "DESIGN.md"
-      # A change to how the shots are taken is checked by taking them.
+      # A change to how the shots are taken or set up is checked by taking them.
       - ".github/workflows/screenshots.yml"
+      - ".github/actions/setup-vp-cached/**"
 
 permissions:
   contents: read
@@ -27,51 +28,41 @@ jobs:
     name: Screenshots ${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # 11 balanced shards (8 Chromium at concurrency 4 + 3 WebKit at concurrency 2).
-    # WebKit software rendering in Docker starves heavy chart pages (TimeSeriesChart) at
-    # concurrency 4, so 3 shards x concurrency 2 finishes alongside Chromium with zero timeouts.
+    # 9 balanced shards (6 Chromium at concurrency 4 + 3 WebKit at concurrency 2).
+    # WebKit is the critical path; 6 Chromium shards still finish ahead of WebKit while
+    # keeping concurrent PR jobs (8 CI + 9 Screenshots = 17) below GitHub's 20-runner cap.
     strategy:
       fail-fast: false
       matrix:
         include:
           - browser: chromium
             shard: 1
-            total: 8
+            total: 6
             concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 2
-            total: 8
+            total: 6
             concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 3
-            total: 8
+            total: 6
             concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 4
-            total: 8
+            total: 6
             concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 5
-            total: 8
+            total: 6
             concurrency: 4
             extra_args: ""
           - browser: chromium
             shard: 6
-            total: 8
-            concurrency: 4
-            extra_args: ""
-          - browser: chromium
-            shard: 7
-            total: 8
-            concurrency: 4
-            extra_args: ""
-          - browser: chromium
-            shard: 8
-            total: 8
+            total: 6
             concurrency: 4
             extra_args: ""
           - browser: webkit
@@ -93,61 +84,10 @@ jobs:
     container: mcr.microsoft.com/playwright:v1.64.1-noble
     steps:
       - uses: actions/checkout@v7
-      - name: Resolve toolchain versions
-        id: vp
-        run: |
-          {
-            echo "version=$(sed -nE 's/^  vite-plus: ([0-9][^ ]*)$/\1/p' pnpm-workspace.yaml)"
-            echo "node=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json","utf8")).engines?.node ?? "")')"
-            echo "pnpm=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json","utf8")).packageManager ?? "")')"
-          } >> "$GITHUB_OUTPUT"
-      - name: Restore Vite+ toolchain
-        id: vp_cache
-        if: steps.vp.outputs.version != ''
-        uses: actions/cache/restore@v5
+      - uses: ./.github/actions/setup-vp-cached
         with:
-          path: ~/.vite-plus
-          key: vite-plus-v1-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.vp.outputs.version }}-node${{ steps.vp.outputs.node }}-${{ steps.vp.outputs.pnpm }}
-      - name: Activate cached Vite+
-        if: steps.vp_cache.outputs.cache-hit == 'true'
-        run: |
-          echo "$HOME/.vite-plus/bin" >> "$GITHUB_PATH"
-          "$HOME/.vite-plus/bin/vp" env use "${{ steps.vp.outputs.node }}"
-      - name: Install Vite+
-        if: steps.vp_cache.outputs.cache-hit != 'true'
-        uses: voidzero-dev/setup-vp@v1.21.2
-        with:
-          node-version-file: package.json
-          cache: false
-          run-install: false
-      - name: Warm pnpm shim
-        if: steps.vp.outputs.version != '' && steps.vp_cache.outputs.cache-hit != 'true'
-        run: vp pm cache dir
-      - name: Save Vite+ toolchain
-        if: steps.vp.outputs.version != '' && steps.vp_cache.outputs.cache-hit != 'true' && matrix.browser == 'chromium' && matrix.shard == 1
-        uses: actions/cache/save@v5
-        with:
-          path: ~/.vite-plus
-          key: ${{ steps.vp_cache.outputs.cache-primary-key }}
-      - name: Resolve pnpm store
-        id: pnpm_store
-        run: echo "path=$(vp pm cache dir)" >> "$GITHUB_OUTPUT"
-      - name: Restore pnpm store
-        id: pnpm_cache
-        uses: actions/cache/restore@v5
-        with:
-          path: ${{ steps.pnpm_store.outputs.path }}
-          key: pnpm-v1-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
-          restore-keys: |
-            pnpm-v1-playwright-${{ runner.os }}-${{ runner.arch }}-
-      - name: Install dependencies
-        run: vp install --frozen-lockfile
-      - name: Save pnpm store
-        if: steps.pnpm_cache.outputs.cache-hit != 'true' && matrix.browser == 'chromium' && matrix.shard == 1
-        uses: actions/cache/save@v5
-        with:
-          path: ${{ steps.pnpm_store.outputs.path }}
-          key: ${{ steps.pnpm_cache.outputs.cache-primary-key }}
+          env-key: playwright
+          save-cache: ${{ matrix.browser == 'chromium' && matrix.shard == 1 }}
       - name: Build
         run: vp run -r build
       - name: Shoot catalogue shard

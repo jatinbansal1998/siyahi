@@ -41,7 +41,7 @@ jobs:
       - uses: ./.github/actions/setup-vp-cached
         with:
           env-key: host
-          save-pnpm-store: "true"
+          save-cache: "true"
       # Independent read-only checks run in parallel on the same runner.
       - name: Format, lint, knip, generated-file, and docs checks
         run: |
@@ -83,7 +83,7 @@ jobs:
       - uses: ./.github/actions/setup-vp-cached
         with:
           env-key: host
-          save-pnpm-store: "false"
+          save-cache: "false"
       # The @siyahi/ui build starts with the theme contrast check and stops on
       # a failing pair; the catalogue builds against the packed package.
       - name: Build (with the contrast check)
@@ -101,7 +101,7 @@ jobs:
       - uses: ./.github/actions/setup-vp-cached
         with:
           env-key: host
-          save-pnpm-store: "false"
+          save-cache: "false"
       - name: Test packages/ui
         run: vp test packages/ui
 
@@ -116,7 +116,7 @@ jobs:
       - uses: ./.github/actions/setup-vp-cached
         with:
           env-key: playwright
-          save-pnpm-store: "true"
+          save-cache: "true"
       # siyahi-page's test builds a page against @siyahi/ui as a consumer
       # would, through the package's dist.
       - name: Build @siyahi/ui
@@ -125,15 +125,16 @@ jobs:
         run: vp test packages/tools
 
   # Browser suites render the catalogue from source (vite.config.ts aliases @siyahi/ui),
-  # so they need no package build and fan out cleanly across 6 parallel shards.
+  # so they need no package build. Four shards keep total concurrent PR jobs (8 CI + 9
+  # Screenshots = 17) below GitHub's 20-runner free cap while staying under Test Tools' time.
   test-catalogue:
-    name: Test Catalogue ${{ matrix.shard }}/6
+    name: Test Catalogue ${{ matrix.shard }}/4
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4]
     # The tag must match the lockfile's playwright; a mismatch fails at launch
     # with "Executable doesn't exist".
     container: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -142,9 +143,9 @@ jobs:
       - uses: ./.github/actions/setup-vp-cached
         with:
           env-key: playwright
-          save-pnpm-store: "false"
-      - name: Test catalogue shard ${{ matrix.shard }}/6
-        run: vp test --project catalogue --shard=${{ matrix.shard }}/6
+          save-cache: "false"
+      - name: Test catalogue shard ${{ matrix.shard }}/4
+        run: vp test --project catalogue --shard=${{ matrix.shard }}/4
 
   # The "Protect main" ruleset requires a check named Test; it passes only when
   # every part of the suite passed.
