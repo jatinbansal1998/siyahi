@@ -643,7 +643,7 @@ const valueTickText =
   (value: number, ticks: readonly number[]): string =>
     formatter(value, ownUnit ? Math.abs(value) : Math.max(Math.abs(value), ...ticks.map((tick) => Math.abs(tick))));
 
-interface ValueTickProps {
+interface SvgTickProps {
   x?: number | string | undefined;
   y?: number | string | undefined;
   dx?: number | string | undefined;
@@ -654,6 +654,9 @@ interface ValueTickProps {
   className?: string | undefined;
   style?: CSSProperties | undefined;
   payload?: { value?: unknown } | undefined;
+}
+
+interface ValueTickProps extends SvgTickProps {
   /** The axis that carries the values: y, or x when the bars run sideways. */
   axis: "x" | "y";
   /** Which y axis to read ticks from; default axis when omitted. */
@@ -678,17 +681,7 @@ function PlainTick({
   payload,
   tickFormatter,
   index,
-}: {
-  x?: number | string | undefined;
-  y?: number | string | undefined;
-  dx?: number | string | undefined;
-  dy?: number | string | undefined;
-  textAnchor?: "start" | "middle" | "end" | "inherit" | undefined;
-  verticalAnchor?: "start" | "middle" | "end" | undefined;
-  fill?: string | undefined;
-  className?: string | undefined;
-  style?: CSSProperties | undefined;
-  payload?: { value?: unknown } | undefined;
+}: SvgTickProps & {
   tickFormatter?: ((value: never, index: number) => string) | undefined;
   index?: number | undefined;
 }) {
@@ -719,44 +712,13 @@ export const PLAIN_TICK = <PlainTick {...TICK} />;
 
 /**
  * A value-axis tick written by `text` with the axis' ticks: Recharts' tickFormatter sees one value at a time; the
- * axis' ticks come from its hooks. Drawn as plain SVG `<text>` (never Recharts' `<Text>`, which measures via a
- * body-level `recharts_measurement_span` and forces synchronous full-document reflows).
+ * axis' ticks come from its hooks. Drawn as plain SVG `<text>` via PlainTick.
  */
-function ValueTick({
-  payload,
-  axis,
-  yAxisId,
-  text,
-  x,
-  y,
-  dx,
-  dy,
-  textAnchor,
-  verticalAnchor,
-  fill,
-  className,
-  style,
-}: ValueTickProps) {
+function ValueTick({ payload, axis, yAxisId, text, ...rest }: ValueTickProps) {
   const xTicks = useXAxisTicks();
   const yTicks = useYAxisTicks(yAxisId);
   const ticks = ((axis === "x" ? xTicks : yTicks) ?? []).map(({ value }) => Number(value));
-  const baselineDy = verticalAnchor === "start" ? "0.71em" : verticalAnchor === "middle" ? "0.355em" : undefined;
-  return (
-    <text
-      x={x}
-      y={y}
-      dx={dx}
-      dy={dy}
-      textAnchor={textAnchor}
-      fill={fill}
-      className={cn("recharts-text recharts-cartesian-axis-tick-value", className)}
-      style={style}
-    >
-      <tspan x={x} dy={baselineDy}>
-        {text(Number(payload?.value), ticks)}
-      </tspan>
-    </text>
-  );
+  return <PlainTick {...rest} payload={{ value: text(Number(payload?.value), ticks) }} />;
 }
 
 /**
