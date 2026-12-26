@@ -169,11 +169,20 @@ async function paneDrawing(index: number, texts: string[]) {
     let path: Point[][] = [];
     const proto = CanvasRenderingContext2D.prototype;
     const original = {
+      clearRect: proto.clearRect,
       fillText: proto.fillText,
       beginPath: proto.beginPath,
       moveTo: proto.moveTo,
       lineTo: proto.lineTo,
       stroke: proto.stroke,
+    };
+    proto.clearRect = function (this: CanvasRenderingContext2D, x, y, w, h) {
+      const { a, d } = this.getTransform();
+      if (a * w >= this.canvas.width - 1 && d * h >= this.canvas.height - 1) {
+        for (let i = drawn.length - 1; i >= 0; i--) if (drawn[i]!.canvas === this.canvas) drawn.splice(i, 1);
+        for (let i = strokes.length - 1; i >= 0; i--) if (strokes[i]!.canvas === this.canvas) strokes.splice(i, 1);
+      }
+      original.clearRect.call(this, x, y, w, h);
     };
     proto.fillText = function (this: CanvasRenderingContext2D, text, x, y, ...rest) {
       const { a, d, e, f } = this.getTransform();
