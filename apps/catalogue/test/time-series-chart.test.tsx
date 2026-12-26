@@ -71,10 +71,12 @@ async function axisLabels(index = 0): Promise<AxisLabel[]> {
     Object.assign(window, { drawn, fillText });
   });
   const viewport = page.viewportSize() ?? { width: 1280, height: 900 };
+  const settle = () =>
+    page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
-  await page.waitForTimeout(300);
+  await settle();
   await page.setViewportSize(viewport);
-  await page.waitForTimeout(300);
+  await settle();
   return plot(index).evaluate((root) => {
     const { drawn, fillText } = window as unknown as {
       drawn: { canvas: HTMLCanvasElement; text: string; x: number; y: number; width: number }[];
@@ -118,8 +120,10 @@ interface NoteText {
 async function paneDrawing(index: number, texts: string[]) {
   await page.mouse.move(0, 0);
   const viewport = page.viewportSize() ?? { width: 1280, height: 900 };
+  const settle = () =>
+    page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
-  await page.waitForTimeout(300);
+  await settle();
   await plot(index).evaluate(() => {
     type Point = [number, number];
     const drawn: { canvas: HTMLCanvasElement; text: string; box: number[] }[] = [];
@@ -169,7 +173,7 @@ async function paneDrawing(index: number, texts: string[]) {
     Object.assign(window, { drawn, strokes, original });
   });
   await page.setViewportSize(viewport);
-  await page.waitForTimeout(300);
+  await settle();
   return plot(index).evaluate((root, names) => {
     type Point = [number, number];
     const { drawn, strokes, original } = window as unknown as {
@@ -241,10 +245,12 @@ async function paneRules(index: number, pane = 0): Promise<number> {
     Object.assign(window, { rules, original });
   });
   const viewport = page.viewportSize() ?? { width: 1280, height: 900 };
+  const settle = () =>
+    page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
-  await page.waitForTimeout(300);
+  await settle();
   await page.setViewportSize(viewport);
-  await page.waitForTimeout(300);
+  await settle();
   return plot(index).evaluate((root, paneIndex) => {
     const { rules, original } = window as unknown as {
       rules: Map<HTMLCanvasElement, number[]>;
@@ -275,7 +281,7 @@ async function valueAt(index: number, x: number): Promise<string | undefined> {
   // Off and back on, so the crosshair reads the plot as it is now.
   await page.mouse.move(left + x, top - 30);
   await page.mouse.move(left + x, top + 60);
-  await page.waitForTimeout(100);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   return (await legendValues(index))[0]?.[0]?.[1];
 }
 
@@ -367,7 +373,7 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     await expect.poll(() => pressed(1)).toEqual(["1Y"]);
     await card(1).getByRole("button", { name: "All" }).click();
     await page.mouse.move(0, 0);
-    await page.waitForTimeout(300);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const linear = await pixels(1);
     await card(1).getByRole("switch").click();
     await expect.poll(() => pixels(1)).not.toBe(linear);
@@ -385,6 +391,15 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
 
   it("keeps the reader's view when new data arrives, and gives no value where one is missing", async () => {
     const { x, y, width } = await box(3);
+    // Readings 50 to 59 of 95 are missing: check the gap before zooming/panning so no page reload is needed.
+    let foundGap = false;
+    for (let at = 0.4; at < 0.75; at += 0.02) {
+      if ((await valueAt(3, (width - 70) * at)) === "—") {
+        foundGap = true;
+        break;
+      }
+    }
+    expect(foundGap).toBe(true);
     // Zoom in around the middle, then drag the latest reading out of view, so a new one cannot shift the view.
     await page.mouse.move(x + width / 2, y + 60);
     await page.mouse.down();
@@ -396,14 +411,8 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     const held = await valueAt(3, 200);
     expect(held).toMatch(/^\d/);
     await card(3).getByRole("button", { name: "Add 5 minutes" }).click();
-    await page.waitForTimeout(300);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     expect(await valueAt(3, 200)).toBe(held);
-    // Readings 50 to 59 of 95 are missing: somewhere along the plot the crosshair finds no value.
-    await page.reload();
-    await plot(3).locator("canvas").first().waitFor();
-    const found: (string | undefined)[] = [];
-    for (let at = 0.4; at < 0.75; at += 0.02) found.push(await valueAt(3, (width - 70) * at));
-    expect(found).toContain("—");
   });
 
   it("greys a stale card's chart and draws a placeholder in the chart's place, at its height", async () => {

@@ -103,8 +103,8 @@ jobs:
         with:
           env-key: host
           save-cache: "false"
-      - name: Test packages/ui
-        run: vp test packages/ui
+      - name: Test packages/ui and happy-dom catalogue tests
+        run: vp test packages/ui apps/catalogue/test/accordion.test.tsx apps/catalogue/test/app-sidebar.test.tsx apps/catalogue/test/data-table.test.tsx
 
   # Tool tests (siyahi-shots, siyahi-page) exercise Playwright Chromium/WebKit and @siyahi/ui's built dist.
   test-tools:

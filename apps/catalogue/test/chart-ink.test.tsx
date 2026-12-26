@@ -50,6 +50,7 @@ interface LineEnd {
 interface LineEndProbe {
   lineEnd(): LineEnd | undefined;
   frames: LineEnd[];
+  observer?: MutationObserver;
 }
 
 /** An element's fade-in: its animation's name and delay. */
@@ -255,10 +256,11 @@ describe("chart ink", { timeout: 60_000 }, () => {
           };
         };
         probe.frames = [];
-        new MutationObserver(() => {
+        probe.observer = new MutationObserver(() => {
           const now = probe.lineEnd();
           if (now) probe.frames.push(now);
-        }).observe(document.body, { subtree: true, childList: true, attributes: true });
+        });
+        probe.observer.observe(document.body, { subtree: true, childList: true, attributes: true });
       });
       /** Waits until the chart is laid out at the page's width with its line drawn whole and its dot shown. */
       const settled = () =>
@@ -280,6 +282,9 @@ describe("chart ink", { timeout: 60_000 }, () => {
         [],
       );
     } finally {
+      await page.evaluate(() => {
+        (window as unknown as LineEndProbe).observer?.disconnect();
+      });
       await page.setViewportSize({ width: 1280, height: 900 });
     }
   });

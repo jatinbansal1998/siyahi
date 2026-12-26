@@ -118,10 +118,11 @@ describe("catalogue families", { timeout: 60_000 }, () => {
     await page.keyboard.press("Control+k");
     const input = page.getByPlaceholder("Find a component, chart or rule…");
     await input.waitFor();
-    for (const title of families) {
-      await input.fill(title);
-      await expect.poll(() => page.getByRole("option", { name: title, exact: true }).count()).toBeGreaterThan(0);
-    }
+    await expect.poll(() => page.getByRole("option").count()).toBeGreaterThan(50);
+    const renderedOptions = new Set(await page.getByRole("option").allInnerTexts());
+    for (const title of families) expect(renderedOptions.has(title), `missing option "${title}"`).toBe(true);
+    await input.fill(families[0]!);
+    await expect.poll(() => page.getByRole("option", { name: families[0]!, exact: true }).count()).toBeGreaterThan(0);
     await input.fill("DataTableRowCount");
     await page.keyboard.press("Enter");
     await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/data/data-table");

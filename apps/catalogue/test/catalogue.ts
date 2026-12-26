@@ -41,6 +41,7 @@ export async function openCatalogue(
   route: string,
   options: BrowserContextOptions = {},
   engine: keyof typeof ENGINES = "chromium",
+  beforeGoto?: (page: Page) => Promise<void>,
 ): Promise<Catalogue> {
   const url = process.env.SIYAHI_CATALOGUE_URL;
   if (!url) throw new Error("no catalogue server: the run's globalSetup (serve-catalogue.ts) did not start");
@@ -57,6 +58,7 @@ export async function openCatalogue(
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(`console error: ${message.text()}`);
     });
+    if (beforeGoto) await beforeGoto(page);
     // The heading is what a suite waits for; the load event also waits on every font and module a cold server is
     // still compiling, which on a busy machine took past goto's 30s (#110).
     await page.goto(`${url}#/${route}`, { waitUntil: "commit" });

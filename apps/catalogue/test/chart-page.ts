@@ -62,7 +62,7 @@ export async function settled(targets: Locator): Promise<void> {
         last = now;
         return same;
       },
-      { interval: 250, timeout: 5000 },
+      { interval: 80, timeout: 5000 },
     )
     .toBe(true);
 }

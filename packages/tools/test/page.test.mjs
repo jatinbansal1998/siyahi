@@ -16,6 +16,32 @@ const project = fileURLToPath(new URL("..", import.meta.url));
 const claudeArtifact = (html) =>
   `<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>${html}</body></html>`;
 
+/**
+ * The body's look and the root's scheme in `tab`, on a device in `device` mode, with `theme` as the
+ * data-theme a viewer's toggle sets on <html>, which wins over the device.
+ * @param {import("playwright").Page} tab
+ * @param {"light" | "dark"} device
+ * @param {string | undefined} theme
+ */
+async function look(tab, device, theme) {
+  await tab.emulateMedia({ colorScheme: device });
+  return tab.evaluate((forced) => {
+    if (forced) document.documentElement.dataset.theme = forced;
+    else delete document.documentElement.dataset.theme;
+    const body = getComputedStyle(document.body);
+    return {
+      background: body.backgroundColor,
+      color: body.color,
+      font: body.fontFamily,
+      // The host's font shorthand resets these too: the size, the line height and Siyahi's tabular figures.
+      size: body.fontSize,
+      lineHeight: body.lineHeight,
+      figures: body.fontVariantNumeric,
+      scheme: getComputedStyle(document.documentElement).colorScheme,
+    };
+  }, theme);
+}
+
 describe("siyahi-page", () => {
   it("builds a page outside the project into one file", async () => {
     // A scratch folder with no node_modules, as an agent writes a page.
@@ -146,35 +172,13 @@ export default function External() { return <img src={image} alt={mark} />; }
       writeFileSync(bare, html);
       writeFileSync(wrapped, claudeArtifact(html));
 
-      /**
-       * The body's look and the root's scheme in `file`, on a device in `device` mode, with `theme` as the
-       * data-theme a viewer's toggle sets on <html>, which wins over the device.
-       * @param {string} file
-       * @param {"light" | "dark"} device
-       * @param {string | undefined} theme
-       */
-      const look = async (file, device, theme) => {
-        const context = await browser.newContext({ colorScheme: device });
-        const tab = await context.newPage();
-        await tab.goto(pathToFileURL(file).href);
-        await tab.locator("h1").waitFor();
-        const values = await tab.evaluate((forced) => {
-          if (forced) document.documentElement.dataset.theme = forced;
-          const body = getComputedStyle(document.body);
-          return {
-            background: body.backgroundColor,
-            color: body.color,
-            font: body.fontFamily,
-            // The host's font shorthand resets these too: the size, the line height and Siyahi's tabular figures.
-            size: body.fontSize,
-            lineHeight: body.lineHeight,
-            figures: body.fontVariantNumeric,
-            scheme: getComputedStyle(document.documentElement).colorScheme,
-          };
-        }, theme);
-        await context.close();
-        return values;
-      };
+      // Reuse one context and tab per HTML file, switching colorScheme and data-theme in place across all 4 states.
+      const [bareCtx, wrappedCtx] = await Promise.all([browser.newContext(), browser.newContext()]);
+      const [bareTab, wrappedTab] = await Promise.all([bareCtx.newPage(), wrappedCtx.newPage()]);
+      await Promise.all([
+        bareTab.goto(pathToFileURL(bare).href).then(() => bareTab.locator("h1").waitFor()),
+        wrappedTab.goto(pathToFileURL(wrapped).href).then(() => wrappedTab.locator("h1").waitFor()),
+      ]);
 
       const states = /** @type {const} */ ([
         { device: "light", theme: undefined, scheme: "light" },
@@ -187,12 +191,12 @@ export default function External() { return <img src={image} alt={mark} />; }
       /** @type {object[]} */
       const received = [];
       for (const { device, theme, scheme } of states) {
-        const own = await look(bare, device, theme);
+        const [own, framed] = await Promise.all([look(bareTab, device, theme), look(wrappedTab, device, theme)]);
         expect(own.scheme).toBe(scheme);
         expect(own.font).toMatch(/^-apple-system, BlinkMacSystemFont, "Geist Variable"/);
         expect(own.figures).toBe("tabular-nums");
         expected.push({ device, theme, ...own });
-        received.push({ device, theme, ...(await look(wrapped, device, theme)) });
+        received.push({ device, theme, ...framed });
       }
       expect(received).toEqual(expected);
     } finally {

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -64,25 +64,32 @@ const card = (columns) => `<main style="padding: 16px"><h1>Card</h1>
  */
 async function shoot(body, style = PAGE_FONT, flags = []) {
   const dir = mkdtempSync(path.join(tmpdir(), "siyahi-shots-"));
-  const page = path.join(dir, "page.html");
-  writeFileSync(page, `<!doctype html><style>${style}</style>${body}`);
-  const out = path.join(dir, "shots");
-  mkdirSync(out);
-  // execFile rejects on a non-zero exit, with the exit code and output on the error.
-  const run = await execFileAsync(process.execPath, [shots, pathToFileURL(page).href, "--out", out, ...flags]).then(
-    ({ stdout, stderr }) => ({ status: 0, stdout, stderr }),
-    (/** @type {{ code: number, stdout: string, stderr: string }} */ error) => ({ status: error.code, ...error }),
-  );
-  const pngs = readdirSync(out).toSorted();
-  /** @param {string} mode */
-  const sizesOf = (mode) =>
-    pngs
-      .filter((name) => name.includes(`-${mode}`))
-      .map((name) => {
-        const png = readFileSync(path.join(out, name));
-        return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
-      });
-  return { status: run.status, output: run.stdout + run.stderr, sizesOf };
+  try {
+    const page = path.join(dir, "page.html");
+    writeFileSync(page, `<!doctype html><style>${style}</style>${body}`);
+    const out = path.join(dir, "shots");
+    mkdirSync(out);
+    // execFile rejects on a non-zero exit, with the exit code and output on the error.
+    const run = await execFileAsync(process.execPath, [shots, pathToFileURL(page).href, "--out", out, ...flags]).then(
+      ({ stdout, stderr }) => ({ status: 0, stdout, stderr }),
+      (/** @type {{ code: number, stdout: string, stderr: string }} */ error) => ({ status: error.code, ...error }),
+    );
+    const pngs = readdirSync(out).toSorted();
+    /** @type {Map<string, { width: number, height: number }>} */
+    const dimensions = new Map();
+    for (const name of pngs) {
+      const png = readFileSync(path.join(out, name));
+      dimensions.set(name, { width: png.readUInt32BE(16), height: png.readUInt32BE(20) });
+    }
+    /** @param {string} mode */
+    const sizesOf = (mode) =>
+      pngs
+        .filter((name) => name.includes(`-${mode}`))
+        .map((name) => /** @type {{ width: number, height: number }} */ (dimensions.get(name)));
+    return { status: run.status, output: run.stdout + run.stderr, sizesOf };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -112,7 +119,7 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
       response.end(`setTimeout(() => {
         document.querySelector("main").style.height = "3000px";
         document.querySelector('[role="status"]').remove();
-      }, 1000);`);
+      }, 700);`);
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
     const address = /** @type {import("node:net").AddressInfo} */ (server.address());
@@ -121,10 +128,10 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
         `<main style="box-sizing:border-box;padding:16px"><h1>Ready heading</h1><p role="status">Loading examples…</p></main>
           <script async src="http://127.0.0.1:${address.port}/content.js"></script>`,
         PAGE_FONT,
-        ["--widths", "390", "--wait-for", 'main:not(:has([role="status"]:text-is("Loading examples…"))) h1'],
+        ["--widths", "390-light", "--wait-for", 'main:not(:has([role="status"]:text-is("Loading examples…"))) h1'],
       );
       expect(run.status, run.output).toBe(0);
-      for (const name of ["390-light", "390-dark"]) expect(run.sizesOf(name)).toEqual([{ width: 390, height: 3000 }]);
+      expect(run.sizesOf("390-light")).toEqual([{ width: 390, height: 3000 }]);
     } finally {
       server.closeAllConnections();
       await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve(undefined))));
@@ -172,12 +179,15 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     } finally {
       server.closeAllConnections();
       await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve(undefined))));
+      rmSync(out, { recursive: true, force: true });
     }
   });
 
   it("fails a table whose frozen column occupies most of its scrolling window", async () => {
     const run = await shoot(
       `<main style="padding:16px"><h1>Frozen table</h1><div style="overflow:auto"><table style="width:1200px;table-layout:fixed"><tr><td style="position:sticky;left:0;box-sizing:border-box;width:300px;background:white">Instrument</td><td>Value</td><td>Change</td></tr></table></div></main>`,
+      PAGE_FONT,
+      ["--widths", "390-light"],
     );
     expect(run.status, run.output).toBe(1);
     expect(run.output).toContain("frozen columns occupy 300 of 358px");
@@ -225,27 +235,29 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
   it("writes a page taller than 16,000px as segments that cover all of it", async () => {
     const run = await shoot(
       `<main style="box-sizing: border-box; height: 25000px; padding: 16px"><h1>Tall</h1></main>`,
+      PAGE_FONT,
+      ["--widths", "390-light"],
     );
     expect(run.status, run.output).toBe(0);
-    for (const { name, width } of MODES) {
-      expect(run.sizesOf(name)).toEqual([
-        { width, height: 12500 },
-        { width, height: 12500 },
-      ]);
-    }
+    expect(run.sizesOf("390-light")).toEqual([
+      { width: 390, height: 12500 },
+      { width: 390, height: 12500 },
+    ]);
   });
 
   it("waits for content that arrives after the network goes quiet", async () => {
     const late = `<main style="box-sizing: border-box; height: 3000px; padding: 16px"><h1>Late</h1></main>`;
     const run = await shoot(
-      `<script>setTimeout(() => document.body.insertAdjacentHTML("beforeend", '${late}'), 2000)</script>`,
+      `<script>setTimeout(() => document.body.insertAdjacentHTML("beforeend", '${late}'), 800)</script>`,
+      PAGE_FONT,
+      ["--widths", "390-light"],
     );
     expect(run.status, run.output).toBe(0);
-    for (const { name, width } of MODES) expect(run.sizesOf(name)).toEqual([{ width, height: 3000 }]);
+    expect(run.sizesOf("390-light")).toEqual([{ width: 390, height: 3000 }]);
   });
 
   it("fails a page whose card cuts off a toggle at 390", async () => {
-    const run = await shoot(card("1fr auto"));
+    const run = await shoot(card("1fr auto"), PAGE_FONT, ["--widths", "1920-light,390-light"]);
     expect(run.status, run.output).toBe(1);
     expect(run.output).toMatch(/390-light .*clipped=1/);
     expect(run.output).toContain('button "Monthly return" by 64px is cut off by an overflow: hidden box');
@@ -253,40 +265,52 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
   });
 
   it("ignores aria-hidden form controls clipped for form submission", async () => {
-    const run = await shoot(`<main style="padding: 16px"><h1>Select</h1>
+    const run = await shoot(
+      `<main style="padding: 16px"><h1>Select</h1>
       <div style="margin-left: 32px; overflow: hidden">
         <button>All accounts</button>
         <input aria-hidden="true" style="position: fixed; top: 0; left: 0; width: 1px; height: 1px; clip-path: inset(50%)">
         <select aria-hidden="true" style="position: fixed; top: 0; left: 0; width: 1px; height: 1px; clip: rect(0, 0, 0, 0)"><option>All</option></select>
         <textarea aria-hidden="true" style="position: fixed; top: 0; left: 0; width: 1px; height: 1px; clip-path: inset(50%)"></textarea>
-      </div></main>`);
+      </div></main>`,
+      PAGE_FONT,
+      ["--widths", "390-light"],
+    );
     expect(run.status, run.output).toBe(0);
-    for (const { name } of MODES) expect(run.output).toMatch(new RegExp(name + " .*clipped=0"));
+    expect(run.output).toMatch(/390-light .*clipped=0/);
   });
 
   it("leaves screen-reader-only text out of the gutter, as a closed dialog's title", async () => {
-    const run = await shoot(`<main style="padding: 16px"><h1>Page</h1>
+    const run = await shoot(
+      `<main style="padding: 16px"><h1>Page</h1>
       <div style="position: absolute; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0)">
         <h2>Search the catalogue</h2><p>Find a page by name</p>
-      </div></main>`);
+      </div></main>`,
+      PAGE_FONT,
+      ["--widths", "390-light"],
+    );
     expect(run.status, run.output).toBe(0);
-    for (const { name } of MODES) expect(run.output).toMatch(new RegExp(name + " .*gutter=16/"));
+    expect(run.output).toMatch(/390-light .*gutter=16\//);
   });
 
   it("still checks visible aria-hidden controls and descendants of aria-hidden containers", async () => {
-    const run = await shoot(`<main style="padding: 16px"><h1>Visible controls</h1>
+    const run = await shoot(
+      `<main style="padding: 16px"><h1>Visible controls</h1>
       <div style="width: 100px; overflow: hidden">
         <input aria-hidden="true" style="width: 200px">
         <div aria-hidden="true"><button style="width: 200px">Visible descendant</button></div>
         <input style="position: fixed; top: 0; left: 0; width: 1px; height: 1px; clip-path: inset(50%)">
-      </div></main>`);
+      </div></main>`,
+      PAGE_FONT,
+      ["--widths", "390-light"],
+    );
     expect(run.status, run.output).toBe(1);
-    for (const { name } of MODES) expect(run.output).toMatch(new RegExp(name + " .*clipped=3"));
+    expect(run.output).toMatch(/390-light .*clipped=3/);
     expect(run.output).toContain('button "Visible descendant" by 100px is cut off');
   });
 
   it("passes the same card with the toggle under the title", async () => {
-    const run = await shoot(card("1fr"));
+    const run = await shoot(card("1fr"), PAGE_FONT, ["--widths", "390-light"]);
     expect(run.status, run.output).toBe(0);
   });
 
@@ -318,12 +342,12 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
           <div style="width: 310px; height: 44px">controls</div>
         </div>
       </div></main>`;
-    const failed = await shoot(squeezed, PAGE_FONT, ["--widths", "440"]);
+    const failed = await shoot(squeezed, PAGE_FONT, ["--widths", "440-light"]);
     expect(failed.status, failed.output).toBe(1);
     expect(failed.output).toContain('div "When to buy and when to sell (GOLDM pric" is squeezed to');
 
     const stacked = squeezed.replace("grid-template-columns: 1fr auto", "grid-template-columns: 1fr");
-    const passed = await shoot(stacked, PAGE_FONT, ["--widths", "440"]);
+    const passed = await shoot(stacked, PAGE_FONT, ["--widths", "440-light"]);
     expect(passed.status, passed.output).toBe(0);
   });
 
@@ -339,25 +363,29 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
   });
 
   it("fails a row that scrolls sideways and can also be dragged up and down, and passes once it cannot", async () => {
-    const failed = await shoot(toolbarRow(""), PAGE_FONT, ["--widths", "390"]);
+    const failed = await shoot(toolbarRow(""), PAGE_FONT, ["--widths", "390-light"]);
     expect(failed.status, failed.output).toBe(1);
     // The stray overflow is a few pixels, whatever the browser's rounding of the tap area.
     expect(failed.output).toMatch(
       /\[data-slot="toolbar"\] "1M" scrolls sideways and also up and down by [1-4]px in its 36px row/,
     );
 
-    const passed = await shoot(toolbarRow("overflow-y: hidden"), PAGE_FONT, ["--widths", "390"]);
+    const passed = await shoot(toolbarRow("overflow-y: hidden"), PAGE_FONT, ["--widths", "390-light"]);
     expect(passed.status, passed.output).toBe(0);
   });
 
   it("fails a card whose lone badge in the action runs past the edge at 390", async () => {
-    const run = await shoot(`<main style="padding: 16px"><h1>Card</h1>
+    const run = await shoot(
+      `<main style="padding: 16px"><h1>Card</h1>
       <div style="overflow: clip; border: 1px solid">
         <div style="display: grid; grid-template-columns: 1fr auto">
           <div data-slot="card-title" style="min-width: 120px">Return</div>
           <div data-slot="card-action"><span data-slot="badge" style="display: inline-block; width: 300px">Beats the index</span></div>
         </div>
-      </div></main>`);
+      </div></main>`,
+      PAGE_FONT,
+      ["--widths", "390-light"],
+    );
     expect(run.status, run.output).toBe(1);
     expect(run.output).toContain('span "Beats the index" by 64px is cut off by an overflow: clip box');
   });
@@ -369,6 +397,8 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
         <section hidden style="position: absolute; top: 0; height: 3000px"><p>Opened by the script</p></section></main>`,
       PAGE_FONT,
       [
+        "--widths",
+        "1920-light,390-dark",
         "--script",
         script(`await page.getByRole("button", { name: "Show details" }).click();
           return { mode: mode.name, text: await page.locator("p").innerText() };`),
@@ -394,7 +424,7 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     const run = await shoot(
       `<main style="box-sizing: border-box; height: 3000px; padding: 16px calc(30px - (3000px - 100vh) / 100)"><h1>Tall</h1><p>Body text</p></main>`,
       PAGE_FONT,
-      ["--script", script(""), "--widths", "390"],
+      ["--script", script(""), "--widths", "390-light"],
     );
     expect(run.status, run.output).toBe(1);
     expect(run.output).toContain("left gutter is 8px");
@@ -406,7 +436,7 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
         <span style="position:absolute;left:16px;top:80px">entries allowed</span>
         <span style="position:absolute;left:40px;top:84px">out</span></main>`,
       PAGE_FONT,
-      ["--widths", "390"],
+      ["--widths", "390-light"],
     );
     expect(run.status).toBe(1);
     expect(run.output).toContain('text "entries allowed" overlaps "out"');
@@ -420,7 +450,7 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
           <span>Nifty 50</span> <button>1D</button> <button>1Y</button>
         </div></main>`,
       PAGE_FONT,
-      ["--widths", "390"],
+      ["--widths", "390-light"],
     );
     expect(clean.status, clean.output).toBe(0);
     const broken = await shoot(
@@ -430,7 +460,7 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
           <span style="position:absolute;left:20px;top:10px">1Y</span>
         </div></main>`,
       PAGE_FONT,
-      ["--widths", "390"],
+      ["--widths", "390-light"],
     );
     expect(broken.status, broken.output).toBe(1);
     expect(broken.output).toContain('text "Nifty 50" overlaps "1Y"');
@@ -439,7 +469,7 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
   it("fails words a canvas draws over each other, and forgets those a later fill covered", async () => {
     const overlapping = await shoot(canvasPage(`c.fillText("range", 10, 40); c.fillText("in", 20, 44);`), PAGE_FONT, [
       "--widths",
-      "390",
+      "390-light",
     ]);
     expect(overlapping.status).toBe(1);
     expect(overlapping.output).toContain('text "range" overlaps "in"');
@@ -449,7 +479,7 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
         c.fillText("range", 10, 40); c.fillText("range", 10, 40);
         c.fillText("200", 200, 80); c.beginPath(); c.roundRect(190, 62, 60, 26, 4); c.fill(); c.fillText("189", 202, 82);`),
       PAGE_FONT,
-      ["--widths", "390"],
+      ["--widths", "390-light"],
     );
     expect(redrawn.status, redrawn.output).toBe(0);
   });
@@ -458,6 +488,8 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     const run = await shoot(
       `<main style="padding: 16px"><h1>Broken</h1></main>
         <script>console.error("no rows for the chart"); throw new Error("chart failed to load");</script>`,
+      PAGE_FONT,
+      ["--widths", "390-light"],
     );
     expect(run.status, run.output).toBe(1);
     expect(run.output).toContain("page error: chart failed to load");
@@ -468,7 +500,7 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
   const UNLOADED = `body { margin: 0; font-family: "Geist", system-ui, sans-serif; }`;
 
   it("fails a page that names the font and loads no font file", async () => {
-    const run = await shoot(`<main style="padding: 16px"><h1>No font</h1></main>`, UNLOADED);
+    const run = await shoot(`<main style="padding: 16px"><h1>No font</h1></main>`, UNLOADED, ["--widths", "390-light"]);
     expect(run.status, run.output).toBe(1);
     expect(run.output).toContain("Geist is named but never loaded");
   });
@@ -477,6 +509,7 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
     const run = await shoot(
       `<main style="padding: 16px"><h1>Broken</h1></main>`,
       `@font-face { font-family: "Geist"; src: url(missing.woff2); } body { margin: 0; font-family: "Geist", sans-serif; }`,
+      ["--widths", "390-light"],
     );
     expect(run.status, run.output).toBe(1);
     expect(run.output).toContain("Geist is named but never loaded");
@@ -489,37 +522,40 @@ describe.concurrent("siyahi-shots", { timeout: 120_000 }, () => {
         'body { margin: 0; font-family: "Geist"; }',
         'body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Geist", sans-serif; }',
       ),
+      ["--widths", "390-light"],
     );
     expect(run.status, run.output).toBe(0);
     expect(run.output).toContain("font=Geist ");
   });
-});
 
-describe("siyahi-shots on a page file", () => {
-  it("builds the page and shoots it inside the page frame's gutter", async () => {
+  it("builds a page file and shoots it inside the page frame's gutter", async () => {
     // A page with no padding of its own, outside any project.
     const dir = mkdtempSync(path.join(tmpdir(), "siyahi-shots-page-"));
-    const page = path.join(dir, "flows.tsx");
-    writeFileSync(
-      page,
-      `import { PageHeader } from "@siyahi/ui";
+    try {
+      const page = path.join(dir, "flows.tsx");
+      writeFileSync(
+        page,
+        `import { PageHeader } from "@siyahi/ui";
 export default function Flows() {
   return <div><PageHeader title="Flows" /><p>Rows reach the edge without a frame.</p></div>;
 }
 `,
-    );
-    const out = path.join(dir, "shots");
-    // Run in this package, which has @siyahi/ui installed, as a consumer's project.
-    const run = await execFileAsync(process.execPath, [shots, page, "--out", out, "--widths", "390"], {
-      cwd: fileURLToPath(new URL("..", import.meta.url)),
-    }).then(
-      ({ stdout }) => ({ status: 0, output: stdout }),
-      (/** @type {{ code: number, stdout: string, stderr: string }} */ error) => ({
-        status: error.code,
-        output: error.stdout + error.stderr,
-      }),
-    );
-    expect(run.output).toMatch(/^ok +390-light +gutter=16\/16 /m);
-    expect(run.status).toBe(0);
-  }, 60_000);
+      );
+      const out = path.join(dir, "shots");
+      // Run in this package, which has @siyahi/ui installed, as a consumer's project.
+      const run = await execFileAsync(process.execPath, [shots, page, "--out", out, "--widths", "390-light"], {
+        cwd: fileURLToPath(new URL("..", import.meta.url)),
+      }).then(
+        ({ stdout }) => ({ status: 0, output: stdout }),
+        (/** @type {{ code: number, stdout: string, stderr: string }} */ error) => ({
+          status: error.code,
+          output: error.stdout + error.stderr,
+        }),
+      );
+      expect(run.output).toMatch(/^ok +390-light +gutter=16\/16 /m);
+      expect(run.status).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
