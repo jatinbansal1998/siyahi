@@ -170,19 +170,27 @@ async function paneDrawing(index: number, texts: string[]) {
     const proto = CanvasRenderingContext2D.prototype;
     const original = {
       clearRect: proto.clearRect,
+      fillRect: proto.fillRect,
       fillText: proto.fillText,
       beginPath: proto.beginPath,
       moveTo: proto.moveTo,
       lineTo: proto.lineTo,
       stroke: proto.stroke,
     };
+    const clearCanvas = (canvas: HTMLCanvasElement) => {
+      for (let i = drawn.length - 1; i >= 0; i--) if (drawn[i]!.canvas === canvas) drawn.splice(i, 1);
+      for (let i = strokes.length - 1; i >= 0; i--) if (strokes[i]!.canvas === canvas) strokes.splice(i, 1);
+    };
     proto.clearRect = function (this: CanvasRenderingContext2D, x, y, w, h) {
       const { a, d } = this.getTransform();
-      if (a * w >= this.canvas.width - 1 && d * h >= this.canvas.height - 1) {
-        for (let i = drawn.length - 1; i >= 0; i--) if (drawn[i]!.canvas === this.canvas) drawn.splice(i, 1);
-        for (let i = strokes.length - 1; i >= 0; i--) if (strokes[i]!.canvas === this.canvas) strokes.splice(i, 1);
-      }
+      if (a * w >= this.canvas.width - 1 && d * h >= this.canvas.height - 1) clearCanvas(this.canvas);
       original.clearRect.call(this, x, y, w, h);
+    };
+    proto.fillRect = function (this: CanvasRenderingContext2D, x, y, w, h) {
+      const { a, d } = this.getTransform();
+      // Lightweight Charts clears its main pane canvas with a full-size fillRect rather than clearRect.
+      if (a * w >= this.canvas.width - 1 && d * h >= this.canvas.height - 1) clearCanvas(this.canvas);
+      original.fillRect.call(this, x, y, w, h);
     };
     proto.fillText = function (this: CanvasRenderingContext2D, text, x, y, ...rest) {
       const { a, d, e, f } = this.getTransform();
@@ -427,7 +435,12 @@ describe("TimeSeriesChart", { timeout: 60_000 }, () => {
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const linear = await pixels(1);
     await card(1).getByRole("switch").click();
-    await expect.poll(() => pixels(1)).not.toBe(linear);
+    try {
+      await expect.poll(() => pixels(1)).not.toBe(linear);
+    } finally {
+      await card(1).getByRole("switch").click();
+      await card(1).getByRole("button", { name: "1Y" }).click();
+    }
   });
 
   it("writes a candlestick's open, high, low and close in its legend", async () => {
