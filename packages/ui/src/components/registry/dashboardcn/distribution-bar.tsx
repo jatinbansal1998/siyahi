@@ -168,7 +168,7 @@ function DistributionBar({
   useRenderWhenFontsLoad(() => (showLegend ? segments.map(({ name }) => textWidth(name, NAME)).join() : 0))
   const fontVersion = `${fontLoads()}:${textXs()}`
 
-  const { bottom, span, shown, resolved, parts, named, listed, alike, figures, valueLabels } = React.useMemo(() => {
+  const { bottom, span, shown, resolved, parts, named, alike, figures, valueLabels } = React.useMemo(() => {
     void fontVersion
     const total = segments.reduce((sum, segment) => sum + Math.abs(segment.value), 0)
     const gains = segments.reduce((sum, segment) => sum + Math.max(segment.value, 0), 0)
@@ -234,7 +234,6 @@ function DistributionBar({
       resolved: nextResolved,
       parts: nextParts,
       named: nextNamed,
-      listed: nextListed,
       alike: nextAlike,
       figures: nextFigures,
       valueLabels: nextValues,
@@ -242,7 +241,6 @@ function DistributionBar({
   }, [segments, min, max, markers, locale, format, showValues, showLegend, trackWidth, fontVersion])
   const position = (value: number) => ((value - bottom) / span) * 100
   const figure = (segment: (typeof resolved)[number]) => figures.get(segment.key) ?? ""
-  void listed
 
   return (
     <div
