@@ -7,8 +7,13 @@
     "packages/ui": {
       "entry": ["src/index.ts", "test/**/*.test.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
-      // The shadcn CLI adds components; generate.ts copies its tailwind.css, and the mono's font files, by path.
-      "ignoreDependencies": ["shadcn", "@fontsource-variable/jetbrains-mono", "@fontsource-variable/geist-mono"],
+      // The shadcn CLI adds components; generate.ts copies its tailwind.css, and the Geist/mono font files, by path.
+      "ignoreDependencies": [
+        "shadcn",
+        "@fontsource-variable/geist",
+        "@fontsource-variable/jetbrains-mono",
+        "@fontsource-variable/geist-mono",
+      ],
       // Copied shadcn and registry modules are kept whole, with every part
       // they export, so they can be compared with their origin.
       "ignoreIssues": {

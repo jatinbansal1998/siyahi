@@ -11,12 +11,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./shadcn.css";
-@import "@fontsource-variable/geist";
+@import "./geist.css";
 @import "./jetbrains-mono.css";
 @import "./fallback-fonts.css";
 
-/* Tailwind does not scan node_modules, so name the package's own classes. */
-@source "../dist";
+/* Tailwind does not scan node_modules, so name the package's own compiled modules (skipping .d.ts). */
+@source "../dist/**/*.js";
 
 /*
  * The scheme follows the device unless `<html data-theme="light|dark">` names
