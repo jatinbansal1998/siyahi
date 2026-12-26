@@ -65,8 +65,8 @@ import {
   barEndValue,
   barFill,
   normalizePercentStack,
+  percentSeriesRow,
   seriesFill,
-  seriesRow,
   useDrawIn,
 } from "@siyahi/ui/lib/chart-frame"
 import type {
@@ -160,37 +160,20 @@ export function BarChartCard<T extends object, K extends keyof T>({
     [isPercent, props.data, stackedSeries],
   )
   const rows = percent?.data ?? props.data
-  const stackedKeys = useMemo(() => new Set<string>(stackedSeries.map(({ key }) => key)), [stackedSeries])
-  const percentTooltip = useMemo(() => {
-    if (!percent) return undefined
-    const rightFormat = props.rightAxis?.valueFormatter ?? number
-    const fallback = seriesRow(props.series, props.valueFormatter ?? number, lines, rightFormat)
-    return (value: unknown, name: unknown, item: { dataKey?: unknown; payload?: unknown }) => {
-      const key = String(item.dataKey ?? "")
-      if (!stackedKeys.has(key)) return fallback(value, name, item)
-      const entry = props.series.find((s) => s.key === key)
-      const rawRow = item.payload ? percent.rawOf.get(item.payload as T) : undefined
-      const raw = rawRow ? rawRow[key as keyof T] : undefined
-      const share = value == null ? "—" : pct(Number(value))
-      const detail =
-        props.valueFormatter && typeof raw === "number" && Number.isFinite(raw)
-          ? ` (${props.valueFormatter(raw)})`
-          : ""
-      const negative = Boolean(entry?.negativeColor) && value != null && Number(value) < 0
-      const color = negative ? entry?.negativeColor : entry?.color
-      const label = negative && entry?.negativeLabel ? entry.negativeLabel : entry?.label
-      return (
-        <>
-          <span className="size-2.5 shrink-0 rounded-xs" style={{ backgroundColor: color }} />
-          <span className="text-muted-foreground">{label}</span>
-          <span className="ml-auto font-mono font-medium text-foreground tabular-nums">
-            {share}
-            {detail}
-          </span>
-        </>
-      )
-    }
-  }, [percent, props.series, props.valueFormatter, props.rightAxis, lines, stackedKeys, number, pct])
+  const percentTooltip = useMemo(
+    () =>
+      percentSeriesRow(
+        percent,
+        props.series,
+        stackedSeries,
+        pct,
+        props.valueFormatter,
+        number,
+        lines,
+        props.rightAxis?.valueFormatter ?? number,
+      ),
+    [percent, props.series, stackedSeries, pct, props.valueFormatter, number, lines, props.rightAxis],
+  )
 
   return (
     <ChartFrame

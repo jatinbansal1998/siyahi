@@ -627,6 +627,44 @@ export function seriesRow<T>(
   };
 }
 
+/** Tooltip row for `stacked="percent"` charts: prints each stacked series' share with its raw figure in brackets. */
+export function percentSeriesRow<T extends object>(
+  percent: ReturnType<typeof normalizePercentStack<T>> | undefined,
+  series: ChartSeries<T>,
+  stackedSeries: ChartSeries<T>,
+  formatPct: (value: number) => string,
+  formatRaw: ((value: number) => string) | undefined,
+  defaultFormat: (value: number) => string,
+  lines: ChartSeries<T> = [],
+  rightFormat: (value: number) => string = defaultFormat,
+) {
+  if (!percent) return undefined;
+  const stackedKeys = new Set<string>(stackedSeries.map(({ key }) => key));
+  const fallback = seriesRow(series, formatRaw ?? defaultFormat, lines, rightFormat);
+  return (value: unknown, name: unknown, item: { dataKey?: unknown; payload?: unknown }) => {
+    const key = String(item.dataKey ?? "");
+    if (!stackedKeys.has(key)) return fallback(value, name, item);
+    const entry = series.find((s) => s.key === key);
+    const rawRow = item.payload ? percent.rawOf.get(item.payload as T) : undefined;
+    const raw = rawRow ? rawRow[key as keyof T] : undefined;
+    const share = value == null ? "—" : formatPct(Number(value));
+    const detail = formatRaw && typeof raw === "number" && Number.isFinite(raw) ? ` (${formatRaw(raw)})` : "";
+    const negative = Boolean(entry?.negativeColor) && value != null && Number(value) < 0;
+    const color = negative ? entry?.negativeColor : entry?.color;
+    const label = negative && entry?.negativeLabel ? entry.negativeLabel : entry?.label;
+    return (
+      <>
+        <span className="size-2.5 shrink-0 rounded-xs" style={{ backgroundColor: color }} />
+        <span className="text-muted-foreground">{label}</span>
+        <span className="ml-auto font-mono font-medium text-foreground tabular-nums">
+          {share}
+          {detail}
+        </span>
+      </>
+    );
+  };
+}
+
 interface TickProps {
   x?: number | string | undefined;
   y?: number | string | undefined;
