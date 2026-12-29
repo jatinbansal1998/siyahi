@@ -1,20 +1,37 @@
 name: Screenshots
 
-# For a pull request that can change how the catalogue looks: every catalogue
-# page and every component family's page shot by siyahi-shots at 1920, 768, 440 and 390 wide
-# (with touch enabled under 768px), light and dark, attached to
-# the run as the "shots" artifact. The images are for a person to open; the run
-# also fails on siyahi-shots' layout checks.
+# For a pull request that can change how the catalogue looks: affected catalogue
+# pages (or every page when shared code, theme, config or tooling changes) shot
+# by siyahi-shots at 1920, 768, 440 and 390 wide (with touch enabled under 768px),
+# light and dark, attached to the run as the "shots" artifact. The images are for
+# a person to open; the run also fails on siyahi-shots' layout checks.
 on:
   pull_request:
     paths:
-      - "packages/ui/**"
-      - "packages/tools/**"
-      - "apps/catalogue/**"
-      - "DESIGN.md"
-      # A change to how the shots are taken or set up is checked by taking them.
+      - "packages/ui/src/**"
+      - "packages/ui/styles/**"
+      - "packages/ui/package.json"
+      - "packages/ui/vite.config.ts"
+      - "packages/ui/tsconfig.json"
+      - "packages/tools/shots.mjs"
+      - "packages/tools/vite.mjs"
+      - "packages/tools/contrast.mjs"
+      - "packages/tools/color.mjs"
+      - "packages/tools/theme.mjs"
+      - "packages/tools/package.json"
+      - "packages/tools/tsconfig.build.json"
+      - "apps/catalogue/src/**"
+      - "apps/catalogue/index.html"
+      - "apps/catalogue/vite.config.ts"
+      - "apps/catalogue/package.json"
+      - "assets/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      # A change to how the shots are planned, taken, or set up is checked by taking them.
       - ".github/workflows/screenshots.yml"
       - ".github/actions/setup-vp-cached/**"
+      - ".github/scripts/select-shot-routes.mjs"
 
 permissions:
   contents: read
@@ -24,62 +41,66 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Fast host-only planner (~5s, no container pull or install): maps the PR's changed
+  # files to affected catalogue routes and sizes the shard matrix (0 for non-visual,
+  # 2 for <=10 routes, 3 for 11-34 routes, 5 [3 Chromium + 2 WebKit] for full runs).
+  # Always fails open to full if anything is shared, deleted, or unrecognized.
+  plan:
+    name: Plan screenshots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      reason: ${{ steps.plan.outputs.reason }}
+      routes: ${{ steps.plan.outputs.routes }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select affected routes and shard count
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp)
+          trap 'rm -f "$tmp"' EXIT
+          # Empty file fails open to full in select-shot-routes.mjs if the API call fails.
+          if ! gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[].filename' > "$tmp"; then
+            : > "$tmp"
+          fi
+          node .github/scripts/select-shot-routes.mjs --files-file "$tmp" --github-output "$GITHUB_OUTPUT"
+      - name: Write plan summary
+        env:
+          PLAN_MODE: ${{ steps.plan.outputs.mode }}
+          PLAN_REASON: ${{ steps.plan.outputs.reason }}
+          PLAN_ROUTES: ${{ steps.plan.outputs.routes }}
+        run: |
+          {
+            echo "### Screenshots plan"
+            echo "- **Mode:** \`${PLAN_MODE}\`"
+            echo "- **Reason:** ${PLAN_REASON}"
+            if [ "${PLAN_MODE}" = "scoped" ]; then
+              echo "- **Routes:** \`${PLAN_ROUTES}\`"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   shots-shard:
     name: Screenshots ${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }}
+    needs: plan
+    if: needs.plan.outputs.mode != 'skip'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # 9 balanced shards (6 Chromium at concurrency 4 + 3 WebKit at concurrency 2).
-    # WebKit is the critical path; 6 Chromium shards still finish ahead of WebKit while
-    # keeping concurrent PR jobs (8 CI + 9 Screenshots = 17) below GitHub's 20-runner cap.
+    # Dynamic shard matrix from `plan`:
+    # - full (79 pages): 3 Chromium (concurrency 4) + 2 WebKit (concurrency 2) = 5 shards.
+    #   Skipping the 1500ms chart sleep on non-chart pages + mode-interleaved scheduling cuts
+    #   full shooting time enough that 5 shards stay at/below the prior 9-shard wall time while
+    #   cutting full-run runner-minutes ~40% and keeping total concurrent PR jobs at 6 CI + 5 = 11.
+    # - scoped (<=10 pages): 1 Chromium + 1 WebKit = 2 shards.
+    # - scoped (11-34 pages): 2 Chromium + 1 WebKit = 3 shards.
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - browser: chromium
-            shard: 1
-            total: 6
-            concurrency: 4
-            extra_args: ""
-          - browser: chromium
-            shard: 2
-            total: 6
-            concurrency: 4
-            extra_args: ""
-          - browser: chromium
-            shard: 3
-            total: 6
-            concurrency: 4
-            extra_args: ""
-          - browser: chromium
-            shard: 4
-            total: 6
-            concurrency: 4
-            extra_args: ""
-          - browser: chromium
-            shard: 5
-            total: 6
-            concurrency: 4
-            extra_args: ""
-          - browser: chromium
-            shard: 6
-            total: 6
-            concurrency: 4
-            extra_args: ""
-          - browser: webkit
-            shard: 1
-            total: 3
-            concurrency: 2
-            extra_args: "--browser webkit --widths 1366-light,390-dark"
-          - browser: webkit
-            shard: 2
-            total: 3
-            concurrency: 2
-            extra_args: "--browser webkit --widths 1366-light,390-dark"
-          - browser: webkit
-            shard: 3
-            total: 3
-            concurrency: 2
-            extra_args: "--browser webkit --widths 1366-light,390-dark"
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     # Same Playwright image as the CI test jobs; its tag must match the lockfile.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
     steps:
@@ -92,6 +113,9 @@ jobs:
         run: vp run -r build
       - name: Shoot catalogue shard
         shell: bash
+        env:
+          PLAN_MODE: ${{ needs.plan.outputs.mode }}
+          PLAN_ROUTES: ${{ needs.plan.outputs.routes }}
         run: |
           # Bind IPv4 explicitly: inside the Playwright container, `localhost` in Node fetch
           # previously failed all 60 readiness attempts (burning 63s per shard!) against IPv6 ::1.
@@ -118,16 +142,32 @@ jobs:
             const page = await browser.newPage();
             await page.goto(base + "#/overview");
             await page.waitForFunction(() => Boolean(document.documentElement.dataset.catalogueRoutes));
-            const routes = JSON.parse(await page.evaluate(() => document.documentElement.dataset.catalogueRoutes));
+            const liveRoutes = JSON.parse(await page.evaluate(() => document.documentElement.dataset.catalogueRoutes));
             const extra = await page.locator("main a[href^=\"#/overview/\"]").evaluateAll((all) =>
               all.map((anchor) => anchor.getAttribute("href")),
             );
-            for (const link of extra) if (link && !routes.includes(link)) routes.push(link);
+            for (const link of extra) if (link && !liveRoutes.includes(link)) liveRoutes.push(link);
             await browser.close();
-            console.log(routes.map((route) => base + route).join("\n"));
+
+            let target = liveRoutes;
+            if (process.env.PLAN_MODE === "scoped") {
+              const planned = JSON.parse(process.env.PLAN_ROUTES || "[]");
+              const liveSet = new Set(liveRoutes);
+              if (Array.isArray(planned) && planned.length > 0 && planned.every((r) => liveSet.has(r))) {
+                target = liveRoutes.filter((r) => planned.includes(r));
+              } else {
+                console.error("Scoped routes did not match live catalogue routes; failing open to all routes.");
+              }
+            }
+            console.log(target.map((route) => base + route).join("\n"));
           ') > routes.txt
           awk -v part=${{ matrix.shard }} -v total=${{ matrix.total }} 'NR % total == part - 1' routes.txt > part.txt
           mapfile -t part_routes < part.txt
+          if [ "${#part_routes[@]}" -eq 0 ]; then
+            echo "No routes assigned to shard ${{ matrix.shard }}/${{ matrix.total }}."
+            mkdir -p shots
+            exit 0
+          fi
           echo "Shooting ${#part_routes[@]} of $(wc -l < routes.txt) pages (${{ matrix.browser }}, concurrency=${{ matrix.concurrency }})"
           pnpm shots --concurrency ${{ matrix.concurrency }} --out shots ${{ matrix.extra_args }} "${part_routes[@]}"
       - name: Attach this part's images
@@ -139,15 +179,16 @@ jobs:
           retention-days: 1
 
   # Joins the parts into the one "shots" artifact a person downloads, and fails
-  # when any part failed, as the single job did.
+  # when planning or any shard failed.
   shots:
     name: Screenshots
-    needs: shots-shard
-    if: always()
+    needs: [plan, shots-shard]
+    if: always() && !(needs.plan.result == 'success' && needs.plan.outputs.mode == 'skip')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Join the parts' images
+        if: needs.shots-shard.result != 'skipped'
         uses: actions/upload-artifact/merge@v7
         with:
           name: shots
@@ -155,4 +196,6 @@ jobs:
           delete-merged: true
           retention-days: 14
       - name: Every part passed
-        run: test "${{ needs.shots-shard.result }}" = success
+        run: >-
+          test "${{ needs.plan.result }}" = success
+          && test "${{ needs.shots-shard.result }}" = success

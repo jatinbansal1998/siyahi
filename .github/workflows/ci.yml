@@ -126,16 +126,18 @@ jobs:
         run: vp test packages/tools
 
   # Browser suites render the catalogue from source (vite.config.ts aliases @siyahi/ui),
-  # so they need no package build. Four shards keep total concurrent PR jobs (8 CI + 9
-  # Screenshots = 17) below GitHub's 20-runner free cap while staying under Test Tools' time.
+  # so they need no package build. Two shards (~80s tests + ~48s container/setup each)
+  # drop 2 Playwright containers (~1.7 runner-min) per PR/main run after PR #222 cut
+  # total catalogue test time to ~166s, keeping total concurrent PR jobs at 6 CI +
+  # 0-5 Screenshots = 6-11 (well below GitHub Free's 20-runner cap even during bursts).
   test-catalogue:
-    name: Test Catalogue ${{ matrix.shard }}/4
+    name: Test Catalogue ${{ matrix.shard }}/2
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     # The tag must match the lockfile's playwright; a mismatch fails at launch
     # with "Executable doesn't exist".
     container: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -145,8 +147,8 @@ jobs:
         with:
           env-key: playwright
           save-cache: "false"
-      - name: Test catalogue shard ${{ matrix.shard }}/4
-        run: vp test --project catalogue --shard=${{ matrix.shard }}/4
+      - name: Test catalogue shard ${{ matrix.shard }}/2
+        run: vp test --project catalogue --shard=${{ matrix.shard }}/2
 
   # The "Protect main" ruleset requires a check named Test; it passes only when
   # every part of the suite passed.

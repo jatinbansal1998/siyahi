@@ -534,13 +534,11 @@ async function shoot(browser, url, mode) {
     /** @type {Probe} */
     const probe = await page.evaluate(PROBE);
     const height = Math.max(probe.docHeight, mode.height);
-    // Only grow the viewport and wait for resize/chart animations when the viewport actually
-    // changed height or the page contains a chart canvas/SVG that may still be animating.
-    if (height !== mode.height || probe.hasChart) {
-      if (height !== mode.height) await page.setViewportSize({ width: mode.width, height });
-      await page.waitForTimeout(1500);
-      await page.evaluate(SETTLE);
-    }
+    // Grow the viewport for full-page capture and settle CSS reflow; only wait 1500ms for
+    // chart animations/redraws when the page actually contains a chart canvas or SVG.
+    if (height !== mode.height) await page.setViewportSize({ width: mode.width, height });
+    if (probe.hasChart) await page.waitForTimeout(1500);
+    if (height !== mode.height || probe.hasChart) await page.evaluate(SETTLE);
     const base = `${slugOf(url)}-${mode.name}`;
     clearShots(base);
     const count = Math.ceil(height / SEGMENT_MAX);
@@ -613,29 +611,46 @@ for (const arg of positionals) {
 }
 
 const browser = await engine.launch();
-const queue = urls.values();
+// Interleave URLs within each mode so multiple pages load concurrently and a single slow page
+// (or a single-page run) still fans its modes across all workers instead of serializing at the tail.
+const tasks = MODES.flatMap((mode) => urls.map((url) => ({ url, mode })));
+let nextTask = 0;
+let nextPrint = 0;
+/** @type {(string[] | undefined)[]} */
+const pendingLogs = Array.from({ length: tasks.length });
 let failed = false;
+function flushLogs() {
+  while (nextPrint < pendingLogs.length && pendingLogs[nextPrint] !== undefined) {
+    for (const line of /** @type {string[]} */ (pendingLogs[nextPrint])) console.log(line);
+    pendingLogs[nextPrint] = undefined;
+    nextPrint += 1;
+  }
+}
 /** @returns {Promise<void>} */
 async function capturePages() {
-  for (const url of queue) {
-    for (const mode of MODES) {
-      const { probe, ready, height, files, data, browserErrors } = await shoot(browser, url, mode);
-      const problems = problemsOf(probe, ready, browserErrors);
-      failed ||= problems.length > 0;
-      console.log(
-        `${problems.length ? "FAIL" : "ok  "} ${mode.name.padEnd(10)} gutter=${probe.gutterLeft}/${probe.gutterRight} ` +
-          `overflow=${probe.overflow}/${probe.overflowWithScrollbar} clipped=${probe.clipped.length} overlaps=${probe.overlaps.length} font=${probe.font} h1=${JSON.stringify(probe.h1)} ` +
-          `height=${height} ${files.join(" ")}`,
-      );
-      if (data !== undefined) console.log(`     data=${JSON.stringify(data)}`);
-      for (const problem of problems) console.log(`     ${problem}`);
-    }
+  while (nextTask < tasks.length) {
+    const index = nextTask;
+    nextTask += 1;
+    const { url, mode } = /** @type {{ url: string, mode: Mode }} */ (tasks[index]);
+    const { probe, ready, height, files, data, browserErrors } = await shoot(browser, url, mode);
+    const problems = problemsOf(probe, ready, browserErrors);
+    failed ||= problems.length > 0;
+    const lines = [
+      `${problems.length ? "FAIL" : "ok  "} ${mode.name.padEnd(10)} gutter=${probe.gutterLeft}/${probe.gutterRight} ` +
+        `overflow=${probe.overflow}/${probe.overflowWithScrollbar} clipped=${probe.clipped.length} overlaps=${probe.overlaps.length} font=${probe.font} h1=${JSON.stringify(probe.h1)} ` +
+        `height=${height} ${files.join(" ")}`,
+    ];
+    if (data !== undefined) lines.push(`     data=${JSON.stringify(data)}`);
+    for (const problem of problems) lines.push(`     ${problem}`);
+    pendingLogs[index] = lines;
+    flushLogs();
   }
 }
 try {
-  // Share one browser and keep all modes of a page together without opening
-  // the whole catalogue at once.
-  const results = await Promise.allSettled(Array.from({ length: Math.min(concurrency, urls.length) }, capturePages));
+  // Share one browser and keep workers bounded without opening the whole catalogue at once.
+  const workers = Math.min(concurrency, tasks.length);
+  const results = await Promise.allSettled(Array.from({ length: workers }, capturePages));
+  flushLogs();
   const rejected = results.find((result) => result.status === "rejected");
   if (rejected) throw rejected.reason;
 } finally {
