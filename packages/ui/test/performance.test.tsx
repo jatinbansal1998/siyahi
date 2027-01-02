@@ -10,6 +10,7 @@ import { DataTable } from "../src/components/registry/niko-table/core/data-table
 import { DataTableSearchFilter } from "../src/components/registry/niko-table/components/data-table-search-filter";
 import type { DataTableColumnDef } from "../src/components/registry/niko-table/types";
 import { LocalTime } from "../src/components/siyahi/local-time";
+import { BarChartCard } from "../src/components/registry/charts/bar-chart-card";
 import { barFill } from "../src/lib/bar-fill";
 import { fitColumns, sameFittedColumns } from "../src/lib/compact-columns";
 import { fit, textWidth } from "../src/lib/fit-text";
@@ -274,5 +275,61 @@ describe("barFill", () => {
     expect(barFill("var(--chart-1)", true)).toBe(
       "color-mix(in oklab, var(--chart-1) var(--bar-dim-tint), var(--card))",
     );
+  });
+});
+
+describe("ChartFrame avoids unmeasured mount reflow storms and body style tags", () => {
+  it("skips unmeasured 320px mount, injects no <style> tag, and avoids per-tick getBoundingClientRect calls", async () => {
+    class ChartSizedResizeObserver {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe() {
+        this.callback(
+          [{ contentRect: { width: 900, height: 260 } } as ResizeObserverEntry],
+          this as unknown as ResizeObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", ChartSizedResizeObserver);
+    const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get: () => 900,
+    });
+    const rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    const data = Array.from({ length: 120 }, (_, i) => ({
+      day: `2026-01-${String((i % 28) + 1).padStart(2, "0")}-${i}`,
+      value: 100 + (i % 50) * 10,
+    }));
+
+    try {
+      await act(async () =>
+        root.render(
+          <BarChartCard
+            title="Daily flow"
+            data={data}
+            xKey="day"
+            series={[{ key: "value", label: "Flow", color: "var(--chart-1)" }]}
+            height={260}
+          />,
+        ),
+      );
+      expect(container.querySelectorAll("style")).toHaveLength(0);
+      // Skipping unmeasured mount + disabled/known CartesianGrid generators eliminates Recharts' DOM
+      // measureTextWithDOM span reflows completely (0 HTMLSpanElement getBoundingClientRect calls).
+      const spanRectCalls = rectSpy.mock.instances.filter((el) => el instanceof HTMLSpanElement);
+      expect(spanRectCalls).toHaveLength(0);
+      expect(rectSpy.mock.calls.length).toBeLessThan(10);
+      expect(container.querySelector('[data-slot="chart"] svg')).not.toBeNull();
+      expect(container.querySelectorAll(".recharts-cartesian-grid-horizontal line").length).toBeGreaterThanOrEqual(4);
+      expect(container.querySelectorAll(".recharts-cartesian-grid-vertical line")).toHaveLength(0);
+    } finally {
+      if (originalClientWidth) {
+        Object.defineProperty(HTMLElement.prototype, "clientWidth", originalClientWidth);
+      } else {
+        delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+      }
+    }
   });
 });
