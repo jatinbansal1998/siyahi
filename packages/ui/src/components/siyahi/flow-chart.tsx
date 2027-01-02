@@ -272,36 +272,40 @@ export function FlowChartCard({
               {held ? `${name(held)}, ${pct(amount / total, 0)}` : totalLabel}
             </span>
           </div>
-          {width > 0 && bands.length > 0 && (
-            <svg
-              ref={svgRef}
-              width={width}
-              height={height}
-              role="group"
-              aria-label="Amounts from each source to each target"
-              className="block text-xs"
-              onClick={(event) => event.target === event.currentTarget && setPicked(null)}
-            >
-              {/* The marks stand in the order the arrow keys walk them. */}
-              {column(sources, "from", 0)}
-              {bands.map((band, index) => {
-                const { from, to, value, y0, y1 } = band;
-                const thick = Math.max(1, band.height);
-                const middle = (left + right) / 2;
-                const strength = held === null ? 0.5 : covers(held, band) ? 0.8 : 0.12;
-                return (
-                  <path
-                    key={`${from}\n${to}`}
-                    data-slot="flow-band"
-                    {...mark(sources.length + index, { from, to }, value)}
-                    {...pointer({ from, to })}
-                    d={`M${left},${y0}C${middle},${y0} ${middle},${y1} ${right},${y1}v${thick}C${middle},${y1 + thick} ${middle},${y0 + thick} ${left},${y0 + thick}Z`}
-                    style={{ fill: colorOf(from), fillOpacity: strength }}
-                  />
-                );
-              })}
-              {column(targets, "to", sources.length + bands.length)}
-            </svg>
+          {bands.length > 0 && (
+            <div style={{ height }}>
+              {width > 0 && (
+                <svg
+                  ref={svgRef}
+                  width={width}
+                  height={height}
+                  role="group"
+                  aria-label="Amounts from each source to each target"
+                  className="block text-xs"
+                  onClick={(event) => event.target === event.currentTarget && setPicked(null)}
+                >
+                  {/* The marks stand in the order the arrow keys walk them. */}
+                  {column(sources, "from", 0)}
+                  {bands.map((band, index) => {
+                    const { from, to, value, y0, y1 } = band;
+                    const thick = Math.max(1, band.height);
+                    const middle = (left + right) / 2;
+                    const strength = held === null ? 0.5 : covers(held, band) ? 0.8 : 0.12;
+                    return (
+                      <path
+                        key={`${from}\n${to}`}
+                        data-slot="flow-band"
+                        {...mark(sources.length + index, { from, to }, value)}
+                        {...pointer({ from, to })}
+                        d={`M${left},${y0}C${middle},${y0} ${middle},${y1} ${right},${y1}v${thick}C${middle},${y1 + thick} ${middle},${y0 + thick} ${left},${y0 + thick}Z`}
+                        style={{ fill: colorOf(from), fillOpacity: strength }}
+                      />
+                    );
+                  })}
+                  {column(targets, "to", sources.length + bands.length)}
+                </svg>
+              )}
+            </div>
           )}
         </div>
       </CardContent>

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { FlowChartCard } from "../src/components/siyahi/flow-chart";
 import { flowLayout } from "../src/lib/flow";
@@ -102,5 +103,48 @@ describe("FlowChartCard", () => {
     expect(readout()).toBe("₹250Funds, 33%");
     await press(marks[6]!, "Escape");
     expect(readout()).toBe("₹750Bought in all");
+  });
+
+  it("reserves the chart height before width is measured so content below does not shift on mount", async () => {
+    const html = renderToStaticMarkup(chart());
+    expect(html).toContain("height:200px");
+
+    let reportWidth: ((width: number) => void) | undefined;
+    const original = globalThis.ResizeObserver;
+    class DeferredResizeObserver {
+      constructor(private readonly callback: ResizeObserverCallback) {
+        reportWidth = (width: number) => {
+          this.callback(
+            [{ contentRect: { width, height: 200 } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          );
+        };
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    Object.defineProperty(globalThis, "ResizeObserver", {
+      configurable: true,
+      writable: true,
+      value: DeferredResizeObserver,
+    });
+    try {
+      await mount(chart());
+      const box = document.querySelector<HTMLElement>('[data-slot="flow-chart"] > div:last-child');
+      expect(box?.style.height).toBe("200px");
+      expect(document.querySelector('[data-slot="flow-chart"] svg')).toBeNull();
+
+      await act(async () => reportWidth?.(600));
+      const svg = document.querySelector('[data-slot="flow-chart"] svg');
+      expect(svg?.getAttribute("width")).toBe("600");
+      expect(svg?.getAttribute("height")).toBe("200");
+    } finally {
+      Object.defineProperty(globalThis, "ResizeObserver", {
+        configurable: true,
+        writable: true,
+        value: original,
+      });
+    }
   });
 });
