@@ -84,10 +84,38 @@ import {
 } from "@siyahi/ui/lib/chart-marks";
 import { useFormat } from "@siyahi/ui/lib/format";
 import { fitsLog, linearAxis, logAxis } from "@siyahi/ui/lib/ticks";
-import { useElementWidth } from "@siyahi/ui/lib/use-element-width";
+import { useMeasuredElementWidth } from "@siyahi/ui/lib/use-element-width";
 import { useRenderWhenFontsLoad } from "@siyahi/ui/lib/use-render-when-fonts-load";
 
 const AXIS_TITLE = "fill-muted-foreground text-xs";
+/** Recharts' CartesianGrid runs its default tick generator (calling DOM getBoundingClientRect per tick) even when a grid direction is disabled; return [] to skip it. */
+const NO_GRID_LINES = (): number[] => [];
+
+/** Maps precomputed axis ticks to pixel coordinates without Recharts' DOM `measureTextWithDOM` reflow loop. */
+function gridCoordinates(
+  ticks: readonly number[],
+  scale: { map(input: unknown): number | undefined } | undefined,
+  minValue: number,
+  maxValue: number,
+  syncWithTicks: boolean,
+): number[] {
+  if (!scale) return [];
+  const values: number[] = [];
+  let hasMin = false;
+  let hasMax = false;
+  for (const tick of ticks) {
+    const coord = scale.map(tick);
+    if (typeof coord !== "number" || !Number.isFinite(coord)) continue;
+    if (coord === minValue) hasMin = true;
+    if (coord === maxValue) hasMax = true;
+    values.push(coord);
+  }
+  if (!syncWithTicks) {
+    if (!hasMin) values.push(minValue);
+    if (!hasMax) values.push(maxValue);
+  }
+  return values;
+}
 // Recharts 3.8 draws tick labels in a layer of their own, which the core chart's
 // muted-tick rule no longer reaches, so they would keep Recharts' #666 in both schemes. Ticks take the page face:
 // Recharts drops ticks that would collide by measuring each label in the body's font, so a tick drawn in another
@@ -1216,7 +1244,7 @@ export function ChartFrame<T extends object, K extends keyof T>({
 }: ChartFrameProps<T, K>) {
   const { number } = useFormat();
   const clipId = useId();
-  const [contentRef, contentWidth] = useElementWidth<HTMLDivElement>();
+  const [contentRef, contentWidth, contentMeasured] = useMeasuredElementWidth<HTMLDivElement>();
   const benchmarkLine = useMemo<ChartReferenceLine | undefined>(
     () => (benchmark ? { y: benchmark.value, label: benchmark.label, emphasis: "strong" } : undefined),
     [benchmark],
@@ -1305,14 +1333,15 @@ export function ChartFrame<T extends object, K extends keyof T>({
   }
   const leftMarks = horizontal ? marks : [...leftSeries, ...leftLines];
   const config: ChartConfig = useMemo(() => {
+    // ChartFrame styles every mark, legend chip, and tooltip row with explicit tokens rather than ChartStyle's
+    // `--color-<key>` CSS variables; omitting `color` here prevents shadcn's <ChartStyle> from injecting a <style>
+    // tag inside <body> per chart (which invalidates Blink's document stylesheet cache during mount).
     const entries: ChartConfig = Object.fromEntries([
-      ...series.flatMap(({ key, label, color, negativeColor, negativeLabel }) => [
-        [key, { label, color }],
-        ...(negativeColor && negativeLabel
-          ? [[`${key}__negative`, { label: negativeLabel, color: negativeColor }]]
-          : []),
+      ...series.flatMap(({ key, label, negativeColor, negativeLabel }) => [
+        [key, { label }],
+        ...(negativeColor && negativeLabel ? [[`${key}__negative`, { label: negativeLabel }]] : []),
       ]),
-      ...(lines ?? []).map(({ key, label, color }) => [key, { label, color, icon: lineIcon(color) }]),
+      ...(lines ?? []).map(({ key, label, color }) => [key, { label, icon: lineIcon(color) }]),
     ]);
     for (const { key, label, figure } of [...series, ...(lines ?? [])]) {
       if (!figure) continue;
@@ -1501,6 +1530,31 @@ export function ChartFrame<T extends object, K extends keyof T>({
     () => ({ top: topMargin, left: 0, right: chartMarginRight }),
     [topMargin, chartMarginRight],
   );
+  const verticalGridGenerator = !horizontal
+    ? NO_GRID_LINES
+    : sideTicks.length > 0
+      ? ({
+          xAxis,
+          offset,
+        }: {
+          xAxis?: { scale?: { map(input: unknown): number | undefined } | undefined } | undefined;
+          offset: { left: number; width: number };
+        }) =>
+          gridCoordinates(sideTicks, xAxis?.scale, offset.left, offset.left + offset.width, barEndValues !== undefined)
+      : undefined;
+  const horizontalGridGenerator = horizontal
+    ? NO_GRID_LINES
+    : leftTicks && leftTicks.length > 0
+      ? ({
+          yAxis,
+          offset,
+        }: {
+          yAxis?: { scale?: { map(input: unknown): number | undefined } | undefined } | undefined;
+          offset: { top: number; height: number };
+        }) =>
+          gridCoordinates(leftTicks, yAxis?.scale, offset.top, offset.top + offset.height, barEndValues !== undefined)
+      : undefined;
+  const initialDimension = useMemo(() => ({ width: Math.max(contentWidth, 320), height }), [contentWidth, height]);
   const [crowdedKey, setCrowdedKey] = useState("");
   const [crowdedAnnotationKey, setCrowdedAnnotationKey] = useState("");
   const crowded = crowdedKey ? crowdedKey.split(",").flatMap((index) => referenceLines[Number(index)] ?? []) : [];
@@ -1542,289 +1596,304 @@ export function ChartFrame<T extends object, K extends keyof T>({
                 onRaise={setRaisedKey}
               />
             )}
-            <ChartContainer
-              config={config}
-              className={cn("aspect-auto w-full", onClick && "cursor-pointer")}
-              style={plotStyle}
-              data-drawn={drawn ? "" : undefined}
-            >
-              <Chart
-                data={data}
-                layout={horizontal ? "vertical" : "horizontal"}
-                stackOffset={stackOffset}
-                onClick={onClick}
-                // By value, not Recharts' default index: linked charts may cover different stretches of the same axis.
-                syncId={syncId}
-                syncMethod="value"
-                // Selection reads the hovered category in this event; defer no pointer updates.
-                throttledEvents={onClick ? [] : undefined}
-                // Bottom-axis ticks need room at the right end; sideways labels already have the left axis.
-                // A sideways chart's value axis ends in a centred tick label, which needs half its width past the plot.
-                // Room above the plot for half the top tick label, so that label centres on its gridline.
-                // With names at the line ends, the plot stops short of the card's edge and the names sit in that gutter.
-                // Charts linked by a syncId take the widest room any of them needs on each side (useSharedEdges).
-                margin={chartMargin}
+            {!contentMeasured ? (
+              <div data-slot="chart-measuring" className="w-full" style={plotStyle} />
+            ) : (
+              <ChartContainer
+                config={config}
+                initialDimension={initialDimension}
+                className={cn("aspect-auto w-full", onClick && "cursor-pointer")}
+                style={plotStyle}
+                data-drawn={drawn ? "" : undefined}
               >
-                {!horizontal && hasLeftAxis && !leftTicks && (
-                  <AxisWidth tickText={yTickText} titled={yLabel !== undefined} onWidth={setAxisWidth} />
-                )}
-                {hasRightAxis && !rightTicks && (
-                  <AxisWidth
-                    yAxisId={RIGHT_AXIS}
-                    tickText={rightTickText}
-                    titled={rightAxis?.label !== undefined}
-                    onWidth={setRightAxisWidth}
-                  />
-                )}
-                {/* Gridlines read against an axis' numbers: bars with their figures at their ends need neither. */}
-                {(!barEndValues || yTickFormatter) && (
-                  // Past its last tick the plot keeps room for the figures, where a gridline would mark no value.
-                  <CartesianGrid
-                    vertical={horizontal}
-                    horizontal={!horizontal}
-                    syncWithTicks={barEndValues !== undefined}
-                  />
-                )}
-                {horizontal ? (
-                  <>
-                    {/* The value axis shows along the bottom once a page gives it a tick format to read by. */}
-                    <XAxis
-                      type="number"
-                      niceTicks={linear ? undefined : "snap125"}
-                      hide={!yTickFormatter}
-                      padding={{ right: endValueRoom }}
-                      domain={linear?.domain ?? yDomain}
-                      ticks={(yTicks as number[] | undefined) ?? linear?.ticks}
-                      tickLine={false}
-                      axisLine={false}
-                      tickMargin={8}
-                      tickFormatter={sideTickLabel}
-                      tick={sideTickText ? <ValueTick axis="x" text={sideTickText} {...TICK} /> : PLAIN_TICK}
+                <Chart
+                  data={data}
+                  layout={horizontal ? "vertical" : "horizontal"}
+                  stackOffset={stackOffset}
+                  onClick={onClick}
+                  // By value, not Recharts' default index: linked charts may cover different stretches of the same axis.
+                  syncId={syncId}
+                  syncMethod="value"
+                  // Selection reads the hovered category in this event; defer no pointer updates.
+                  throttledEvents={onClick ? [] : undefined}
+                  // Bottom-axis ticks need room at the right end; sideways labels already have the left axis.
+                  // A sideways chart's value axis ends in a centred tick label, which needs half its width past the plot.
+                  // Room above the plot for half the top tick label, so that label centres on its gridline.
+                  // With names at the line ends, the plot stops short of the card's edge and the names sit in that gutter.
+                  // Charts linked by a syncId take the widest room any of them needs on each side (useSharedEdges).
+                  margin={chartMargin}
+                >
+                  {!horizontal && hasLeftAxis && !leftTicks && (
+                    <AxisWidth tickText={yTickText} titled={yLabel !== undefined} onWidth={setAxisWidth} />
+                  )}
+                  {hasRightAxis && !rightTicks && (
+                    <AxisWidth
+                      yAxisId={RIGHT_AXIS}
+                      tickText={rightTickText}
+                      titled={rightAxis?.label !== undefined}
+                      onWidth={setRightAxisWidth}
                     />
-                    <HorizontalAxis
-                      data={data}
-                      xKey={xKey}
-                      xFormatter={xFormatter}
-                      xTickDetail={xTickDetail}
-                      xTicks={xTicks}
+                  )}
+                  {/* Gridlines read against an axis' numbers: bars with their figures at their ends need neither. */}
+                  {(!barEndValues || yTickFormatter) && (
+                    // Past its last tick the plot keeps room for the figures, where a gridline would mark no value.
+                    <CartesianGrid
+                      vertical={horizontal}
+                      horizontal={!horizontal}
+                      verticalCoordinatesGenerator={verticalGridGenerator}
+                      horizontalCoordinatesGenerator={horizontalGridGenerator}
+                      syncWithTicks={barEndValues !== undefined}
                     />
-                  </>
-                ) : (
-                  <>
-                    <XAxis
-                      dataKey={xKey as string}
-                      type={xDomain ? "number" : "category"}
-                      domain={xDomain}
-                      ticks={drawnTicks as (number | string)[] | undefined}
-                      height={xAxisHeight}
-                      label={xLabel ? { value: xLabel, position: "insideBottom", className: AXIS_TITLE } : undefined}
-                      tickLine={false}
-                      axisLine={false}
-                      tickMargin={8}
-                      tickFormatter={(value: T[K]) => xFormatter(value)}
-                      tick={xAxisTick}
-                      // Recharts' default drops a tick it thinks would collide or overflow; these are the page's own,
-                      // each with a second line, or chosen to fit.
-                      interval={xTickDetail || drawnTicks ? 0 : undefined}
-                    />
-                    {/* Value ticks step by 1, 2, 2.5 or 5 × 10ⁿ: ₹0.5L, ₹1L, ₹1.5L, never ₹0.95L. */}
-                    <YAxis
-                      hide={!hasLeftAxis}
-                      scale={valueAxis.scale}
-                      niceTicks={log || linear ? undefined : "snap125"}
-                      tickLine={false}
-                      axisLine={false}
-                      // As wide as its labels, or as the widest axis of a linked group (useSharedEdges).
-                      // "auto" only until that is known: Recharts starts each redraw of an auto axis from 60px, so a
-                      // plot swung between two widths, and a note that fitted one and not the other redrew the chart
-                      // without end.
-                      width={edges.left > 0 ? edges.left : "auto"}
-                      domain={log?.domain ?? linear?.domain ?? yDomain}
-                      ticks={log?.ticks ?? (yTicks as number[] | undefined) ?? linear?.ticks}
-                      label={
-                        yLabel
-                          ? {
-                              value: yLabel,
-                              angle: -90,
-                              position: "insideLeft",
-                              style: { textAnchor: "middle" },
-                              className: AXIS_TITLE,
-                            }
-                          : undefined
-                      }
-                      // Recharts calls a tick formatter with (value, index); a page's formatter may
-                      // read a second parameter of its own, such as pct's decimals, so it gets the value alone.
-                      // A page's formatter gets the axis' scale only when it asks for one: valueFormatter may read a second
-                      // parameter of its own, such as pct's decimals.
-                      tick={yTickFormatter ? <ValueTick axis="y" text={yTickText} {...TICK} /> : PLAIN_TICK}
-                      tickFormatter={yTickFormatter ? undefined : (value: number) => formatValue(value)}
-                    />
-                    {hasRightAxis && (
-                      <YAxis
-                        yAxisId={RIGHT_AXIS}
-                        orientation="right"
-                        niceTicks={rightLinear ? undefined : "snap125"}
+                  )}
+                  {horizontal ? (
+                    <>
+                      {/* The value axis shows along the bottom once a page gives it a tick format to read by. */}
+                      <XAxis
+                        type="number"
+                        niceTicks={linear ? undefined : "snap125"}
+                        hide={!yTickFormatter}
+                        padding={{ right: endValueRoom }}
+                        domain={linear?.domain ?? yDomain}
+                        ticks={(yTicks as number[] | undefined) ?? linear?.ticks}
                         tickLine={false}
                         axisLine={false}
-                        width={rightWidth > 0 ? rightWidth : "auto"}
-                        domain={rightLinear?.domain ?? rightAxis?.domain}
-                        ticks={(rightAxis?.ticks as number[] | undefined) ?? rightLinear?.ticks}
+                        tickMargin={8}
+                        tickFormatter={sideTickLabel}
+                        tick={sideTickText ? <ValueTick axis="x" text={sideTickText} {...TICK} /> : PLAIN_TICK}
+                      />
+                      <HorizontalAxis
+                        data={data}
+                        xKey={xKey}
+                        xFormatter={xFormatter}
+                        xTickDetail={xTickDetail}
+                        xTicks={xTicks}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <XAxis
+                        dataKey={xKey as string}
+                        type={xDomain ? "number" : "category"}
+                        domain={xDomain}
+                        ticks={drawnTicks as (number | string)[] | undefined}
+                        height={xAxisHeight}
+                        label={xLabel ? { value: xLabel, position: "insideBottom", className: AXIS_TITLE } : undefined}
+                        tickLine={false}
+                        axisLine={false}
+                        tickMargin={8}
+                        tickFormatter={(value: T[K]) => xFormatter(value)}
+                        tick={xAxisTick}
+                        // Recharts' default drops a tick it thinks would collide or overflow; these are the page's own,
+                        // each with a second line, or chosen to fit.
+                        interval={xTickDetail || drawnTicks ? 0 : undefined}
+                      />
+                      {/* Value ticks step by 1, 2, 2.5 or 5 × 10ⁿ: ₹0.5L, ₹1L, ₹1.5L, never ₹0.95L. */}
+                      <YAxis
+                        hide={!hasLeftAxis}
+                        scale={valueAxis.scale}
+                        niceTicks={log || linear ? undefined : "snap125"}
+                        tickLine={false}
+                        axisLine={false}
+                        // As wide as its labels, or as the widest axis of a linked group (useSharedEdges).
+                        // "auto" only until that is known: Recharts starts each redraw of an auto axis from 60px, so a
+                        // plot swung between two widths, and a note that fitted one and not the other redrew the chart
+                        // without end.
+                        width={edges.left > 0 ? edges.left : "auto"}
+                        domain={log?.domain ?? linear?.domain ?? yDomain}
+                        ticks={log?.ticks ?? (yTicks as number[] | undefined) ?? linear?.ticks}
+                        interval={leftTicks ? 0 : undefined}
                         label={
-                          rightAxis?.label
+                          yLabel
                             ? {
-                                value: rightAxis.label,
-                                angle: 90,
-                                position: "insideRight",
+                                value: yLabel,
+                                angle: -90,
+                                position: "insideLeft",
                                 style: { textAnchor: "middle" },
                                 className: AXIS_TITLE,
                               }
                             : undefined
                         }
-                        tick={
-                          rightAxis?.tickFormatter ? (
-                            <ValueTick axis="y" yAxisId={RIGHT_AXIS} text={rightTickText} {...TICK} />
-                          ) : (
-                            PLAIN_TICK
-                          )
-                        }
-                        tickFormatter={
-                          rightAxis?.tickFormatter ? undefined : (value: number) => rightFormatValue(value)
+                        // Recharts calls a tick formatter with (value, index); a page's formatter may
+                        // read a second parameter of its own, such as pct's decimals, so it gets the value alone.
+                        // A page's formatter gets the axis' scale only when it asks for one: valueFormatter may read a second
+                        // parameter of its own, such as pct's decimals.
+                        tick={yTickFormatter ? <ValueTick axis="y" text={yTickText} {...TICK} /> : PLAIN_TICK}
+                        tickFormatter={yTickFormatter ? undefined : (value: number) => formatValue(value)}
+                      />
+                      {hasRightAxis && (
+                        <YAxis
+                          yAxisId={RIGHT_AXIS}
+                          orientation="right"
+                          niceTicks={rightLinear ? undefined : "snap125"}
+                          tickLine={false}
+                          axisLine={false}
+                          width={rightWidth > 0 ? rightWidth : "auto"}
+                          domain={rightLinear?.domain ?? rightAxis?.domain}
+                          ticks={(rightAxis?.ticks as number[] | undefined) ?? rightLinear?.ticks}
+                          interval={rightTicks ? 0 : undefined}
+                          label={
+                            rightAxis?.label
+                              ? {
+                                  value: rightAxis.label,
+                                  angle: 90,
+                                  position: "insideRight",
+                                  style: { textAnchor: "middle" },
+                                  className: AXIS_TITLE,
+                                }
+                              : undefined
+                          }
+                          tick={
+                            rightAxis?.tickFormatter ? (
+                              <ValueTick axis="y" yAxisId={RIGHT_AXIS} text={rightTickText} {...TICK} />
+                            ) : (
+                              PLAIN_TICK
+                            )
+                          }
+                          tickFormatter={
+                            rightAxis?.tickFormatter ? undefined : (value: number) => rightFormatValue(value)
+                          }
+                        />
+                      )}
+                    </>
+                  )}
+                  {(crossesZero || barEndValues) &&
+                    (horizontal ? (
+                      <ReferenceLine x={0} stroke="var(--border)" />
+                    ) : (
+                      <ReferenceLine y={0} stroke="var(--border)" />
+                    ))}
+                  {referenceLines.map((line) => {
+                    const {
+                      label,
+                      emphasis = "muted",
+                      labelPosition = "insideTopLeft",
+                      yAxis,
+                      edge = "middle",
+                      ...at
+                    } = line;
+                    return (
+                      <ReferenceLine
+                        key={`${at.x ?? ""}:${at.y ?? ""}:${yAxis ?? ""}:${label ?? ""}`}
+                        // Sideways, a value level runs down the plot and a category mark across it.
+                        {...(horizontal ? { x: at.y, y: at.x } : at)}
+                        yAxisId={!horizontal && yAxis === "right" ? RIGHT_AXIS : undefined}
+                        position={edge}
+                        stroke={emphasis === "strong" ? "var(--foreground)" : "var(--muted-foreground)"}
+                        shape={haloLine}
+                        strokeDasharray={at.y === undefined ? undefined : "4 4"}
+                        label={
+                          label === undefined || notePlacedByChart(line)
+                            ? undefined
+                            : {
+                                value: label,
+                                // A benchmark's name sits above its rule sideways, and at the right end over columns.
+                                position:
+                                  line !== benchmarkLine ? labelPosition : horizontal ? "top" : "insideTopRight",
+                                // A halo in the card's colour keeps the label readable over a bar or an area it crosses.
+                                className: cn(
+                                  "stroke-card text-xs",
+                                  line === benchmarkLine ? "fill-foreground" : "fill-muted-foreground",
+                                ),
+                                style: { paintOrder: "stroke", strokeWidth: 3, strokeLinejoin: "round" },
+                              }
                         }
                       />
-                    )}
-                  </>
-                )}
-                {(crossesZero || barEndValues) &&
-                  (horizontal ? (
-                    <ReferenceLine x={0} stroke="var(--border)" />
-                  ) : (
-                    <ReferenceLine y={0} stroke="var(--border)" />
-                  ))}
-                {referenceLines.map((line) => {
-                  const {
-                    label,
-                    emphasis = "muted",
-                    labelPosition = "insideTopLeft",
-                    yAxis,
-                    edge = "middle",
-                    ...at
-                  } = line;
-                  return (
-                    <ReferenceLine
-                      key={`${at.x ?? ""}:${at.y ?? ""}:${yAxis ?? ""}:${label ?? ""}`}
-                      // Sideways, a value level runs down the plot and a category mark across it.
-                      {...(horizontal ? { x: at.y, y: at.x } : at)}
-                      yAxisId={!horizontal && yAxis === "right" ? RIGHT_AXIS : undefined}
-                      position={edge}
-                      stroke={emphasis === "strong" ? "var(--foreground)" : "var(--muted-foreground)"}
-                      shape={haloLine}
-                      strokeDasharray={at.y === undefined ? undefined : "4 4"}
-                      label={
-                        label === undefined || notePlacedByChart(line)
-                          ? undefined
-                          : {
-                              value: label,
-                              // A benchmark's name sits above its rule sideways, and at the right end over columns.
-                              position: line !== benchmarkLine ? labelPosition : horizontal ? "top" : "insideTopRight",
-                              // A halo in the card's colour keeps the label readable over a bar or an area it crosses.
-                              className: cn(
-                                "stroke-card text-xs",
-                                line === benchmarkLine ? "fill-foreground" : "fill-muted-foreground",
-                              ),
-                              style: { paintOrder: "stroke", strokeWidth: 3, strokeLinejoin: "round" },
-                            }
+                    );
+                  })}
+                  <PlacedTooltip
+                    data={data}
+                    xKey={xKey}
+                    horizontal={horizontal}
+                    extent={extent}
+                    rightExtent={rightExtent}
+                    // The heading comes from the hovered row, not Recharts' label,
+                    // which is the series name whenever the category is not a string.
+                    labelFormatter={tooltipLabelFormatter}
+                    formatter={tooltipFormatter}
+                  />
+                  {!horizontal && periods && periods.length > 0 && (
+                    <ShadedPeriods data={data} xKey={xKey} periods={periods} />
+                  )}
+                  {(forecastFrom !== undefined || today !== undefined) && (
+                    <TimeMarks
+                      data={data}
+                      xKey={xKey}
+                      forecastFrom={forecastFrom}
+                      today={today}
+                      clipId={clipId}
+                      hatch={forecastHatch}
+                    />
+                  )}
+                  {children}
+                  {!horizontal && periods && periods.length > 0 && (
+                    <ShadedPeriodLabels data={data} xKey={xKey} periods={periods} />
+                  )}
+                  {!horizontal && annotations && annotations.length > 0 && (
+                    <PointAnnotations
+                      data={data}
+                      xKey={xKey}
+                      extent={extent}
+                      rightExtent={rightExtent}
+                      filledExtent={filledExtent}
+                      rightFilledExtent={rightFilledExtent}
+                      lineValues={lineValues}
+                      rightLineValues={rightLineValues}
+                      periods={periods}
+                      annotations={annotations}
+                      onCrowded={setCrowdedAnnotationKey}
+                    />
+                  )}
+                  {referenceLines.some(notePlacedByChart) && (
+                    <EventNotes
+                      data={data}
+                      xKey={xKey}
+                      extent={extent}
+                      rightExtent={rightExtent}
+                      referenceLines={referenceLines}
+                      onCrowded={setCrowdedKey}
+                    />
+                  )}
+                  {raised &&
+                    // The raised grey line, over every other, solid up to a forecast and dashed after it like the rest.
+                    (forecastFrom === undefined ? ["solid"] : ["chart-actual", "chart-forecast"]).map((part) => (
+                      <Line
+                        key={`raised-${part}`}
+                        dataKey={raised.key}
+                        yAxisId={raised.yAxis === "right" ? RIGHT_AXIS : undefined}
+                        type={curve}
+                        stroke="var(--foreground)"
+                        strokeWidth={2}
+                        strokeDasharray={part === "chart-forecast" ? "5 4" : undefined}
+                        className={part === "solid" ? "chart-raised" : `chart-raised ${part}`}
+                        dot={false}
+                        activeDot={false}
+                        tooltipType="none"
+                        legendType="none"
+                        isAnimationActive={false}
+                      />
+                    ))}
+                  {ends ? (
+                    <EndLabels data={data} xKey={xKey} series={series} />
+                  ) : showTopLegend || legendRepeatsTitle ? null : (
+                    <ChartLegend
+                      content={
+                        quiet ? (
+                          <QuietLegend
+                            series={marks}
+                            raisable={endLabels}
+                            raised={raised?.key}
+                            onRaise={setRaisedKey}
+                          />
+                        ) : (
+                          (legend ?? <SeriesLegend series={series} lines={lines} />)
+                        )
                       }
+                      itemSorter={null}
                     />
-                  );
-                })}
-                <PlacedTooltip
-                  data={data}
-                  xKey={xKey}
-                  horizontal={horizontal}
-                  extent={extent}
-                  rightExtent={rightExtent}
-                  // The heading comes from the hovered row, not Recharts' label,
-                  // which is the series name whenever the category is not a string.
-                  labelFormatter={tooltipLabelFormatter}
-                  formatter={tooltipFormatter}
-                />
-                {!horizontal && periods && periods.length > 0 && (
-                  <ShadedPeriods data={data} xKey={xKey} periods={periods} />
-                )}
-                {(forecastFrom !== undefined || today !== undefined) && (
-                  <TimeMarks
-                    data={data}
-                    xKey={xKey}
-                    forecastFrom={forecastFrom}
-                    today={today}
-                    clipId={clipId}
-                    hatch={forecastHatch}
-                  />
-                )}
-                {children}
-                {!horizontal && periods && periods.length > 0 && (
-                  <ShadedPeriodLabels data={data} xKey={xKey} periods={periods} />
-                )}
-                {!horizontal && annotations && annotations.length > 0 && (
-                  <PointAnnotations
-                    data={data}
-                    xKey={xKey}
-                    extent={extent}
-                    rightExtent={rightExtent}
-                    filledExtent={filledExtent}
-                    rightFilledExtent={rightFilledExtent}
-                    lineValues={lineValues}
-                    rightLineValues={rightLineValues}
-                    periods={periods}
-                    annotations={annotations}
-                    onCrowded={setCrowdedAnnotationKey}
-                  />
-                )}
-                {referenceLines.some(notePlacedByChart) && (
-                  <EventNotes
-                    data={data}
-                    xKey={xKey}
-                    extent={extent}
-                    rightExtent={rightExtent}
-                    referenceLines={referenceLines}
-                    onCrowded={setCrowdedKey}
-                  />
-                )}
-                {raised &&
-                  // The raised grey line, over every other, solid up to a forecast and dashed after it like the rest.
-                  (forecastFrom === undefined ? ["solid"] : ["chart-actual", "chart-forecast"]).map((part) => (
-                    <Line
-                      key={`raised-${part}`}
-                      dataKey={raised.key}
-                      yAxisId={raised.yAxis === "right" ? RIGHT_AXIS : undefined}
-                      type={curve}
-                      stroke="var(--foreground)"
-                      strokeWidth={2}
-                      strokeDasharray={part === "chart-forecast" ? "5 4" : undefined}
-                      className={part === "solid" ? "chart-raised" : `chart-raised ${part}`}
-                      dot={false}
-                      activeDot={false}
-                      tooltipType="none"
-                      legendType="none"
-                      isAnimationActive={false}
-                    />
-                  ))}
-                {ends ? (
-                  <EndLabels data={data} xKey={xKey} series={series} />
-                ) : showTopLegend || legendRepeatsTitle ? null : (
-                  <ChartLegend
-                    content={
-                      quiet ? (
-                        <QuietLegend series={marks} raisable={endLabels} raised={raised?.key} onRaise={setRaisedKey} />
-                      ) : (
-                        (legend ?? <SeriesLegend series={series} lines={lines} />)
-                      )
-                    }
-                    itemSorter={null}
-                  />
-                )}
-              </Chart>
-            </ChartContainer>
+                  )}
+                </Chart>
+              </ChartContainer>
+            )}
           </>
         )}
         {!placeholder && (crowded.length > 0 || crowdedAnnotations.length > 0) && (
