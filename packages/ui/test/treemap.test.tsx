@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { Treemap, TreemapLegend, type TreemapItem, type TreemapProps } from "../src/components/siyahi/treemap";
 import { act, useState } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { captureConsoleErrors, mount, stubResizeObserver, unmount } from "./render";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -286,6 +287,67 @@ describe("Treemap", () => {
     await tap(document.body);
     expect(ringed()).toEqual([]);
     expect(picks.map((item) => item?.name ?? null)).toEqual(["INFY", "TCS", null, "INFY", null, "INFY", null]);
+  });
+
+  it("omits SmallTiles before width is measured while keeping tiles accessible, then renders the measured unlabelled list", async () => {
+    let reportWidth: ((width: number) => void) | undefined;
+    const original = globalThis.ResizeObserver;
+    class DeferredResizeObserver {
+      constructor(private readonly callback: ResizeObserverCallback) {
+        reportWidth = (width: number) => {
+          this.callback(
+            [{ contentRect: { width, height: 300 } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          );
+        };
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    Object.defineProperty(globalThis, "ResizeObserver", {
+      configurable: true,
+      writable: true,
+      value: DeferredResizeObserver,
+    });
+    try {
+      const items = [
+        { name: "BIG", weight: 940, change: 0.01 },
+        { name: "SLIM", weight: 60, change: -0.2 },
+        { name: "NEW", weight: 30, change: null },
+      ];
+      await render({ height: 300, items, onSelect: () => {} });
+      expect(written()).toBeNull();
+      expect(document.querySelector('[data-slot="treemap"] > svg')?.getAttribute("height")).toBe("300");
+      expect(tiles().map((t) => t.getAttribute("aria-label"))).toEqual(["BIG, +1.0%", "SLIM, −20.0%", "NEW, —"]);
+      expect(tiles()[0]?.getAttribute("tabindex")).toBe("0");
+
+      await act(async () => reportWidth?.(600));
+      expect(tile("BIG")?.querySelector("tspan")?.textContent).toBe("BIG");
+      expect(written()?.textContent).toBe("Too small to label: SLIM\u00a0\u221220.0%, NEW\u00a0—");
+    } finally {
+      Object.defineProperty(globalThis, "ResizeObserver", {
+        configurable: true,
+        writable: true,
+        value: original,
+      });
+    }
+  });
+
+  it("omits SmallTiles during server rendering while preserving SVG height and accessible tiles", () => {
+    const html = renderToStaticMarkup(
+      <Treemap
+        height={300}
+        items={[
+          { name: "INFY", weight: 300, change: 0.01 },
+          { name: "TCS", weight: 200, change: -0.01 },
+        ]}
+      />,
+    );
+    expect(html).not.toContain('data-slot="treemap-unlabelled"');
+    expect(html).toContain('height="300"');
+    expect(html).toContain('data-slot="treemap-tile"');
+    expect(html).toContain('aria-label="INFY, +1.0%"');
   });
 });
 

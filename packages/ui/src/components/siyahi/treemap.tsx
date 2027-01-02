@@ -78,16 +78,22 @@ function TreemapInner<T extends TreemapItem>({
     const list = tiles.map((tile) => ({
       ...tile,
       key: tile.item.key ?? tile.item.name,
-      size: fontVersion ? nameSize(tile.item.name, tile.width) : null,
+      size: width > 0 && fontVersion ? nameSize(tile.item.name, tile.width) : null,
       changeText: formatChange(tile.item.change),
     }));
-    const small = list
-      .filter(
-        ({ width: wide, height: tall, size }) => wide < MIN_LABEL_WIDTH || tall < TWO_LINE_HEIGHT || size === null,
-      )
-      .map(({ item, changeText }) => ({ item, changeText }));
+    // Before the container is measured (width === 0, e.g. SSR or hidden), every tile has width 0 and is not yet
+    // known to be too small to label; rendering SmallTiles then would shift everything below once width arrives.
+    const small =
+      width > 0
+        ? list
+            .filter(
+              ({ width: wide, height: tall, size }) =>
+                wide < MIN_LABEL_WIDTH || tall < TWO_LINE_HEIGHT || size === null,
+            )
+            .map(({ item, changeText }) => ({ item, changeText }))
+        : [];
     return { prepared: list, unlabelled: small };
-  }, [tiles, pct, fontVersion]);
+  }, [tiles, width, pct, fontVersion]);
   // Each label sits in a nested <svg>, which clips it to its tile or group row.
   return (
     <div ref={ref} data-slot="treemap">
